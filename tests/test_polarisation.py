@@ -527,3 +527,45 @@ def test_the_coupled_testbed_is_reproduced_as_quoted():
             in section
     log = " ".join((ROOT / "CHANGELOG.md").read_text().split())
     assert "1119 of 1125" in log and "1179 and 1185 of 1200" in log
+
+
+# -- the package against the tool, DECISIONS.md section 149 -----------------
+
+def _section_149():
+    text = " ".join((ROOT / "DECISIONS.md").read_text().split())
+    return text.split("## 149. ")[1]
+
+
+@source_tree
+def test_the_package_agrees_with_the_tool_as_quoted():
+    rows = _csv("package_vs_tool.csv")
+    assert len(rows) == 16
+    good, total, worst = 0, 0, (0.0,)
+    for r in rows:
+        for q in "IQU":
+            x, xs = float(r["pkg_" + q]), float(r["pkg_" + q + "_se"])
+            t, ts = float(r[q]), float(r[q + "_se"])
+            se = math.hypot(xs, ts)
+            total += 1
+            good += abs(x - t) <= 3 * se + 1e-4 * abs(t)
+            if abs(x - t) / se > worst[0]:
+                worst = (abs(x - t) / se, r, q)
+    assert (good, total) == (47, 48)
+    section = _section_149()
+    assert "47 of 48 values agree" in section
+    z, r, q = worst
+    assert (r["water"], r["sun"], r["depth"], q) == ("clear", "60.0",
+                                                    "10.0", "I")
+    assert f"{z:.1f} standard errors apart" in section
+    u = max(abs(float(r["pkg_U"])) / float(r["pkg_U_se"]) for r in rows)
+    assert f"within {u:.1f} standard errors of 0" in section
+    for key, scalar in (("pkg_I", "scalar_lu"), ("rrs", "scalar_rrs"),
+                        ("ed", "scalar_ed"), ("eu", "scalar_eu"),
+                        ("e0", "scalar_e0")):
+        ratio = [float(r[key]) / float(r[scalar]) for r in rows]
+        assert f"{min(ratio):.3f} to {max(ratio):.3f}" in section
+    dolp = [math.hypot(float(r["pkg_Q"]), float(r["pkg_U"]))
+            / float(r["pkg_I"]) for r in rows]
+    assert f"polarised by {min(dolp):.3f} to {max(dolp):.3f}" in section
+    log = " ".join((ROOT / "CHANGELOG.md").read_text().split())
+    assert "47 of 48 values" in log

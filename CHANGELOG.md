@@ -4,6 +4,33 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.37.0 — 2026-12-02
+
+Polarisation in the package: `monte_carlo_light_field` can carry the
+light as Stokes vectors under a flat surface (DECISIONS.md section 149).
+No shipped value changed.
+
+**Added.** `monte_carlo_light_field(..., polarisation=...)`: `None` for
+the scalar equation, as before, or the particles' `ScatteringMatrix`, a
+new public type holding F12, F22, F33, F34 and F44 over F11 at stated
+angles with its source. No water type fixes that matrix (Petzold measured
+no polarisation), so there is no default. Pure water's matrix is Hansen
+and Travis's with the depolarisation ratio `pure_water_vsf` already
+takes, so its phase function is unchanged; the surface is Fresnel's
+matrices. With a matrix the result also holds Q, U and V in the
+radiance's cells and Q and U of `lu`. Waves with polarisation come in a
+later release and are refused until then.
+
+**Changed.** Leaving `polarisation` out solves the scalar equation, as
+before, with a FutureWarning; a later release will require it. With
+`polarisation=None` every result is the same as in 1.36.4, bit for bit.
+
+**Checked.** Against an independent vector Monte Carlo in `tools/`
+(whose parts were checked against four published references in 1.36.1
+to 1.36.4), 47 of 48 values of I, Q and U looking straight down agree.
+In those waters the scalar equation misses the radiance straight up by
+up to 7 percent and the irradiances by about 2 percent or less.
+
 ## 1.36.4 — 2026-11-28
 
 Polarisation, the second step finished: the particles' scattering

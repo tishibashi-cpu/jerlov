@@ -139,8 +139,18 @@ section 138.
        sun_zenith_deg=30.0, depth_m=math.inf, bottom_albedo=None,
        depths_m=[2.0, 5.0, 10.0], slab_m=1.0, zenith_step_deg=10.0,
        azimuth_step_deg=45.0, photons=20_000, batches=4, seed=0,
-       wind="flat")    # or the wind speed in m/s, since 1.34.0
+       wind="flat",    # or the wind speed in m/s, since 1.34.0
+       polarisation=None)   # or the particles' ScatteringMatrix, since 1.37.0
    f.kd, f.kd_se    # Kd from 2 to 5 m and from 5 to 10 m, and their errors
+
+Since 1.37.0 the same function can carry the light as Stokes vectors
+under a flat surface. The particles' scattering matrix is then a required
+argument, a :class:`~jerlov.ScatteringMatrix` of F12, F22, F33, F34 and
+F44 over F11 at stated angles with its source; no water type fixes it,
+and the package ships none. The result adds Q, U and V in the radiance's
+cells and Q and U of ``lu``. In the waters it was checked on, the scalar
+equation misses the radiance straight up by up to 7 percent (DECISIONS.md
+section 149).
 
 Under a wavy surface the light flickers. Two field studies that give it only
 in figures are shipped as values read off those figures, each with its

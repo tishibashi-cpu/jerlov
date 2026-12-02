@@ -10634,3 +10634,136 @@ The method changed in four ways, none of them in what is computed:
 5. Recorded. The scalar over the vector I: AOS-III 0.632 to 1.419 just
    above the surface and 0.909 to 1.094 at the top; AOS-IV 0.754 to 1.306
    and 0.908 to 1.096; AOS-I at the top 0.906 to 1.098.
+
+## 149. Polarisation in the package, third step: monte_carlo_light_field carries Stokes vectors under a flat surface (1.37.0): the plan
+
+Sections 145 to 148 checked a vector Monte Carlo in `tools/` against four
+published references. Section 145's step 3 was whether polarisation
+enters the package, which revisits section 12 (scope) and section 138
+("out still: ... polarisation"). On 2026-12-01 the user was shown three
+ways (leave it in tools; add it to `monte_carlo_light_field`; a second
+function) and chose to add it to `monte_carlo_light_field` as a required
+choice. It comes in steps; this one is the flat surface. Waves with
+polarisation come in a later release and are refused until then.
+
+### The scope, amended
+
+Section 138's list of what is out loses polarisation, on its terms:
+every choice that sets the result is a required argument. The choices
+polarisation adds are two, and only one is new:
+
+- **The particles' scattering matrix.** Petzold measured no
+  polarisation, and a Fournier-Forand is a phase function only, so no
+  water type fixes it. It is a required argument with no default: a
+  new public type, `ScatteringMatrix`, holding the particles' reduced
+  elements (F12, F22, F33, F34 and F44 over F11) at stated angles with
+  their source. The phase function stays the one `phase_function`
+  gives; the matrix supplies only the ratios, so the scalar light field
+  is the same choice as before. The package ships no matrix in this
+  release; a later one may, with its provenance in DATA.md.
+- **Pure water's matrix** is not a new choice: `pure_water_vsf` already
+  takes Morel's depolarisation ratio, 0.09 (`DEPOLARISATION_RATIO`), in
+  its shape, 1 + 0.835 cos^2. Hansen and Travis's matrix with the same
+  ratio (section 148) has that P11 exactly, so it is used, and a
+  different ratio is not offered: it would change the scalar phase
+  function too.
+- **The surface** is Fresnel's matrices; nothing to choose.
+
+Still out: an atmosphere (the sun's beam or the sky is unpolarised just
+above the surface; skylight's polarisation is OSOAA's ground, section
+12's division of 2026-11-27), waves with polarisation (this release),
+inelastic scattering, water varying with depth.
+
+### The function
+
+`monte_carlo_light_field(..., polarisation=...)`: `None`, the scalar
+equation as before, said in `left_out`; or a `ScatteringMatrix`, the
+vector equation. Leaving it out takes `None` with a FutureWarning, as
+`wind` and `surface_facets` did; a later release will require it. With
+a matrix and a wind other than "flat": `NotImplementedError` naming the
+later release. The result gains, with a matrix, the radiance's Q, U and
+V in the same cells (each referred to the meridian plane of its own
+direction, Q = I_par - I_perp; U and V of light in the half of azimuth
+folded onto the other change sign before they are added, so that the
+mirror symmetry about the sun's plane does not cancel them), and `lu`'s
+Q and U (looking straight down, referred to the plane of azimuth 0, the
+sun's), with their batches and standard errors; with `None`, these are
+None. The engine: `tools/polarised_mc.py`'s photons (a Stokes vector,
+a reference axis, the matrix divided by its (1,1) element so the weight
+is I), in `_simulate`'s loop, scattering angles drawn as now.
+
+### Checks, set now
+
+1. `polarisation=None`, and left out, give 1.36.4's results bit for
+   bit (the existing tests and stored figures unchanged; a run compared
+   field by field), drawing no random number more.
+2. Pure water's matrix: its P11 over its integral equals
+   `pure_water_vsf`'s shape over its integral to 1e-12 at every angle.
+3. `ScatteringMatrix` refuses what cannot be a scattering matrix: an
+   element above 1 in size, F22 < |F12|, F33^2 + F34^2 > 1, angles not
+   increasing from 0 to 180, a missing source; and its elements are
+   interpolated linearly in the angle.
+4. Against an independent implementation: `tools/polarised_coupled.py`
+   given a flat surface and an estimate of `lu` (the same collision
+   estimator) at depths, posed the same problem (a Fournier-Forand
+   phase function with Table S1a's ratios as the matrix; pure water;
+   the sun at 30 and 60 degrees; two waters, one clear and one turbid),
+   the package's `lu` I, Q and U agree within |x - t| <= 3 SE (both
+   standard errors combined) + 1e-4 t in at least 95 percent of the
+   values. The tool's copy of the problem is checked first against its
+   own testbed results (section 148).
+5. Symmetry: with the sun in the plane of azimuth 0, `lu`'s U is 0
+   within 3 standard errors at every depth; with an overcast sky, Q and
+   U of the radiance in each zenith ring vary with azimuth within their
+   standard errors.
+6. Recorded: the vector over the scalar I (Ed, Eu, Eo, lu, rrs) for
+   those problems, the error of the scalar equation under water.
+
+### Documents
+
+DECISIONS; the docstrings (`monte_carlo_light_field`, the module,
+`ScatteringMatrix`); the reference pages that list the public names and
+their count; CHANGELOG; NEXT_STEPS. A minor release, 1.37.0: a new public
+type and argument.
+
+### Result
+
+Differences from the plan: none in the checks; in the method, the
+radiance cells carry batch arrays for Q, U and V (`batch_radiance_q`,
+`_u`, `_v`) as `batch_radiance` does for I, which check 5 needs for its
+standard errors; and a text given as `polarisation` is refused by the
+package's common check on text before the type check is reached
+(ValueError, not TypeError).
+
+1. **Met.** With `polarisation=None` two problems (a clear water with no
+   bottom and a turbid one over a bottom of albedo 0.3) give every field
+   of 1.36.4's result bit for bit, the batches' radiance and `lu`
+   included, against the package as it was at 0204537; the only
+   difference is the new key `polarisation` in `inputs`. Left out, it
+   is the same with a FutureWarning. The existing tests and stored
+   figures are unchanged.
+2. **Met.** Pure water's P11, normalised, equals `pure_water_vsf`'s
+   shape, normalised, to 4.4e-16 at every 0.1 degree.
+3. **Met.** `ScatteringMatrix` refuses a ratio above 1, F22 below |F12|,
+   F33^2 + F34^2 above 1, angles not increasing or not from 0 to 180, a
+   value missing for an angle, and a blank source; it interpolates
+   linearly. Fresnel's matrices keep the flux to 6.7e-16 from either
+   side.
+4. **Met: 47 of 48 values agree** (I, Q and U of `lu` at 1, 2, 5 and
+   10 m, a clear water, a = 0.05 and b = 0.2 per metre, and a turbid one,
+   a = 0.3 and b = 2, the sun at 30 and 60 degrees, a Fournier-Forand
+   with n = 1.10 and mu = 3.8 and Table S1a's ratios, ten batches of
+   100 000 photons each; `examples/data/polarisation/package_vs_tool.csv`).
+   The one that does not is I in the clear water with the sun at 60
+   degrees at 10 m, 3.4 standard errors apart.
+5. **Met.** With the sun in the plane of azimuth 0, `lu`'s U is within
+   2.1 standard errors of 0 at every depth of check 4; with an overcast
+   sky Q and U in each zenith ring vary with azimuth within 3.5 standard
+   errors (the test's own run).
+6. Recorded, from the same problems with the scalar equation (other
+   seeds, so the ratios carry both runs' noise): the vector over the
+   scalar `lu` 0.965 to 1.074, rrs 1.002 to 1.085, Ed 0.999 to 1.016, Eu
+   0.997 to 1.025, Eo 0.995 to 1.017. The light looking straight down is
+   linearly polarised by 0.007 to 0.167. The scalar equation misses the
+   radiance straight up by up to 7 percent here, the irradiances by
+   about 2 percent or less.

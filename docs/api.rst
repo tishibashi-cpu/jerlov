@@ -171,6 +171,9 @@ Light field by Monte Carlo
 .. autoclass:: MonteCarloLightField
    :members:
 
+.. autoclass:: ScatteringMatrix
+   :members:
+
 Measured reflectances
 ---------------------
 
