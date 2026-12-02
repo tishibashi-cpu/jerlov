@@ -208,3 +208,119 @@ def transmit(q, u, v, tp, ts, cos_i, cos_t, n1, n2):
     qn = 0.5 * ((tp2 - ts2) + (tp2 + ts2) * q)
     safe = np.where(i > 0, i, 1.0)
     return i, qn / safe, g * u / safe, g * v / safe
+
+
+# -- published matrices (DECISIONS.md section 151, DATA.md section 55) -------
+
+VOSS1984_CITATION = (
+    "Voss, K. J. and Fry, E. S. (1984), 'Measurement of the Mueller matrix "
+    "for ocean water', Appl. Opt. 23, 4427-4439, doi:10.1364/AO.23.004427, "
+    "Table VI")
+KOKHANOVSKY2003_CITATION = (
+    "Kokhanovsky, A. A. (2003), 'Parameterization of the Mueller matrix of "
+    "oceanic waters', J. Geophys. Res. 108(C6), 3175, "
+    "doi:10.1029/2001JC001222, Eqs. (7), (10) and (11)")
+
+#: Kokhanovsky's (2003) parameters for Voss and Fry's matrix (paragraphs 9
+#: and 13): p(90), theta0 (rad), alpha (1/rad), xi.
+KOKHANOVSKY2003_PARAMETERS = (0.66, 0.25, 4.0, 25.6)
+
+_WHOLE_WATER = (
+    "the whole water's matrix (sea water with its molecules), not the "
+    "particles' alone: given to monte_carlo_light_field as the particles', "
+    "pure water's polarisation is counted twice, by pure water's share of "
+    "the scattering at each angle (DECISIONS.md section 151)")
+
+
+@_data.compared_by_value
+@dataclass(frozen=True, eq=False)
+class MeasuredScatteringMatrix:
+    """A scattering matrix as measured, over its (1,1) element, with the
+    ensemble's standard deviations: :func:`voss1984_scattering_matrix`.
+
+    Not a :class:`ScatteringMatrix`: the angles measured do not run from
+    0 to 180 degrees.
+    """
+
+    angles_deg: np.ndarray
+    f12: np.ndarray
+    f12_std: np.ndarray
+    f22: np.ndarray
+    f22_std: np.ndarray
+    f33: np.ndarray
+    """F33 = F44 over F11."""
+    f33_std: np.ndarray
+    wavelength_nm: float
+    note: str
+    citation: str
+
+
+def voss1984_scattering_matrix() -> MeasuredScatteringMatrix:
+    """Voss and Fry's (1984) Mueller matrix of ocean water, as measured.
+
+    Table VI of the paper: the average over the ensemble of samples
+    (Atlantic, Pacific, Gulf of Mexico) of S12 = S21, S22 and S33 = S44
+    over S11, with the ensemble's standard deviations (the variability of
+    the samples, not the measurement's error), at 10 to 155 degrees in
+    steps of 5, at 488 nm. S34 and the off-diagonal blocks are near zero
+    and not given. DATA.md section 55.
+
+    It is the whole water's matrix, molecules included. For a matrix over
+    0 to 180 degrees to give :func:`monte_carlo_light_field`, see
+    :func:`kokhanovsky2003_scattering_matrix`.
+    """
+    rows = _data._rows("voss1984_mueller.csv")
+
+    def column(name):
+        return _data._frozen(np.array([float(r[name]) for r in rows]))
+
+    return MeasuredScatteringMatrix(
+        angles_deg=column("angle_deg"), f12=column("s12"),
+        f12_std=column("s12_std"), f22=column("s22"),
+        f22_std=column("s22_std"), f33=column("s33"),
+        f33_std=column("s33_std"), wavelength_nm=488.0,
+        note=_WHOLE_WATER, citation=VOSS1984_CITATION)
+
+
+def kokhanovsky2003_elements(angle_deg):
+    """Kokhanovsky's (2003) Eqs. (7), (10) and (11) with his parameters
+    for Voss and Fry's matrix: (p12, p22, p33) over p11 at ``angle_deg``,
+    p44 = p33 and the others zero."""
+    p90, t0, alpha, xi = KOKHANOVSKY2003_PARAMETERS
+    t = np.radians(np.asarray(angle_deg, dtype=float))
+    c, s = np.cos(t), np.sin(t)
+    multipole = xi * np.exp(-alpha * t)
+    p12 = -p90 * s * s / (1 + p90 * c * c)
+    cz = np.cos(t - t0)
+    p22 = (p90 * (1 + cz * cz) + multipole) / (1 + p90 * cz * cz + multipole)
+    p33 = (2 * p90 * c + multipole) / (1 + p90 * c * c + multipole)
+    return p12, p22, p33
+
+
+def kokhanovsky2003_scattering_matrix() -> ScatteringMatrix:
+    """Kokhanovsky's (2003) fit to Voss and Fry's (1984) Mueller matrix of
+    ocean water, as a :class:`ScatteringMatrix` every 0.1 degree from 0 to
+    180, for :func:`monte_carlo_light_field`.
+
+    p12 = -p(90) sin^2 t / (1 + p(90) cos^2 t); p22 and p33 = p44 add a
+    term xi exp(-alpha t) for the particles' forward scattering (his Eqs.
+    (7), (10), (11)); p(90) = 0.66, t0 = 0.25 rad, alpha = 4 per rad,
+    xi = 25.6. Voss and Fry measured 10 to 155 degrees; outside, these are
+    the equations' values. Against their Table VI the fit is within the
+    ensemble's standard deviation nearly everywhere (DECISIONS.md section
+    151).
+
+    **It is the whole water's matrix**, molecules included, measured at
+    488 nm; the package adds pure water's own matrix to the particles',
+    so given as the particles' it counts pure water's polarisation twice,
+    by pure water's share of the scattering at each angle: little in
+    turbid water, more near 90 degrees in clear water. The ``source``
+    says so.
+    """
+    angles = np.round(np.arange(1801) * 0.1, 1)
+    p12, p22, p33 = kokhanovsky2003_elements(angles)
+    zero = np.zeros_like(angles)
+    return ScatteringMatrix(
+        angles_deg=angles, f12=p12, f22=p22, f33=p33, f34=zero, f44=p33,
+        source=(f"{KOKHANOVSKY2003_CITATION}, fitted to "
+                f"{VOSS1984_CITATION}; {_WHOLE_WATER}"))

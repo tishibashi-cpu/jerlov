@@ -10854,3 +10854,117 @@ not met as set, by one value, and that value was run again.
    149's flat surface at the same depth. The vector over the scalar I (other seeds): `lu` 1.007 to
    1.094 ("one") and 0.999 to 1.120 ("all"), rrs 1.015 to 1.073 and
    1.012 to 1.063, Ed 1.000 to 1.017 and 0.998 to 1.014.
+
+## 151. A published scattering matrix for the particles: Voss and Fry's (1984) measurements and Kokhanovsky's (2003) fit (1.38.0): the plan
+
+Section 149 made the particles' scattering matrix a required argument and
+shipped none. The user asked on 2026-12-02 for a published one with its
+provenance; the user supplied Kokhanovsky (2003), which this session
+could not download.
+
+### The sources
+
+- K. J. Voss and E. S. Fry (1984), "Measurement of the Mueller matrix
+  for ocean water", Appl. Opt. 23, 4427-4439, doi:10.1364/AO.23.004427
+  (the authors' copy on K. J. Voss's pages at the University of Miami,
+  a scan with a text layer; not shipped). Table VI (p. 4439): the
+  average non-zero elements over the ensemble of samples (Atlantic,
+  Pacific, Gulf of Mexico; more than sixty in the Pacific and Atlantic
+  average of their Fig. 1(a)), S12 = S21, S22 and S33 = S44 over S11,
+  with standard deviations, at 10 to 155 degrees in steps of 5, at
+  488 nm (an argon-ion laser, p. 4428). S34 and the off-diagonal blocks
+  are near zero (Tables I to IV).
+- A. A. Kokhanovsky (2003), "Parameterization of the Mueller matrix of
+  oceanic waters", J. Geophys. Res. 108(C6), 3175,
+  doi:10.1029/2001JC001222 (the user's copy, not shipped). Eqs. (7),
+  (10) and (11), read from the page images (the text layer drops the
+  minus signs): p12 = -p(90) sin^2 t / (1 + p(90) cos^2 t); p22 =
+  [p(90)(1 + cos^2(t - t0)) + xi exp(-alpha t)] / [1 + p(90) cos^2(t -
+  t0) + xi exp(-alpha t)]; p33 = p44 = [2 p(90) cos t + xi exp(-alpha
+  t)] / [1 + p(90) cos^2 t + xi exp(-alpha t)]; p(90) = 0.66, t0 =
+  0.25 rad, alpha = 4 per rad, xi = 25.6 (paragraphs 9 and 13); the
+  other elements zero.
+
+### What is a choice, and what is not
+
+The measurements stop at 10 and 155 degrees and the package's matrix
+runs from 0 to 180; Kokhanovsky's equations are defined over the whole
+range, so his fit, not an extension of the package's own, fills the
+gaps, and says so. **The matrix is the whole water's, not the
+particles'.** Voss and Fry measured sea water, its molecules included;
+`monte_carlo_light_field` adds pure water's matrix to the particles'.
+Given as the particles' matrix, it counts pure water's polarisation in
+twice, by as much as pure water's share of the scattering at each angle,
+which is small where the particles dominate (turbid water, small angles)
+and not small near 90 degrees in clear water. This is said in the
+function's docstring and its `source`, and measured (check 4); it is
+not corrected, since the samples' particle and water shares are not
+published.
+
+### The functions
+
+- `voss1984_scattering_matrix()`: the measured table, a new result type
+  `MeasuredScatteringMatrix` (angles, the three elements and their
+  standard deviations, the wavelength, the source), not a
+  `ScatteringMatrix`, since it does not cover 0 to 180 degrees.
+- `kokhanovsky2003_scattering_matrix()`: a `ScatteringMatrix` from
+  Kokhanovsky's equations every 0.1 degree, its `source` naming both
+  papers and the caveat above.
+
+### Checks, set now
+
+1. The table as shipped (`jerlov/data/voss1984_mueller.csv`, 30 rows)
+   is the text layer's, every row checked against the page image; the
+   standard deviations are positive.
+2. Kokhanovsky's equations against Table VI: the fit within one
+   standard deviation of the measurement in at least 90 percent of the
+   90 values, and his Fig. 6's description recorded against the table
+   (errors "typically in the range [-5%, 5%]", larger where an element
+   approaches zero): the share within 5 percent and the largest
+   relative errors, with their angles.
+3. The fit is a scattering matrix at every 0.1 degree: the package's
+   `ScatteringMatrix` accepts it; the smallest p22 - |p12| and the
+   largest p33^2 recorded; at 0 degrees it is near the identity (p22
+   and p33 recorded) and at 180 degrees p33 near -p22 (recorded).
+4. The double count: for section 149's two waters (a Fournier-Forand
+   with n = 1.10 and mu = 3.8, pure water at 450 nm), the bulk p12 that
+   single scattering by the package's pure water and these particles
+   gives at 90 degrees, against the fit's -0.66; and a run of
+   `monte_carlo_light_field` with the matrix, recorded (lu's Q / I).
+
+### Documents
+
+DECISIONS; DATA.md section 55 (the table's provenance and the caveat);
+the data file; the docstrings; the reference pages (public names, now
+three more); README and `.zenodo.json` (fifty-five entries); CHANGELOG;
+NEXT_STEPS. 1.38.0: new public functions and a type.
+
+### Result
+
+Differences from the plan: none.
+
+1. **Met.** Table VI, 30 rows (`jerlov/data/voss1984_mueller.csv`), was
+   read from the page image (p. 4439); the 22 rows the text layer gives
+   whole agree with it digit for digit, the other 8 (the text layer
+   breaks them) are the image's. Every standard deviation is positive.
+2. **Met: 89 of 90 values within one standard deviation** (the one
+   outside is p12 at 155 degrees). 72 of the 90 are within 5 percent,
+   as Kokhanovsky's Fig. 6 says (typically within 5 percent, more where
+   an element approaches zero): the largest relative errors are p12 at
+   10 degrees (-0.012 for -0.02, 39 percent), p33 at 95 degrees (-0.078
+   for -0.05, 57 percent) and p22 at 60 degrees (0.801 for 0.85, 5.7
+   percent).
+3. **Met.** The package's `ScatteringMatrix` accepts the fit at every
+   0.1 degree. The smallest p22 - |p12| is 0.023, at 93.2 degrees; the
+   largest p33^2 is 0.975. At 0 degrees p22 = p33 = 0.988, near the
+   identity; at 180 degrees p22 = 0.790 and p33 = -0.795, near -p22.
+4. **Recorded.** At 90 degrees pure water is 16.7 percent of the
+   scattering in section 149's clear water and 1.9 percent in its turbid
+   one (the Fournier-Forand with n = 1.10 and mu = 3.8 above a 1 degree
+   cut, pure water at 450 nm); with this matrix as the particles' the
+   bulk p12 single scattering gives is -0.689 and -0.663, against the
+   fit's -0.66: the double count makes clear water 4 percent too
+   polarising at 90 degrees and turbid water 0.5 percent. With the sun at
+   30 degrees `lu`'s Q / I is -0.037 and -0.032 at 1 and 5 m in the
+   clear water and -0.030 and -0.016 in the turbid one (ten batches of
+   50 000 photons; standard errors 0.002 to 0.005).

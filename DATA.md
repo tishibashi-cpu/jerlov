@@ -3,7 +3,7 @@
 What every shipped table is, where it came from, what was verified, and what
 is known to be wrong with it.
 
-Fifty-four entries are recorded below. Fifteen are confirmed defects, three were
+Fifty-five entries are recorded below. Fifteen are confirmed defects, three were
 open questions that the first edition of Jerlov settled, and the rest are
 notes rather than defects. None of them is repaired silently: values that
 could be recovered carry `status = reconstructed` and say how, values that
@@ -32,6 +32,7 @@ could not are `missing`, and values that are used but doubtful are `suspect`.
 | `williamson2022_aw.csv` | Pure water absorption that Williamson & Hollins (2022) built their a on. 1 nm, 300-800 nm | 501 |
 | `jerlov1977_quanta.csv` | Jerlov's measured quanta irradiance, 350-700 nm: depths of 30, 10, 3 and 1 percent, percent by depth, Kd by level and by layer. 7 types | 202 |
 | `tyler1958_radiance.csv` | Tyler's measured radiance distribution in Lake Pend Oreille: 19 tilts by 10 azimuths at 7 depths, 4.24-66.1 m, relative units | 1330 |
+| `voss1984_mueller.csv` | Voss & Fry's (1984) Mueller matrix of ocean water, Table VI: S12, S22 and S33 over S11 with the ensemble's standard deviations, 10-155 degrees every 5, 488 nm | 30 |
 | `darecki2011_irradiance_cv.csv` | Coefficient of variation of Ed under waves, 6 depths 0.86-9.58 m, 443, 532 and 670 nm; **read from a figure** | 18 |
 | `darecki2011_radiance_cv.csv` | Coefficient of variation of radiance at 532 nm, 13 zenith angles in the sun's plane, 3 occasions; **read from a figure** | 39 |
 | `gernez2009_sun_zenith.csv` | Coefficient of variation of Ed at 510 nm, its spread, and the period of the strongest fluctuation, against the sun's zenith angle, clear skies; **read from a figure** | 14 |
@@ -3410,3 +3411,37 @@ every column of 25 values with every other:
 and agrees with the columns they were copied from. Table S1a also prints
 one value with a decimal comma (F43 at 25 degrees, "-0,00197102"), read
 as a point.
+
+## 55. The Mueller matrix of ocean water: Voss & Fry (1984) and Kokhanovsky's (2003) fit (note)
+
+K. J. Voss and E. S. Fry (1984), "Measurement of the Mueller matrix for
+ocean water", Appl. Opt. 23, 4427-4439, doi:10.1364/AO.23.004427, read
+from the authors' copy on K. J. Voss's pages at the University of Miami
+(a scan with a text layer; not shipped). `voss1984_mueller.csv` is their
+Table VI (p. 4439), "Average Nonzero Matrix Elements and Standard
+Deviations for the Ensemble of Samples": S12 = S21, S22 and S33 = S44,
+each over S11, at 10 to 155 degrees in steps of 5, measured at 488 nm
+with an argon-ion laser (p. 4428) on samples from the Atlantic and
+Pacific Oceans and the Gulf of Mexico. The standard deviations are the
+ensemble's, the variability over the samples, not the instrument's
+error (p. 4431). The values were read from the page image; the 22 rows
+the text layer gives whole agree with it, the other 8 it breaks.
+
+A. A. Kokhanovsky (2003), "Parameterization of the Mueller matrix of
+oceanic waters", J. Geophys. Res. 108(C6), 3175,
+doi:10.1029/2001JC001222 (the user's copy, not shipped), fits that table
+with Eqs. (7), (10) and (11) over the whole range of angles, p(90) =
+0.66, t0 = 0.25 rad, alpha = 4 per rad, xi = 25.6. Its text layer drops
+the minus signs (p12 = -p(90) sin^2 / ..., exp(-alpha t), t - t0); the
+equations were read from the page images. The fit is within one
+standard deviation of Table VI in 89 of its 90 values (DECISIONS.md
+section 151).
+
+**The matrix is the whole water's.** Both describe sea water, its
+molecules included. `monte_carlo_light_field` takes the particles'
+matrix and adds pure water's; given this one as the particles', it
+counts pure water's polarisation twice, by pure water's share of the
+scattering at each angle: 4 percent too polarising at 90 degrees in a
+clear water where pure water is a sixth of the scattering there, 0.5
+percent in a turbid one (DECISIONS.md section 151). The samples' shares
+of water and particles are not published, so it is not corrected.

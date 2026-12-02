@@ -143,14 +143,18 @@ section 138.
        polarisation=None)   # or the particles' ScatteringMatrix, since 1.37.0
    f.kd, f.kd_se    # Kd from 2 to 5 m and from 5 to 10 m, and their errors
 
-Since 1.37.0 the same function can carry the light as Stokes vectors,
-under a flat surface and, since 1.37.1, under waves. The particles' scattering matrix is then a required
-argument, a :class:`~jerlov.ScatteringMatrix` of F12, F22, F33, F34 and
-F44 over F11 at stated angles with its source; no water type fixes it,
-and the package ships none. The result adds Q, U and V in the radiance's
-cells and Q and U of ``lu``. In the waters it was checked on, the scalar
-equation misses the radiance straight up by up to 7 percent (DECISIONS.md
-section 149).
+Since 1.37.0 the same function can carry the light as Stokes vectors, under
+a flat surface and, since 1.37.1, under waves. The particles' scattering
+matrix is then a required argument, a :class:`~jerlov.ScatteringMatrix` of
+F12, F22, F33, F34 and F44 over F11 at stated angles with its source; no
+water type fixes it, and since 1.38.0 the package ships one with its caveat,
+:func:`~jerlov.kokhanovsky2003_scattering_matrix`, Kokhanovsky's (2003) fit
+to Voss and Fry's (1984) measurements of sea water, whose matrix is the
+whole water's and so counts pure water's polarisation twice where water is
+much of the scattering. The result adds Q, U and V in the radiance's cells
+and Q and U of ``lu``. In the waters it was checked on, the scalar equation
+misses the radiance straight up by up to 7 percent (DECISIONS.md section
+149).
 
 Under a wavy surface the light flickers. Two field studies that give it only
 in figures are shipped as values read off those figures, each with its

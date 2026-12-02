@@ -183,3 +183,90 @@ def test_the_engine_s_facets_keep_the_flux():
         t = pol.transmit(q, u, v, tp, ts, cos_i, ct, n1, n2)[0]
         worst = max(worst, float(np.max(np.abs(r + t - 1))))
     assert worst < 1e-12
+
+
+# -- a published matrix, DECISIONS.md section 151 ----------------------------
+
+def _section_151():
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parent.parent
+    path = root / "DECISIONS.md"
+    if not path.exists():
+        pytest.skip("not running from a source tree")
+    return " ".join(path.read_text().split()).split("## 151. ")[1]
+
+
+def test_voss_and_fry_s_table_as_shipped():
+    v = jerlov.voss1984_scattering_matrix()
+    assert v.angles_deg.tolist() == list(range(10, 156, 5))
+    assert v.wavelength_nm == 488.0
+    assert np.all(v.f12_std > 0) and np.all(v.f22_std > 0)
+    assert np.all(v.f33_std > 0)
+    assert v.f12[16] == -0.66 and v.f22[16] == 0.69 and v.f33[16] == 0.07
+    assert "whole water" in v.note
+    assert "doi:10.1364/AO.23.004427" in v.citation
+
+
+def test_kokhanovsky_s_fit_against_the_table_as_quoted():
+    from jerlov.polarisation import kokhanovsky2003_elements
+    v = jerlov.voss1984_scattering_matrix()
+    fit = dict(zip(("f12", "f22", "f33"),
+                   kokhanovsky2003_elements(v.angles_deg)))
+    inside, within5, outside, worst = 0, 0, [], {}
+    for k, f in fit.items():
+        m, s = getattr(v, k), getattr(v, k + "_std")
+        ok = np.abs(f - m) <= s
+        inside += int(ok.sum())
+        outside += [(k, float(a)) for a in v.angles_deg[~ok]]
+        rel = (f - m) / np.abs(m)
+        within5 += int(np.sum(np.abs(rel) <= 0.05))
+        i = int(np.argmax(np.abs(rel)))
+        worst[k] = (float(v.angles_deg[i]), float(f[i]), abs(float(rel[i])))
+    assert (inside, outside, within5) == (89, [("f12", 155.0)], 72)
+    section = _section_151()
+    assert "89 of 90 values within one standard deviation" in section
+    assert "72 of the 90 are within 5 percent" in section
+    for k, text in (("f12", "p12 at {:.0f} degrees ({:.3f} for -0.02, "
+                            "{:.0f} percent)"),
+                    ("f33", "p33 at {:.0f} degrees ({:.3f} for -0.05, "
+                            "{:.0f} percent)"),
+                    ("f22", "p22 at {:.0f} degrees ({:.3f} for 0.85, "
+                            "{:.1f} percent)")):
+        a, f, r = worst[k]
+        assert text.format(a, f, 100 * r) in section
+
+
+def test_kokhanovsky_s_fit_is_a_scattering_matrix():
+    m = jerlov.kokhanovsky2003_scattering_matrix()
+    assert m.angles_deg.size == 1801
+    gap = m.f22 - np.abs(m.f12)
+    section = _section_151()
+    assert f"The smallest p22 - |p12| is {gap.min():.3f}, at " \
+        f"{m.angles_deg[np.argmin(gap)]:.1f} degrees" in section
+    assert f"the largest p33^2 is {np.max(m.f33 ** 2):.3f}" in section
+    assert f"At 0 degrees p22 = p33 = {m.f22[0]:.3f}" in section
+    assert abs(m.f22[0] - m.f33[0]) < 1e-4
+    assert (f"at 180 degrees p22 = {m.f22[-1]:.3f} and p33 = "
+            f"{m.f33[-1]:.3f}") in section
+    assert "whole water" in m.source and "Kokhanovsky" in m.source
+    assert np.all(m.f34 == 0) and np.array_equal(m.f33, m.f44)
+
+
+def test_the_double_count_as_quoted():
+    from jerlov import monte_carlo as mc
+    bw = float(jerlov.pure_water_scattering(450.0, salinity_psu=35.0))
+    ff = jerlov.fournier_forand(refractive_index=1.10, junge_slope=3.8)
+    water = mc._water_phase(450.0, 35.0)
+    parts = mc._particle_phase(ff, 1.0, None)
+    t = np.array([math.pi / 2])
+    pw = float(mc._per_sr(water, t)[0])
+    pp = float(mc._per_sr(parts, t)[0])
+    w12 = float(pol.water_ratios(t)[0][0])
+    section = _section_151()
+    for b, share_text in ((0.2, "16.7 percent"), (2.0, "1.9 percent")):
+        bp = b - bw
+        share = bw * pw / (bw * pw + bp * pp)
+        bulk = (bw * pw * w12 - bp * pp * 0.66) / (bw * pw + bp * pp)
+        assert f"{100 * share:.1f} percent" == share_text
+        assert share_text in section
+        assert f"{bulk:.3f}" in section
