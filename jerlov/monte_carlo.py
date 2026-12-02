@@ -37,12 +37,17 @@ example's numbers bit for bit. Against Mobley et al.'s (1993) canonical
 problems, solved by seven codes with HydroLight among them, it agrees in
 46 of 51 published values (DECISIONS.md section 140).
 
+Since 1.37.0 the light can be carried as Stokes vectors under a flat
+surface, with the particles' scattering matrix as a required argument
+(DECISIONS.md section 149), checked against an independent implementation
+in ``tools/`` that sections 145 to 148 checked against published tables.
+
 Every choice that sets the result is a required argument; nothing is
 defaulted (DECISIONS.md section 138, which amends section 12). Left out:
-an atmosphere, polarisation, inelastic scattering (Raman, fluorescence),
-water that varies with depth, and of the waves the wind's direction,
-whitecaps, and either light meeting a second facet or the surface's shape
-between one facet and the next.
+an atmosphere, polarisation with waves, inelastic scattering (Raman,
+fluorescence), water that varies with depth, and of the waves the wind's
+direction, whitecaps, and either light meeting a second facet or the
+surface's shape between one facet and the next.
 """
 
 from __future__ import annotations

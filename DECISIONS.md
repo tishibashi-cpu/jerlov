@@ -10725,3 +10725,45 @@ DECISIONS; the docstrings (`monte_carlo_light_field`, the module,
 `ScatteringMatrix`); the reference pages that list the public names and
 their count; CHANGELOG; NEXT_STEPS. A minor release, 1.37.0: a new public
 type and argument.
+
+### Result
+
+Differences from the plan: none in the checks; in the method, the
+radiance cells carry batch arrays for Q, U and V (`batch_radiance_q`,
+`_u`, `_v`) as `batch_radiance` does for I, which check 5 needs for its
+standard errors; and a text given as `polarisation` is refused by the
+package's common check on text before the type check is reached
+(ValueError, not TypeError).
+
+1. **Met.** With `polarisation=None` two problems (a clear water with no
+   bottom and a turbid one over a bottom of albedo 0.3) give every field
+   of 1.36.4's result bit for bit, the batches' radiance and `lu`
+   included, against the package as it was at 0204537; the only
+   difference is the new key `polarisation` in `inputs`. Left out, it
+   is the same with a FutureWarning. The existing tests and stored
+   figures are unchanged.
+2. **Met.** Pure water's P11, normalised, equals `pure_water_vsf`'s
+   shape, normalised, to 4.4e-16 at every 0.1 degree.
+3. **Met.** `ScatteringMatrix` refuses a ratio above 1, F22 below |F12|,
+   F33^2 + F34^2 above 1, angles not increasing or not from 0 to 180, a
+   value missing for an angle, and a blank source; it interpolates
+   linearly. Fresnel's matrices keep the flux to 6.7e-16 from either
+   side.
+4. **Met: 47 of 48 values agree** (I, Q and U of `lu` at 1, 2, 5 and
+   10 m, a clear water, a = 0.05 and b = 0.2 per metre, and a turbid one,
+   a = 0.3 and b = 2, the sun at 30 and 60 degrees, a Fournier-Forand
+   with n = 1.10 and mu = 3.8 and Table S1a's ratios, ten batches of
+   100 000 photons each; `examples/data/polarisation/package_vs_tool.csv`).
+   The one that does not is I in the clear water with the sun at 60
+   degrees at 10 m, 3.4 standard errors apart.
+5. **Met.** With the sun in the plane of azimuth 0, `lu`'s U is within
+   2.1 standard errors of 0 at every depth of check 4; with an overcast
+   sky Q and U in each zenith ring vary with azimuth within 3.5 standard
+   errors (the test's own run).
+6. Recorded, from the same problems with the scalar equation (other
+   seeds, so the ratios carry both runs' noise): the vector over the
+   scalar `lu` 0.965 to 1.074, rrs 1.002 to 1.085, Ed 0.999 to 1.016, Eu
+   0.997 to 1.025, Eo 0.995 to 1.017. The light looking straight down is
+   linearly polarised by 0.007 to 0.167. The scalar equation misses the
+   radiance straight up by up to 7 percent here, the irradiances by
+   about 2 percent or less.

@@ -57,7 +57,8 @@ def run(row: dict, phase, wind="flat",
         depth_m=float(row["depth_m"]), bottom_albedo=float(row["albedo"]),
         depths_m=[0.25], slab_m=0.5, zenith_step_deg=10.0,
         azimuth_step_deg=45.0, photons=PHOTONS, batches=BATCHES, seed=SEED,
-        wind=wind, surface_facets=None if wind == "flat" else surface_facets)
+        wind=wind, surface_facets=None if wind == "flat" else surface_facets,
+        polarisation=None)
     return out.rrs, out.rrs_se
 
 
