@@ -1,6 +1,6 @@
 # Examples
 
-Thirty-two scripts. Each runs against the installed package and needs nothing beyond
+Thirty-three scripts. Each runs against the installed package and needs nothing beyond
 NumPy, except `fq_at_45_degrees.py`, which reads your own copy of Morel et
 al.'s f/Q archive given as `--archive PATH` and without it only says so;
 `closure_with_jerlov_kd.py` and `shallow_water_closure.py` also read results kept beside them in
@@ -30,6 +30,7 @@ python examples/ocean_colour_and_secchi.py
 python examples/sunlight_and_d65.py
 python examples/looking_up_and_down.py
 python examples/snells_window.py
+python examples/polarised_light.py
 python examples/rendering_export.py
 python examples/rgb_versus_spectral.py
 python examples/water_lookup_tables.py
@@ -75,6 +76,7 @@ copy of the package silently wins over the working tree. In a clone, run
 | have used D65 as the light above the sea, or need the sun's spectrum at the surface | `sunlight_and_d65.py` |
 | see under water along a slanted line, looking up or down | `looking_up_and_down.py` |
 | look up from under water, or study what animals see from below | `snells_window.py` |
+| see how polarised the light under water is, and in which plane | `polarised_light.py` |
 | render water, in film, games or simulation | `rendering_export.py` |
 | make images of water in RGB, and wonder what it costs the colours | `rgb_versus_spectral.py` |
 | draw water every frame from a precomputed table, in a game or simulator | `water_lookup_tables.py` |
@@ -352,6 +354,16 @@ eye's depth in radius. In Tyler's (1958) measured radiance, the step
 across the edge is the steepest looking up at 3 of 5 azimuths away from
 the sun at 4.24 m and at 29 m, at 1 and 2 at 10.4 and 16.6 m, and at
 none from 41.3 m down.
+
+**`polarised_light.py`** — how polarised the light under water is, and in
+which plane, with `monte_carlo_light_field(polarisation=...)` and
+Kokhanovsky's (2003) fit to Voss and Fry's (1984) measured matrix of sea
+water: looking horizontally at 5 m with the sun at 40 degrees, a clear
+water's light is linearly polarised by up to about a half, most looking at
+right angles to the sun, and a turbid water's by less than a fifth; what
+the scalar equation misses (a few percent in the light coming up); and how
+much that whole-water matrix, given as the particles', counts pure water's
+polarisation twice (DECISIONS.md section 152).
 
 **`rendering_export.py`** — Jerlov III and 1C as a renderer in RGB takes
 them: one extinction, absorption and scattering coefficient per channel

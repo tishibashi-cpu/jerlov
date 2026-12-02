@@ -11012,3 +11012,22 @@ Kokhanovsky's matrix, ten batches of 20 000 photons (about a minute).
 
 The example; its test; `docs/examples.rst` and the README's list of
 examples; CHANGELOG; NEXT_STEPS. 1.38.1.
+
+### Result
+
+Differences from the plan: none.
+
+1. **Met.** The example runs under CI's filters in about 40 seconds.
+2. **Met.** The degree of polarisation is at most 0.49 in any cell of
+   the clear water and 0.19 in the turbid one; `lu`'s U is 0.5 and -1.3
+   standard errors from 0.
+3. **Met** (`tests/test_polarised_light.py`). The example's figures:
+   looking horizontally at 5 m in the clear water the light is linearly
+   polarised by 0.31 to 0.48, most looking 60 to 90 degrees from the
+   sun, its plane 61 to 81 degrees from the vertical; in the turbid
+   water by 0.12 to 0.18. The vector over the scalar result there: Ed
+   1.000 and 0.999, Eu 1.025 and 1.012, the radiance straight up 1.047
+   and 0.995, rrs 1.043 and 1.073. With Kokhanovsky's matrix as the
+   particles' pure water is 23.4 percent of the scattering at 90 degrees
+   in the clear water (1.5 in the turbid), and p12(90) of the water as
+   computed is -0.701 (-0.663) against the matrix's -0.66.

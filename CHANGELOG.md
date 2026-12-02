@@ -4,6 +4,20 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.38.1 — 2026-12-02
+
+An example of polarisation under water (DECISIONS.md section 152). The
+package does not change.
+
+**Added.** `examples/polarised_light.py`, for those who look at the
+polarisation of underwater light: looking horizontally at 5 m with the
+sun at 40 degrees, a clear water's light is linearly polarised by up to
+0.48, most looking at right angles to the sun, its plane leaning towards
+the horizontal, and a turbid water's by less than 0.2; what the scalar
+equation misses there (a few percent in the light coming up); and how
+much Kokhanovsky's whole-water matrix, given as the particles', counts
+pure water's polarisation twice in each water.
+
 ## 1.38.0 — 2026-12-02
 
 A published scattering matrix for `monte_carlo_light_field`: Voss and
