@@ -35,7 +35,7 @@ def _call(**changes):
         refractive_index=1.34, sun_zenith_deg=30.0, depth_m=math.inf,
         bottom_albedo=None, depths_m=[1.0, 3.0], slab_m=1.0,
         zenith_step_deg=10.0, azimuth_step_deg=45.0, photons=2000,
-        batches=2, seed=0, wind="flat")
+        batches=2, seed=0, wind="flat", polarisation=None)
     a = changes.pop("a", 0.1)
     b = changes.pop("b", 0.3)
     wavelength = changes.pop("wavelength_nm", 500.0)
@@ -305,7 +305,8 @@ def test_wind_left_out_is_flat_with_a_future_warning():
         station_salinity_psu=35.0, cut_deg=1.0, refractive_index=1.34,
         sun_zenith_deg=30.0, depth_m=math.inf, bottom_albedo=None,
         depths_m=[1.0, 3.0], slab_m=1.0, zenith_step_deg=10.0,
-        azimuth_step_deg=45.0, photons=2000, batches=2, seed=0)
+        azimuth_step_deg=45.0, photons=2000, batches=2, seed=0,
+        polarisation=None)
     with pytest.warns(FutureWarning, match="wind"):
         old = jerlov.monte_carlo_light_field(0.1, 0.3, 500.0, **kwargs)
     with warnings.catch_warnings():
@@ -544,7 +545,7 @@ def test_surface_facets_left_out_with_a_wind_is_one_with_a_future_warning():
             cut_deg=1.0, refractive_index=1.34, sun_zenith_deg=30.0,
             depth_m=math.inf, bottom_albedo=None, depths_m=[1.0],
             slab_m=1.0, zenith_step_deg=10.0, azimuth_step_deg=45.0,
-            photons=100, batches=2, seed=0)
+            photons=100, batches=2, seed=0, polarisation=None)
     assert caught[0].filename == __file__
     with warnings.catch_warnings():
         warnings.simplefilter("error")
