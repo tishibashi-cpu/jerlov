@@ -10968,3 +10968,66 @@ Differences from the plan: none.
    30 degrees `lu`'s Q / I is -0.037 and -0.032 at 1 and 5 m in the
    clear water and -0.030 and -0.016 in the turbid one (ten batches of
    50 000 photons; standard errors 0.002 to 0.005).
+
+## 152. An example of polarisation under water (1.38.1): the plan
+
+The user asked on 2026-12-02 for an example of `monte_carlo_light_field`
+with `polarisation` (sections 149 to 151). The package does not change.
+
+### The example
+
+`examples/polarised_light.py`, for those who look at the polarisation of
+underwater light (polarisation-sensitive animals and cameras, divers):
+
+1. Looking horizontally at 5 m, the sun at 40 degrees, in a clear water
+   and a turbid one: the degree of linear polarisation and the angle of
+   its plane (from the vertical) by the azimuth one looks in, from
+   towards the sun to away from it, from the radiance's cells (zenith
+   80 to 100 degrees, azimuth every 30).
+2. What the scalar equation misses there: the vector over the scalar
+   Ed, Eu, `lu` and rrs, from runs with `polarisation=None` (other
+   seeds).
+3. The caveat of section 151 for these waters: pure water's share of the
+   scattering at 90 degrees, and the bulk p12 there with Kokhanovsky's
+   matrix given as the particles'.
+
+The waters: a Fournier-Forand with n = 1.10 and mu = 3.8 above a 1 degree
+cut, pure water at 480 nm and salinity 35, a = 0.03 and b = 0.10 per
+metre (clear) and a = 0.3 and b = 2.0 (turbid), a flat surface,
+Kokhanovsky's matrix, ten batches of 20 000 photons (about a minute).
+
+### Checks, set now
+
+1. The example runs as CI runs it (FutureWarning and ProvenanceWarning
+   errors).
+2. In the cells the degree of polarisation is at most 1; in the sun's
+   plane (the cells of azimuth 0 to 30 and 150 to 180 are not wholly in
+   it, so the check is on `lu`, which is) U is 0 within 3 standard
+   errors.
+3. Every figure the documents quote (CHANGELOG, `docs/examples.rst`,
+   this section's result) is the example's output, checked by a test
+   that runs it.
+
+### Documents
+
+The example; its test; `docs/examples.rst` and the README's list of
+examples; CHANGELOG; NEXT_STEPS. 1.38.1.
+
+### Result
+
+Differences from the plan: none.
+
+1. **Met.** The example runs under CI's filters in about 40 seconds.
+2. **Met.** The degree of polarisation is at most 0.49 in any cell of
+   the clear water and 0.19 in the turbid one; `lu`'s U is 0.5 and -1.3
+   standard errors from 0.
+3. **Met** (`tests/test_polarised_light.py`). The example's figures:
+   looking horizontally at 5 m in the clear water the light is linearly
+   polarised by 0.31 to 0.48, most looking 60 to 90 degrees from the
+   sun, its plane 61 to 81 degrees from the vertical; in the turbid
+   water by 0.12 to 0.18. The vector over the scalar result there: Ed
+   1.000 and 0.999, Eu 1.025 and 1.012, the radiance straight up 1.047
+   and 0.995, rrs 1.043 and 1.073. With Kokhanovsky's matrix as the
+   particles' pure water is 23.4 percent of the scattering at 90 degrees
+   in the clear water (1.5 in the turbid), and p12(90) of the water as
+   computed is -0.701 (-0.663) against the matrix's -0.66.
