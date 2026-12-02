@@ -146,6 +146,7 @@ from .fournier_forand import (
 )
 from .fq_tables import Morel2002FQTables, morel2002_fq_tables
 from .monte_carlo import MonteCarloLightField, monte_carlo_light_field
+from .polarisation import ScatteringMatrix
 from .qaa import (QAAResult, RamanCorrection, lee2013_raman_correction,
                   qaa_ioccg2006, qaa_v6)
 from .sources import (
@@ -246,6 +247,7 @@ __all__ = [
     "FournierForand",
     "monte_carlo_light_field",
     "MonteCarloLightField",
+    "ScatteringMatrix",
     "PETZOLD_STATIONS",
     "ScatteringFunction",
     "shortwave_parameters",

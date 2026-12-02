@@ -58,6 +58,8 @@ import numpy as np
 from . import _data
 from .fournier_forand import FournierForand
 from .petzold import ScatteringFunction
+from . import polarisation as _pol
+from .polarisation import ScatteringMatrix
 from .backscattering import pure_water_scattering, pure_water_vsf
 from .water import MissingQuantityError
 
@@ -74,6 +76,9 @@ LEFT_OUT = (
 _LEFT_OUT_WAVES = (
     "of the waves: the wind's direction (Cox and Munk's isotropic slopes), "
     "whitecaps and foam, and light meeting a second facet")
+_LEFT_OUT_POLARISED = (
+    "the sky's polarisation: the sun's beam or the sky is unpolarised "
+    "above the surface")
 _LEFT_OUT_ALL_FACETS = (
     "of the waves: the wind's direction (Cox and Munk's isotropic slopes), "
     "whitecaps and foam, and the surface's shape between one facet and the "
@@ -331,12 +336,17 @@ def _follow_surface(d, from_air, slope_variance, n_water, rng):
 def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
               depths, half_slab, n_water, d_zenith, d_azimuth,
               depth=math.inf, albedo=None, slope_variance=None,
-              surface_facets="one"):
+              surface_facets="one", matrix=None):
     """One batch. ``sun_zenith`` in degrees, or None for an overcast sky of
     uniform radiance. z is positive downwards; the sun's light travels
     towards +x, so azimuth 0 is the direction away from the sun.
 
     Everything is per unit planar irradiance just above the surface.
+
+    ``matrix``, a :class:`ScatteringMatrix`, carries Stokes vectors under a
+    flat surface (DECISIONS.md section 149): each photon's weight is its I,
+    and it carries (q, u, v), its Q, U and V over I, with a reference axis.
+    With None nothing of this is done and no random number more is drawn.
     """
     rng = np.random.default_rng(seed)
     c = a + b
@@ -380,10 +390,33 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
         uz[lost] = 1.0
     transmitted = float(np.sum(weight))
     ed_surface = transmitted
+    vector = matrix is not None
+    if vector:
+        # the light refracted in is polarised in the plane of incidence,
+        # the meridian plane of its direction (the sun's light is not)
+        s_air = np.sqrt(1 - mu_air ** 2)
+        d_air = np.array([s_air * np.cos(azimuth), s_air * np.sin(azimuth),
+                          mu_air])
+        d_in = np.array([ux, uy, uz])
+        s_plane = _pol.cross(d_air, np.array([[0.0], [0.0], [-1.0]]))
+        normal_in = np.linalg.norm(s_plane, axis=0) < 1e-12
+        s_plane = _pol.unit(np.where(
+            normal_in, _pol.cross(d_in, _pol.meridian_e1(d_in, azimuth)),
+            s_plane))
+        _, _, tp, ts, ct = _pol.fresnel(mu_air, 1.0, n_water)
+        _, q, u, v = _pol.transmit(np.zeros(photons), np.zeros(photons),
+                                   np.zeros(photons), tp, ts, mu_air, ct,
+                                   1.0, n_water)
+        e1 = _pol.cross(s_plane, d_in)
+        up_axis = np.array([[0.0], [0.0], [-1.0]])
+        lu_ref = np.array([[1.0], [0.0], [0.0]])   # the sun's plane
     z = np.zeros(photons)
     scattered = np.zeros(photons, bool)
     n_th, n_ph = int(180 / d_zenith), int(180 / d_azimuth)
     radiance = np.zeros((depths.size, n_th, n_ph))
+    if vector:
+        radiance_qu = np.zeros((3, depths.size, n_th, n_ph))
+        lu_qu = np.zeros((2, depths.size))
     e0, ed, eu, e0u = (np.zeros(depths.size) for _ in range(4))
     ed_bottom = 0.0
     lu = 0.0
@@ -419,6 +452,15 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                          / d_zenith).astype(int), n_th - 1)
         ph = np.minimum((np.abs(np.degrees(np.arctan2(uy[i], ux[i])))
                          / d_azimuth).astype(int), n_ph - 1)
+        if vector:
+            # Q, U and V in the meridian plane of each direction; the half
+            # of azimuth folded onto the other is its mirror image, in which
+            # U and V change sign (section 149)
+            di = np.array([ux[i], uy[i], uz[i]])
+            qm, um = _pol.turn_to(q[i], u[i], e1[:, i], di,
+                                  _pol.meridian_e1(di))
+            mirror = np.where(uy[i] < 0, -1.0, 1.0)
+            stokes = (qm, um * mirror, v[i] * mirror)
         for k, zk in enumerate(depths):
             dz = np.clip(np.minimum(hi, zk + half_slab)
                          - np.maximum(lo, zk - half_slab), 0.0, None)
@@ -430,13 +472,32 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
             seen = (path > 0) & scattered[i]
             np.add.at(radiance[k], (th[seen], ph[seen]),
                       weight[i][seen] * path[seen] / (2 * half_slab))
+            if vector:
+                for m in range(3):
+                    np.add.at(radiance_qu[m, k], (th[seen], ph[seen]),
+                              (weight[i] * path * stokes[m])[seen]
+                              / (2 * half_slab))
             cross = (z0 - zk) * (z1 - zk) < 0
             ed[k] += np.sum(weight[i][cross & (mu > 0)])
             eu[k] += np.sum(weight[i][cross & (mu < 0)])
         z[i] = z1
 
         up = i[surfaced]
-        if not rough:
+        if not rough and vector:
+            d_up = np.array([ux[up], uy[up], uz[up]])
+            s_plane = _pol.cross(d_up, np.array([[0.0], [0.0], [1.0]]))
+            flat = np.linalg.norm(s_plane, axis=0) < 1e-12
+            s_plane = _pol.unit(np.where(flat, _pol.cross(d_up, e1[:, up]),
+                                         s_plane))
+            qa, ua = _pol.turn_to(q[up], u[up], e1[:, up], d_up,
+                                  _pol.cross(s_plane, d_up))
+            rp, rs, _, _, _ = _pol.fresnel(-uz[up], n_water, 1.0)
+            factor, q[up], u[up], v[up] = _pol.reflect(qa, ua, v[up], rp, rs)
+            weight[up] *= factor
+            uz[up] = -uz[up]
+            e1[:, up] = _pol.cross(s_plane,
+                                   np.array([ux[up], uy[up], uz[up]]))
+        elif not rough:
             weight[up] *= _fresnel(uz[up], n_water, 1.0)
             uz[up] = -uz[up]
         elif up.size and surface_facets == "all":
@@ -472,19 +533,49 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
             ux[down], uy[down], uz[down] = (s_b * np.cos(phi_b),
                                             s_b * np.sin(phi_b), -mu_b)
             scattered[down] = True
+            if vector:              # a Lambertian bottom depolarises
+                q[down] = u[down] = v[down] = 0.0
+                e1[:, down] = _pol.meridian_e1(
+                    np.array([ux[down], uy[down], uz[down]]))
 
         hit = i[~surfaced & ~floored]
         weight[hit] *= b / c
         # rrs: what this scattering sends straight up, to the surface
         angle = np.arccos(np.clip(-uz[hit], -1.0, 1.0))
-        p_up = (bw * _per_sr(water, angle)
-                + (b - bw) * _per_sr(particles, angle)) / b
+        if vector:
+            # the matrix towards straight up, in the scattering plane, then
+            # referred to the plane of azimuth 0 (section 149)
+            dh = np.array([ux[hit], uy[hit], uz[hit]])
+            nrm = _pol.cross(dh, up_axis)
+            line = np.linalg.norm(nrm, axis=0) < 1e-12
+            nrm = _pol.unit(np.where(line, _pol.cross(dh, e1[:, hit]), nrm))
+            qs, us = _pol.turn_to(q[hit], u[hit], e1[:, hit], dh,
+                                  _pol.cross(nrm, dh))
+            stokes_up = np.zeros((3, hit.size))
+            for share, per_sr, ratios in (
+                    (bw, _per_sr(water, angle), _pol.water_ratios(angle)),
+                    (b - bw, _per_sr(particles, angle),
+                     matrix.ratios(angle))):
+                f, qn, un, _ = _pol.apply_ratios(qs, us, v[hit], ratios)
+                stokes_up += share * per_sr * f * np.array([np.ones_like(f),
+                                                            qn, un]) / b
+            qr, ur = _pol.turn_to(stokes_up[1], stokes_up[2],
+                                  _pol.cross(nrm, up_axis), up_axis, lu_ref)
+            p_up = stokes_up[0]
+        else:
+            p_up = (bw * _per_sr(water, angle)
+                    + (b - bw) * _per_sr(particles, angle)) / b
         lu += float(np.sum(weight[hit] * p_up * np.exp(-c_sight * z[hit])))
         for k, zk in enumerate(depths):
             below = z[hit] > zk
             lu_depth[k] += float(np.sum(
                 (weight[hit] * p_up)[below]
                 * np.exp(-c_sight * (z[hit][below] - zk))))
+            if vector:
+                att = weight[hit][below] * np.exp(-c_sight
+                                                  * (z[hit][below] - zk))
+                lu_qu[0, k] += float(np.sum(att * qr[below]))
+                lu_qu[1, k] += float(np.sum(att * ur[below]))
         by_water = rng.random(hit.size) < bw / b
         cos_t = np.empty(hit.size)
         cos_t[by_water] = np.interp(rng.random(by_water.sum()),
@@ -494,9 +585,32 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
         cos_t[~by_water] = np.where(
             straight, 1.0,
             np.interp(rng.random(n_part), particles["cdf"], particles["cos"]))
+        if vector:
+            d_old = np.array([ux[hit], uy[hit], uz[hit]])
         ux[hit], uy[hit], uz[hit] = _turn(ux[hit], uy[hit], uz[hit], cos_t,
                                           rng)
         scattered[hit] = True
+        if vector:
+            d_new = np.array([ux[hit], uy[hit], uz[hit]])
+            nrm = _pol.cross(d_old, d_new)
+            line = np.linalg.norm(nrm, axis=0) < 1e-12
+            nrm = _pol.unit(np.where(line, _pol.cross(d_old, e1[:, hit]),
+                                     nrm))
+            qs, us = _pol.turn_to(q[hit], u[hit], e1[:, hit], d_old,
+                                  _pol.cross(nrm, d_old))
+            theta = np.arccos(np.clip(cos_t, -1.0, 1.0))
+            wr = _pol.water_ratios(theta)
+            pr = matrix.ratios(theta)
+            ratios = tuple(np.where(by_water, w_, p_) for w_, p_ in
+                           zip(wr, pr))
+            f, qn, un, vn = _pol.apply_ratios(qs, us, v[hit], ratios)
+            # light that goes straight on is not turned and keeps its state
+            keep = cos_t >= 1.0
+            weight[hit] *= np.where(keep, 1.0, f)
+            q[hit] = np.where(keep, q[hit], qn)
+            u[hit] = np.where(keep, u[hit], un)
+            v[hit] = np.where(keep, v[hit], vn)
+            e1[:, hit] = np.where(keep, e1[:, hit], _pol.cross(nrm, d_new))
 
         weak = alive[weight[alive] < _WEIGHT_FLOOR]
         keep = rng.random(weak.size) < 0.1
@@ -513,6 +627,10 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                lu=lu_depth / photons,
                rrs=lu / ed_surface, transmitted=transmitted / photons,
                reflected=reflected_above / photons)
+    if vector:
+        out.update(radiance_qu=radiance_qu / photons
+                   / d_omega[None, None, :, None],
+                   lu_qu=lu_qu / photons)
     if rough and surface_facets == "all":
         # the share of the light that met more than one facet (section 141)
         out.update(second_facet_entering=again_in / photons,
@@ -535,6 +653,16 @@ class MonteCarloLightField:
     looking straight down, at each depth, by a collision estimator that
     every scattering below the depth feeds (DECISIONS.md section 144);
     ``radiance`` is the path length estimate in cells.
+
+    With a :class:`ScatteringMatrix` as ``polarisation`` (since 1.37.0,
+    DECISIONS.md section 149) the light is carried as Stokes vectors:
+    ``radiance_q``, ``radiance_u`` and ``radiance_v`` are Q, U and V in the
+    radiance's cells, each referred to the meridian plane of its own
+    direction (Q = I_par - I_perp, the plane through the vertical); in the
+    half of azimuth folded onto the other U and V change sign, so that
+    they are those of azimuth 0 to 180. ``lu_q`` and ``lu_u`` are Q and U
+    of ``lu``, referred to the plane of azimuth 0, the sun's. Without one
+    they are None.
     """
 
     depths_m: np.ndarray
@@ -568,6 +696,18 @@ class MonteCarloLightField:
     lu_se: np.ndarray
     inputs: dict
     left_out: tuple
+    radiance_q: np.ndarray | None = None
+    radiance_u: np.ndarray | None = None
+    radiance_v: np.ndarray | None = None
+    batch_radiance_q: np.ndarray | None = None
+    batch_radiance_u: np.ndarray | None = None
+    batch_radiance_v: np.ndarray | None = None
+    batch_lu_q: np.ndarray | None = None
+    batch_lu_u: np.ndarray | None = None
+    lu_q: np.ndarray | None = None
+    lu_q_se: np.ndarray | None = None
+    lu_u: np.ndarray | None = None
+    lu_u_se: np.ndarray | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """The means, their standard errors, the inputs and what was left
@@ -578,6 +718,9 @@ class MonteCarloLightField:
                      "eu_over_ed_se", "e0_over_ed", "e0_over_ed_se", "lu",
                      "lu_se"):
             out[name] = np.asarray(getattr(self, name)).tolist()
+        for name in ("lu_q", "lu_q_se", "lu_u", "lu_u_se"):
+            value = getattr(self, name)
+            out[name] = None if value is None else np.asarray(value).tolist()
         out.update(rrs=self.rrs, rrs_se=self.rrs_se,
                    reflected_at_surface=self.reflected_at_surface,
                    reflected_at_surface_se=self.reflected_at_surface_se,
@@ -633,7 +776,8 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
                             depths_m=None, slab_m=None,
                             zenith_step_deg=None, azimuth_step_deg=None,
                             photons=None, batches=None, seed=None,
-                            wind=..., surface_facets=...):
+                            wind=..., surface_facets=...,
+                            polarisation=...):
     """The light field in one homogeneous water by Monte Carlo
     (DECISIONS.md section 138).
 
@@ -722,6 +866,19 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
     photons, batches, seed:
         Photons per batch; at least 2 batches, for the standard errors;
         batch i uses the seed ``seed + i``.
+    polarisation:
+        ``None``, the scalar equation, as before 1.37.0; or the particles'
+        :class:`ScatteringMatrix`, which no water type fixes (Petzold
+        measured no polarisation), for the vector equation: the light
+        carried as Stokes vectors, refracted and reflected by Fresnel's
+        matrices and scattered by pure water's matrix (Hansen and Travis's,
+        with the depolarisation ratio :func:`pure_water_vsf` takes) and by
+        the particles' (``phase_function`` with this matrix's ratios). The
+        sun's light or the sky is unpolarised above the surface. Since
+        1.37.0, with a flat surface only; waves with polarisation come in
+        a later release. Leaving it out takes ``None`` with a
+        FutureWarning; a later release will require it (DECISIONS.md
+        section 149).
 
     Returns
     -------
@@ -849,6 +1006,24 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
         if surface_facets not in ("one", "all"):
             raise ValueError("with a wind, surface_facets must be 'one' or "
                              f"'all', not {surface_facets!r}")
+    if polarisation is ...:
+        warnings.warn(
+            "monte_carlo_light_field: polarisation was left out and the "
+            "scalar equation is solved, as before 1.37.0; pass "
+            "polarisation=None or the particles' ScatteringMatrix. A later "
+            "release will require it (DECISIONS.md section 149).",
+            FutureWarning, stacklevel=_data.caller_stacklevel())
+        polarisation = None
+    if polarisation is not None:
+        if not isinstance(polarisation, ScatteringMatrix):
+            raise TypeError("polarisation must be None or a "
+                            "ScatteringMatrix, not "
+                            f"{type(polarisation).__name__}")
+        if slope_variance is not None:
+            raise NotImplementedError(
+                "polarisation with waves comes in a later release; with a "
+                "ScatteringMatrix, wind must be 'flat' (DECISIONS.md "
+                "section 149)")
 
     particles = _particle_phase(phase_function, cut_deg,
                                 station_salinity_psu)
@@ -858,7 +1033,8 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
                       half_slab=slab_m / 2, n_water=refractive_index,
                       d_zenith=steps[0], d_azimuth=steps[1], depth=depth_m,
                       albedo=bottom_albedo, slope_variance=slope_variance,
-                      surface_facets=surface_facets or "one")
+                      surface_facets=surface_facets or "one",
+                      matrix=polarisation)
             for k in range(batches)]
 
     def frozen(x):
@@ -895,11 +1071,32 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
                   bottom_albedo=bottom_albedo, slab_m=slab_m,
                   zenith_step_deg=steps[0], azimuth_step_deg=steps[1],
                   photons=photons, batches=batches, seed=seed, wind=wind,
-                  surface_facets=surface_facets)
+                  surface_facets=surface_facets,
+                  polarisation=(None if polarisation is None
+                                else polarisation.source))
     waves = (_LEFT_OUT_ALL_FACETS if surface_facets == "all"
              else _LEFT_OUT_WAVES)
     left_out = (LEFT_OUT if slope_variance is None
                 else LEFT_OUT[:1] + (waves,) + LEFT_OUT[2:])
+    if polarisation is not None:
+        left_out = tuple(_LEFT_OUT_POLARISED if x == LEFT_OUT[2] else x
+                         for x in left_out)
+    vector = {}
+    if polarisation is not None:
+        qu = np.array([r["radiance_qu"] for r in runs])
+        lq = np.array([r["lu_qu"] for r in runs])
+        lu_q, lu_q_se = mean_se(lq[:, 0])
+        lu_u, lu_u_se = mean_se(lq[:, 1])
+        vector = dict(radiance_q=frozen(qu[:, 0].mean(axis=0)),
+                      radiance_u=frozen(qu[:, 1].mean(axis=0)),
+                      radiance_v=frozen(qu[:, 2].mean(axis=0)),
+                      batch_radiance_q=frozen(qu[:, 0]),
+                      batch_radiance_u=frozen(qu[:, 1]),
+                      batch_radiance_v=frozen(qu[:, 2]),
+                      batch_lu_q=frozen(lq[:, 0]),
+                      batch_lu_u=frozen(lq[:, 1]),
+                      lu_q=frozen(lu_q), lu_q_se=frozen(lu_q_se),
+                      lu_u=frozen(lu_u), lu_u_se=frozen(lu_u_se))
     return MonteCarloLightField(
         depths_m=frozen(depths),
         zenith_edges_deg=frozen(np.arange(0.0, 180.0 + steps[0] / 2,
@@ -923,4 +1120,4 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
         transmitted_at_surface=float(transmitted),
         transmitted_at_surface_se=float(transmitted_se), inputs=inputs,
         batch_lu=frozen(batch["lu"]), lu=frozen(lu), lu_se=frozen(lu_se),
-        left_out=left_out)
+        left_out=left_out, **vector)
