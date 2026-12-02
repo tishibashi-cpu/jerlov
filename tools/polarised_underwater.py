@@ -45,6 +45,7 @@ from polarised_ocean import (  # noqa: E402
     _plane_normal, _to_plane, fresnel, reflect_matrix, transmit_matrix)
 
 import jerlov  # noqa: E402
+from jerlov._data import trapezoid  # noqa: E402
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE_S1 = os.path.join(HERE, "examples", "data", "polarisation",
@@ -179,8 +180,8 @@ def _mean_share_table(slope_variance):
         tan = math.sqrt(max(0.0, 1 - mu * mu)) / mu
         share = 1 - tan * x
         facing = share > 0
-        out.append(np.trapezoid((share * pdf)[facing], x[facing])
-                   / np.trapezoid(pdf[facing], x[facing]))
+        out.append(trapezoid((share * pdf)[facing], x[facing])
+                   / trapezoid(pdf[facing], x[facing]))
     return mus, np.array(out)
 
 
