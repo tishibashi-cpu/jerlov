@@ -37,14 +37,15 @@ example's numbers bit for bit. Against Mobley et al.'s (1993) canonical
 problems, solved by seven codes with HydroLight among them, it agrees in
 46 of 51 published values (DECISIONS.md section 140).
 
-Since 1.37.0 the light can be carried as Stokes vectors under a flat
-surface, with the particles' scattering matrix as a required argument
-(DECISIONS.md section 149), checked against an independent implementation
-in ``tools/`` that sections 145 to 148 checked against published tables.
+Since 1.37.0 the light can be carried as Stokes vectors, with the
+particles' scattering matrix as a required argument (DECISIONS.md section
+149), under a flat surface and since 1.37.1 under waves (section 150),
+checked against an independent implementation in ``tools/`` that
+sections 145 to 148 checked against published tables.
 
 Every choice that sets the result is a required argument; nothing is
 defaulted (DECISIONS.md section 138, which amends section 12). Left out:
-an atmosphere, polarisation with waves, inelastic scattering (Raman,
+an atmosphere, the sky's polarisation, inelastic scattering (Raman,
 fluorescence), water that varies with depth, and of the waves the wind's
 direction, whitecaps, and either light meeting a second facet or the
 surface's shape between one facet and the next.
@@ -338,6 +339,71 @@ def _follow_surface(d, from_air, slope_variance, n_water, rng):
     return d, stay, gone, second
 
 
+def _follow_surface_vector(d, from_air, state, slope_variance, n_water,
+                           rng):
+    """:func:`_follow_surface` for Stokes vectors (DECISIONS.md section
+    150): ``state`` is (q, u, v, e1), each photon's Q, U and V over I and
+    its reference axis. At each facet the shares are those of the
+    photon's own Stokes vector in the facet's plane of incidence, and the
+    branch taken carries its own state. Returns as :func:`_follow_surface`
+    does, and the state."""
+    d = d.copy()
+    n = d.shape[1]
+    q, u, v, e1 = (np.array(x, dtype=float, copy=True) for x in state)
+    air = np.asarray(from_air, bool).copy()
+    stay = np.ones(n)
+    gone = np.zeros(n)
+    second = np.zeros(n)
+    todo = np.arange(n)
+    for k in range(_MAX_FACETS):
+        if not todo.size:
+            break
+        if k == 1:
+            second[todo] = stay[todo]
+        dk, ak = d[:, todo], air[todo]
+        normal, cos_i, w = _facets(dk, slope_variance, rng)
+        n1 = np.where(ak, 1.0, n_water)
+        n2 = np.where(ak, n_water, 1.0)
+        rp, rs, tp, ts, cos_t = _pol.fresnel(cos_i, n1, n2)
+        s_plane = _pol.cross(dk, normal)
+        line = np.linalg.norm(s_plane, axis=0) < 1e-12
+        s_plane = _pol.unit(np.where(line, _pol.cross(dk, e1[:, todo]),
+                                     s_plane))
+        qa, ua = _pol.turn_to(q[todo], u[todo], e1[:, todo], dk,
+                              _pol.cross(s_plane, dk))
+        r, qr, ur, vr = _pol.reflect(qa, ua, v[todo], rp, rs)
+        tr, qt, ut, vt = _pol.transmit(qa, ua, v[todo], tp, ts, cos_i, cos_t,
+                                       n1, n2)
+        eta = n1 / n2
+        refl = dk + 2 * cos_i * normal
+        refl /= np.linalg.norm(refl, axis=0)
+        trans = eta * dk + (eta * cos_i - cos_t) * normal
+        trans /= np.maximum(np.linalg.norm(trans, axis=0), 1e-300)
+        stay[todo] *= w
+        refl_leaves = ak & (refl[2] < 0)
+        trans_leaves = ~ak & (trans[2] < 0) & (r < 1)
+        share_left = np.where(refl_leaves, r, np.where(trans_leaves, tr,
+                                                       0.0))
+        gone[todo] += stay[todo] * share_left
+        stay[todo] *= 1 - share_left
+        pick = rng.random(todo.size) < r
+        reflect = np.where(refl_leaves, False,
+                           np.where(trans_leaves, True, pick))
+        out = np.where(reflect, refl, trans)
+        q[todo] = np.where(reflect, qr, qt)
+        u[todo] = np.where(reflect, ur, ut)
+        v[todo] = np.where(reflect, vr, vt)
+        e1[:, todo] = _pol.cross(s_plane, out)
+        side_now = np.where(reflect, ak, ~ak)
+        d[:, todo] = out
+        air[todo] = side_now
+        again = np.where(side_now, out[2] > 0, out[2] <= 0)
+        todo = todo[again]
+    stay[todo] = 0.0
+    d[2] = np.maximum(d[2], 1e-12)
+    return d, stay, gone, second, (q, u, v, e1)
+
+
 def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
               depths, half_slab, n_water, d_zenith, d_azimuth,
               depth=math.inf, albedo=None, slope_variance=None,
@@ -348,8 +414,8 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
 
     Everything is per unit planar irradiance just above the surface.
 
-    ``matrix``, a :class:`ScatteringMatrix`, carries Stokes vectors under a
-    flat surface (DECISIONS.md section 149): each photon's weight is its I,
+    ``matrix``, a :class:`ScatteringMatrix`, carries Stokes vectors
+    (DECISIONS.md sections 149 and 150): each photon's weight is its I,
     and it carries (q, u, v), its Q, U and V over I, with a reference axis.
     With None nothing of this is done and no random number more is drawn.
     """
@@ -372,8 +438,15 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
         s_air = np.sqrt(1 - mu_air ** 2)
         d = np.array([s_air * np.cos(azimuth), s_air * np.sin(azimuth),
                       mu_air])
-        t, weight, gone, second = _follow_surface(
-            d, np.ones(photons, bool), slope_variance, n_water, rng)
+        if matrix is None:
+            t, weight, gone, second = _follow_surface(
+                d, np.ones(photons, bool), slope_variance, n_water, rng)
+        else:
+            zero = np.zeros(photons)
+            t, weight, gone, second, state = _follow_surface_vector(
+                d, np.ones(photons, bool), (zero, zero, zero,
+                                            _pol.meridian_e1(d)),
+                slope_variance, n_water, rng)
         reflected_above = float(np.sum(gone))
         ux, uy, uz = t[0].copy(), t[1].copy(), t[2].copy()
         again_in = float(np.sum(second))
@@ -403,16 +476,24 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
         d_air = np.array([s_air * np.cos(azimuth), s_air * np.sin(azimuth),
                           mu_air])
         d_in = np.array([ux, uy, uz])
-        s_plane = _pol.cross(d_air, np.array([[0.0], [0.0], [-1.0]]))
-        normal_in = np.linalg.norm(s_plane, axis=0) < 1e-12
-        s_plane = _pol.unit(np.where(
-            normal_in, _pol.cross(d_in, _pol.meridian_e1(d_in, azimuth)),
-            s_plane))
-        _, _, tp, ts, ct = _pol.fresnel(mu_air, 1.0, n_water)
-        _, q, u, v = _pol.transmit(np.zeros(photons), np.zeros(photons),
-                                   np.zeros(photons), tp, ts, mu_air, ct,
-                                   1.0, n_water)
-        e1 = _pol.cross(s_plane, d_in)
+        if not rough:
+            facet, cos_e = np.array([[0.0], [0.0], [-1.0]]), mu_air
+        else:
+            facet, cos_e = normal if surface_facets == "one" else None, \
+                cos_i if surface_facets == "one" else None
+        if facet is None:               # "all": followed with the facets
+            q, u, v, e1 = state
+        else:
+            s_plane = _pol.cross(d_air, facet)
+            normal_in = np.linalg.norm(s_plane, axis=0) < 1e-12
+            s_plane = _pol.unit(np.where(
+                normal_in, _pol.cross(d_in, _pol.meridian_e1(d_in, azimuth)),
+                s_plane))
+            _, _, tp, ts, ct = _pol.fresnel(cos_e, 1.0, n_water)
+            _, q, u, v = _pol.transmit(np.zeros(photons), np.zeros(photons),
+                                       np.zeros(photons), tp, ts, cos_e, ct,
+                                       1.0, n_water)
+            e1 = _pol.cross(s_plane, d_in)
         up_axis = np.array([[0.0], [0.0], [-1.0]])
         lu_ref = np.array([[1.0], [0.0], [0.0]])   # the sun's plane
     z = np.zeros(photons)
@@ -505,6 +586,17 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
         elif not rough:
             weight[up] *= _fresnel(uz[up], n_water, 1.0)
             uz[up] = -uz[up]
+        elif up.size and surface_facets == "all" and vector:
+            d = np.array([ux[up], uy[up], uz[up]])
+            arrived_below += float(np.sum(weight[up]))
+            out, stay, _, second, state = _follow_surface_vector(
+                d, np.zeros(up.size, bool),
+                (q[up], u[up], v[up], e1[:, up]), slope_variance, n_water,
+                rng)
+            q[up], u[up], v[up], e1[:, up] = state
+            again_below += float(np.sum(weight[up] * second))
+            weight[up] *= stay
+            ux[up], uy[up], uz[up] = out[0], out[1], out[2]
         elif up.size and surface_facets == "all":
             d = np.array([ux[up], uy[up], uz[up]])
             arrived_below += float(np.sum(weight[up]))
@@ -513,6 +605,23 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
             again_below += float(np.sum(weight[up] * second))
             weight[up] *= stay
             ux[up], uy[up], uz[up] = out[0], out[1], out[2]
+        elif up.size and vector:
+            d = np.array([ux[up], uy[up], uz[up]])
+            normal, cos_i, w = _facets(d, slope_variance, rng)
+            out = d + 2 * cos_i * normal
+            out /= np.linalg.norm(out, axis=0)
+            s_plane = _pol.cross(d, normal)
+            line = np.linalg.norm(s_plane, axis=0) < 1e-12
+            s_plane = _pol.unit(np.where(line, _pol.cross(d, e1[:, up]),
+                                         s_plane))
+            qa, ua = _pol.turn_to(q[up], u[up], e1[:, up], d,
+                                  _pol.cross(s_plane, d))
+            rp, rs, _, _, _ = _pol.fresnel(cos_i, n_water, 1.0)
+            factor, q[up], u[up], v[up] = _pol.reflect(qa, ua, v[up], rp, rs)
+            e1[:, up] = _pol.cross(s_plane, out)
+            # reflected light still travelling up meets no second facet
+            weight[up] *= np.where(out[2] > 0, w * factor, 0.0)
+            ux[up], uy[up], uz[up] = out[0], out[1], np.maximum(out[2], 1e-12)
         elif up.size:
             d = np.array([ux[up], uy[up], uz[up]])
             normal, cos_i, w = _facets(d, slope_variance, rng)
@@ -880,8 +989,9 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
         with the depolarisation ratio :func:`pure_water_vsf` takes) and by
         the particles' (``phase_function`` with this matrix's ratios). The
         sun's light or the sky is unpolarised above the surface. Since
-        1.37.0, with a flat surface only; waves with polarisation come in
-        a later release. Leaving it out takes ``None`` with a
+        1.37.0 under a flat surface, since 1.37.1 under waves too, each
+        facet acting by Fresnel's matrices in its own plane of incidence
+        (DECISIONS.md section 150). Leaving it out takes ``None`` with a
         FutureWarning; a later release will require it (DECISIONS.md
         section 149).
 
@@ -1024,11 +1134,6 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
             raise TypeError("polarisation must be None or a "
                             "ScatteringMatrix, not "
                             f"{type(polarisation).__name__}")
-        if slope_variance is not None:
-            raise NotImplementedError(
-                "polarisation with waves comes in a later release; with a "
-                "ScatteringMatrix, wind must be 'flat' (DECISIONS.md "
-                "section 149)")
 
     particles = _particle_phase(phase_function, cut_deg,
                                 station_salinity_psu)

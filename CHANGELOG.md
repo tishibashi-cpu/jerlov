@@ -4,6 +4,26 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.37.1 — 2026-12-02
+
+Polarisation under waves (DECISIONS.md section 150). No shipped value
+changed.
+
+**Added.** `monte_carlo_light_field` carries Stokes vectors under waves
+too, with `surface_facets="one"` or `"all"`: each facet acts by Fresnel's
+matrices in its own plane of incidence, and where the scalar engine uses
+Fresnel's reflectance for unpolarised light it uses the reflected share
+of the photon's own Stokes vector. 1.37.0 refused a wind with a
+`ScatteringMatrix`; it no longer does. With `polarisation=None` every
+result is 1.37.0's, bit for bit.
+
+**Checked.** Against the independent vector Monte Carlo in `tools/`,
+given the same wave model in its own code, 47 of 48 values of I, Q and U
+looking straight down agree for each of "one" and "all" (a wind of
+10 m/s). One value of U, which symmetry makes zero, came out 5.8
+standard errors from it; made again with two other seeds it is 0.7 and
+0.6 from it.
+
 ## 1.37.0 — 2026-12-02
 
 Polarisation in the package: `monte_carlo_light_field` can carry the

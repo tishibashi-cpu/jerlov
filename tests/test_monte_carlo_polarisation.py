@@ -110,9 +110,7 @@ def test_the_matrix_is_interpolated_linearly():
     assert np.isclose(f34, 0.05)
 
 
-def test_waves_with_polarisation_wait_for_a_later_release():
-    with pytest.raises(NotImplementedError, match="later release"):
-        _run(_sphere_like(), wind=5.0, surface_facets="one")
+def test_polarisation_must_be_a_matrix():
     with pytest.raises(TypeError, match="ScatteringMatrix"):
         _run(0.5)
     with pytest.raises(ValueError, match="not the text"):
@@ -155,3 +153,33 @@ def test_the_monte_carlo_module_says_what_is_left_out():
         warnings.simplefilter("error")
         r = _run(None)
     assert len(r.left_out) == len(jerlov.monte_carlo.LEFT_OUT)
+
+
+# -- under waves, DECISIONS.md section 150 -----------------------------------
+
+@pytest.mark.parametrize("facets", ["one", "all"])
+def test_waves_carry_stokes_vectors(facets):
+    r = _run(_sphere_like(), wind=8.0, surface_facets=facets, photons=4000)
+    assert r.radiance_q is not None
+    assert np.all(np.abs(r.lu_u) <= 3 * r.lu_u_se + 1e-12)
+    assert r.inputs["surface_facets"] == facets
+
+
+def test_the_engine_s_facets_keep_the_flux():
+    from jerlov import monte_carlo as mc
+    rng = np.random.default_rng(3)
+    worst = 0.0
+    for down in (True, False):
+        n = 10_000
+        mu = rng.uniform(0.05, 1.0, n) * (1 if down else -1)
+        phi = rng.uniform(0, 2 * np.pi, n)
+        s = np.sqrt(1 - mu * mu)
+        d = np.array([s * np.cos(phi), s * np.sin(phi), mu])
+        normal, cos_i, _ = mc._facets(d, 0.0542, rng)
+        n1, n2 = (1.0, 1.34) if down else (1.34, 1.0)
+        rp, rs, tp, ts, ct = pol.fresnel(cos_i, n1, n2)
+        q, u, v = (rng.uniform(-0.5, 0.5, n) for _ in range(3))
+        r = pol.reflect(q, u, v, rp, rs)[0]
+        t = pol.transmit(q, u, v, tp, ts, cos_i, ct, n1, n2)[0]
+        worst = max(worst, float(np.max(np.abs(r + t - 1))))
+    assert worst < 1e-12

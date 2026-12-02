@@ -10767,3 +10767,90 @@ package's common check on text before the type check is reached
    linearly polarised by 0.007 to 0.167. The scalar equation misses the
    radiance straight up by up to 7 percent here, the irradiances by
    about 2 percent or less.
+
+## 150. Polarisation under waves (1.37.1): the plan
+
+Section 149 put polarisation into `monte_carlo_light_field` under a flat
+surface and refused it with a wind. The user asked on 2026-12-02 to go
+on with waves. Nothing new is chosen: the surface's model is the one the
+scalar engine has (sections 139, 141 and 143: Cox and Munk's isotropic
+slopes, a facet drawn facing the light, weighted by the share of the beam
+it intercepts over the mean share; with `surface_facets="one"` light a
+facet sends towards the surface again is taken as gone, with "all" it
+meets further facets until it leaves), and each facet acts by Fresnel's
+matrices in its own plane of incidence.
+
+### The method
+
+At each facet the Stokes vector is turned into the facet's plane of
+incidence (e1 = s x d, s normal to that plane) and multiplied by the
+reflection or the transmission matrix, as `tools/polarised_ocean.py` does
+(section 147). The weight is I, so where the scalar engine multiplies by
+Fresnel's reflectance for unpolarised light it multiplies by the
+reflected share of this photon's own Stokes vector; where it draws a
+branch with the reflectance as the probability ("all"), it draws with
+that share. Entering from the air the light is unpolarised, so the
+weights there are the scalar engine's. With `polarisation=None` nothing
+changes.
+
+### Checks, set now
+
+1. `polarisation=None` with a wind, "one" and "all", gives 1.37.0's
+   results bit for bit.
+2. At every facet reflection and transmission keep the flux of the
+   photon's Stokes vector (section 149's check, now through the engine's
+   own facets: on 10 000 facets drawn for random directions from either
+   side and random states, the two shares add to 1 within 1e-12).
+3. Against an independent implementation: `tools/polarised_underwater.py`
+   given the same wave model in its own code (facets drawn facing the
+   light and weighted by their share over the mean share, computed there
+   by numerical integration, not by the package's closed form; "one" and
+   "all") and posed section 149's two waters and two suns with a wind of
+   10 m/s, I, Q and U of `lu` at its four depths agree within 3 combined
+   standard errors + 1e-4 of the value in at least 95 percent, for each
+   of "one" and "all".
+4. Symmetry: with the sun in the plane of azimuth 0, `lu`'s U is 0
+   within 3 standard errors at every depth of check 3.
+5. Recorded: what the waves change in Q and in the degree of
+   polarisation looking straight down, against section 149's flat
+   surface, and the vector over the scalar I under waves.
+
+### Documents
+
+DECISIONS; the docstrings (`monte_carlo_light_field`'s `polarisation`
+and `wind`, the module); CHANGELOG; NEXT_STEPS. 1.37.1: the refusal
+lifted, no new argument.
+
+### Result
+
+Differences from the plan: none in the method or the checks. Check 4 was
+not met as set, by one value, and that value was run again.
+
+1. **Met.** With `polarisation=None`, a wind of 8 m/s, "one" and "all",
+   the sun at 30 degrees and an overcast sky, over a bottom, every field
+   of the result is 1.37.0's bit for bit (against the package at
+   5c165d8).
+2. **Met.** On 10 000 of the engine's own facets for random directions
+   from either side, wind 10 m/s, and random Stokes vectors, the
+   reflected and transmitted shares add to 1 within 1e-12.
+3. **Met: 47 of 48 values agree for "one" and 47 of 48 for "all"**
+   (section 149's waters, suns and depths, a wind of 10 m/s;
+   `examples/data/polarisation/package_vs_tool_waves.csv`). The two that
+   do not: Q for "one" in the clear water with the sun at 60 degrees at
+   5 m, 3.5 standard errors apart, and U for "all" in the turbid water
+   with the sun at 60 degrees at 1 m, 4.2 apart.
+4. **Not met as set: 31 of 32.** `lu`'s U is within 1.94 standard errors
+   of 0 at every depth for "one", and for "all" at every depth but one:
+   the turbid water, the sun at 60 degrees, 1 m, -1.32e-4 with a
+   standard error of 2.3e-5, 5.8 standard errors (where its neighbours'
+   standard errors are about 5e-5, so this batch set's spread was
+   small). The same run made again with two other seeds gives U 0.7 and
+   -0.6 standard errors from 0 there; the tool gives 1.6. It is taken as
+   a fluctuation with an underestimated standard error, not as a broken
+   symmetry, which would show at every depth and in both waters.
+5. Recorded. Under waves of 10 m/s the light looking straight down is
+   polarised by 0.009 to 0.181 ("one") and 0.009 to 0.178 ("all"), from
+   0.006 ("one") or 0.004 ("all") less to 0.019 more than under section
+   149's flat surface at the same depth. The vector over the scalar I (other seeds): `lu` 1.007 to
+   1.094 ("one") and 0.999 to 1.120 ("all"), rrs 1.015 to 1.073 and
+   1.012 to 1.063, Ed 1.000 to 1.017 and 0.998 to 1.014.
