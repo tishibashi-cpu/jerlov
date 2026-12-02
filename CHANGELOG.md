@@ -4,6 +4,23 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.38.2 — 2026-12-03
+
+Raman scattering, a first step: a Monte Carlo in `tools/` that shifts
+light from one wavelength to another, checked against Mobley et al.'s
+(1993) problem 7 (DECISIONS.md section 153). The package does not
+change; no shipped value changed.
+
+**Checked.** `tools/raman_mc.py` lights pure sea water at 417 nm and
+starts a photon at 486 nm at each collision, with the Raman phase
+function and coefficient the problem gives. Ed and Eu at 486 nm at 0,
+50 and 100 m agree with all six of the four 1993 Monte Carlo codes'
+values (Table 6), within 1.7 percent of their mean, and the 417 nm light
+agrees with the package's engine within three standard errors. Question
+7's case (Jerlov's Kd at 700 nm below pure water's absorption) is to be
+taken through the same tool to 30 m next, beside the two-stream figures
+of 1.31.3.
+
 ## 1.38.1 — 2026-12-02
 
 An example of polarisation under water (DECISIONS.md section 152). The

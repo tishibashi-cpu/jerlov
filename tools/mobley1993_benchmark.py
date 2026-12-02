@@ -7,8 +7,9 @@ canonical problems: DECISIONS.md section 140.
     fields", Appl. Opt. 32(36), 7484-7504, doi:10.1364/AO.32.007484.
 
 Table 5 (p. 7496) and Table 2 (p. 7491) are transcribed below from the
-page images. Problems 1, 2, 5 and 6 are posed; 3 (stratified water), 4
-(an atmosphere) and 7 (Raman scattering) are not.
+page images. Problems 1, 2, 5 and 6 are posed; 3 (stratified water) and 4
+(an atmosphere) are not; 7 (Raman scattering) is posed by
+``tools/raman_mc.py`` (DECISIONS.md section 153).
 
     python tools/mobley1993_benchmark.py OUT.csv [--surface-facets all]
 

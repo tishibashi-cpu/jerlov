@@ -11114,3 +11114,25 @@ section 131's two-stream figures. If not, the cause is found first.
 test that re-reads the CSV and recomputes the count; DATA.md's section
 53 notes problem 7 is now posed; CHANGELOG; NEXT_STEPS. The package does
 not change: 1.38.2.
+
+### Result
+
+Differences from the plan: none. The run (`python tools/raman_mc.py`,
+ten batches of 400,000 photons, about 75 seconds) wrote
+`examples/data/mobley1993/raman.csv`.
+
+1. **Met.** The 417 nm light agrees with the package's engine in all
+   four: Ed at 50 and 100 m 0.9996 and 0.9989 of the engine's, E0 1.0009
+   and 0.9985, each within three combined standard errors.
+2. **Met: all six entries of Table 6 agree**, x over the four codes'
+   mean: 1.017, 1.003, 1.007, 1.001, 1.002, 1.015 (Ed at 0, 50 and 100
+   m, then Eu). Ed just below the surface is 0.998 of MC1, MC2 and MC5,
+   which agree within 0.1 percent; MC3's is 7 percent lower, and the
+   mean with it. Neither reading not taken would pass: with the photon's
+   energy (417/486) or b_Ram at 486 nm, no entry agrees (a test checks
+   both).
+
+So a Monte Carlo that starts a shifted photon at each collision, as here,
+reproduces the published Raman solutions. Next, as written above:
+question 7's case to 10, 20 and 30 m beside section 131's two-stream
+figures.

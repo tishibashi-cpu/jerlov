@@ -902,3 +902,48 @@ def test_every_lu_of_section_144_is_quoted_as_run():
     assert (f"it is {math.floor(min(float(x[1]) for x in r))} to "
             f"{math.ceil(max(float(x[1]) for x in r))} percent, and both "
             "agree") in data
+
+
+@source_tree
+def test_raman_problem_7_is_quoted_as_run():
+    """DECISIONS.md section 153: tools/raman_mc.py against Mobley et al.'s
+    (1993) problem 7 (Table 6) and the package's engine at 417 nm."""
+    tool = _tool_module("raman_mc")
+    rows = _rows("raman.csv")
+    raman = [r for r in rows if r["wavelength_nm"] == "486"]
+    engine = [r for r in rows if r["wavelength_nm"] == "417"]
+    assert len(raman) == 6 and len(engine) == 4
+
+    def agree(factor):
+        out = []
+        for r in raman:
+            col = ("Ed", "Eu").index(r["quantity"])
+            models = np.array(tool.TABLE6[float(r["depth_m"])][col])
+            m, s = models.mean(), models.std(ddof=1)
+            assert float(r["table6_mean"]) == pytest.approx(m, rel=1e-6)
+            x, se = float(r["jerlov"]) * factor, float(r["jerlov_se"])
+            out.append(abs(x - m) <= 2 * s + 3 * se + 0.005 * m)
+        return out
+
+    assert all(agree(1.0))
+    assert [int(r["agrees"]) for r in raman] == [1] * 6
+    # the readings not taken would be told apart: a photon's energy
+    # (417/486) or b_Ram at 486 nm (0.0032/0.0063, nearly so for the light
+    # excited) put every entry outside
+    assert not any(agree(417 / 486))
+    assert not any(agree(tool.B[486] / tool.B[417]))
+    for r in engine:
+        x, se = float(r["jerlov"]), float(r["jerlov_se"])
+        e, ese = float(r["engine"]), float(r["engine_se"])
+        assert abs(x - e) <= 3 * math.hypot(se, ese)
+    section = " ".join(
+        (ROOT / "DECISIONS.md").read_text().split("## 153. ")[1].split())
+    ratios = ", ".join(f"{float(r['jerlov']) / float(r['table6_mean']):.3f}"
+                       for r in raman)
+    assert f"x over the four codes' mean: {ratios}" in section
+    data = " ".join((ROOT / "DATA.md").read_text().split())
+    assert "Problem 7 (Raman scattering, 1.38.2" in data
+    worst = max(abs(float(r["jerlov"]) / float(r["table6_mean"]) - 1)
+                for r in raman)
+    log = " ".join((ROOT / "CHANGELOG.md").read_text().split())
+    assert f"within {100 * worst:.1f} percent of their mean" in log
