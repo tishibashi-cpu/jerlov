@@ -10767,3 +10767,56 @@ package's common check on text before the type check is reached
    linearly polarised by 0.007 to 0.167. The scalar equation misses the
    radiance straight up by up to 7 percent here, the irradiances by
    about 2 percent or less.
+
+## 150. Polarisation under waves (1.37.1): the plan
+
+Section 149 put polarisation into `monte_carlo_light_field` under a flat
+surface and refused it with a wind. The user asked on 2026-12-02 to go
+on with waves. Nothing new is chosen: the surface's model is the one the
+scalar engine has (sections 139, 141 and 143: Cox and Munk's isotropic
+slopes, a facet drawn facing the light, weighted by the share of the beam
+it intercepts over the mean share; with `surface_facets="one"` light a
+facet sends towards the surface again is taken as gone, with "all" it
+meets further facets until it leaves), and each facet acts by Fresnel's
+matrices in its own plane of incidence.
+
+### The method
+
+At each facet the Stokes vector is turned into the facet's plane of
+incidence (e1 = s x d, s normal to that plane) and multiplied by the
+reflection or the transmission matrix, as `tools/polarised_ocean.py` does
+(section 147). The weight is I, so where the scalar engine multiplies by
+Fresnel's reflectance for unpolarised light it multiplies by the
+reflected share of this photon's own Stokes vector; where it draws a
+branch with the reflectance as the probability ("all"), it draws with
+that share. Entering from the air the light is unpolarised, so the
+weights there are the scalar engine's. With `polarisation=None` nothing
+changes.
+
+### Checks, set now
+
+1. `polarisation=None` with a wind, "one" and "all", gives 1.37.0's
+   results bit for bit.
+2. At every facet reflection and transmission keep the flux of the
+   photon's Stokes vector (section 149's check, now through the engine's
+   own facets: on 10 000 facets drawn for random directions from either
+   side and random states, the two shares add to 1 within 1e-12).
+3. Against an independent implementation: `tools/polarised_underwater.py`
+   given the same wave model in its own code (facets drawn facing the
+   light and weighted by their share over the mean share, computed there
+   by numerical integration, not by the package's closed form; "one" and
+   "all") and posed section 149's two waters and two suns with a wind of
+   10 m/s, I, Q and U of `lu` at its four depths agree within 3 combined
+   standard errors + 1e-4 of the value in at least 95 percent, for each
+   of "one" and "all".
+4. Symmetry: with the sun in the plane of azimuth 0, `lu`'s U is 0
+   within 3 standard errors at every depth of check 3.
+5. Recorded: what the waves change in Q and in the degree of
+   polarisation looking straight down, against section 149's flat
+   surface, and the vector over the scalar I under waves.
+
+### Documents
+
+DECISIONS; the docstrings (`monte_carlo_light_field`'s `polarisation`
+and `wind`, the module); CHANGELOG; NEXT_STEPS. 1.37.1: the refusal
+lifted, no new argument.
