@@ -10820,3 +10820,37 @@ changes.
 DECISIONS; the docstrings (`monte_carlo_light_field`'s `polarisation`
 and `wind`, the module); CHANGELOG; NEXT_STEPS. 1.37.1: the refusal
 lifted, no new argument.
+
+### Result
+
+Differences from the plan: none in the method or the checks. Check 4 was
+not met as set, by one value, and that value was run again.
+
+1. **Met.** With `polarisation=None`, a wind of 8 m/s, "one" and "all",
+   the sun at 30 degrees and an overcast sky, over a bottom, every field
+   of the result is 1.37.0's bit for bit (against the package at
+   5c165d8).
+2. **Met.** On 10 000 of the engine's own facets for random directions
+   from either side, wind 10 m/s, and random Stokes vectors, the
+   reflected and transmitted shares add to 1 within 1e-12.
+3. **Met: 47 of 48 values agree for "one" and 47 of 48 for "all"**
+   (section 149's waters, suns and depths, a wind of 10 m/s;
+   `examples/data/polarisation/package_vs_tool_waves.csv`). The two that
+   do not: Q for "one" in the clear water with the sun at 60 degrees at
+   5 m, 3.5 standard errors apart, and U for "all" in the turbid water
+   with the sun at 60 degrees at 1 m, 4.2 apart.
+4. **Not met as set: 31 of 32.** `lu`'s U is within 1.94 standard errors
+   of 0 at every depth for "one", and for "all" at every depth but one:
+   the turbid water, the sun at 60 degrees, 1 m, -1.32e-4 with a
+   standard error of 2.3e-5, 5.8 standard errors (where its neighbours'
+   standard errors are about 5e-5, so this batch set's spread was
+   small). The same run made again with two other seeds gives U 0.7 and
+   -0.6 standard errors from 0 there; the tool gives 1.6. It is taken as
+   a fluctuation with an underestimated standard error, not as a broken
+   symmetry, which would show at every depth and in both waters.
+5. Recorded. Under waves of 10 m/s the light looking straight down is
+   polarised by 0.009 to 0.181 ("one") and 0.009 to 0.178 ("all"), from
+   0.006 ("one") or 0.004 ("all") less to 0.019 more than under section
+   149's flat surface at the same depth. The vector over the scalar I (other seeds): `lu` 1.007 to
+   1.094 ("one") and 0.999 to 1.120 ("all"), rrs 1.015 to 1.073 and
+   1.012 to 1.063, Ed 1.000 to 1.017 and 0.998 to 1.014.

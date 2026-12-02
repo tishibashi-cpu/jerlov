@@ -569,3 +569,65 @@ def test_the_package_agrees_with_the_tool_as_quoted():
     assert f"polarised by {min(dolp):.3f} to {max(dolp):.3f}" in section
     log = " ".join((ROOT / "CHANGELOG.md").read_text().split())
     assert "47 of 48 values" in log
+
+
+# -- under waves, DECISIONS.md section 150 -----------------------------------
+
+def _section_150():
+    text = " ".join((ROOT / "DECISIONS.md").read_text().split())
+    return text.split("## 150. ")[1]
+
+
+@source_tree
+def test_waves_agree_with_the_tool_as_quoted():
+    rows = _csv("package_vs_tool_waves.csv")
+    flat = {(r["water"], r["sun"], r["depth"]): r
+            for r in _csv("package_vs_tool.csv")}
+    assert len(rows) == 32
+    section = _section_150()
+
+    def dolp(r):
+        return math.hypot(float(r["pkg_Q"]), float(r["pkg_U"])) \
+            / float(r["pkg_I"])
+
+    found = {}
+    for surface in ("one", "all"):
+        sel = [r for r in rows if r["surface"] == surface]
+        good, worst, u = 0, (0.0,), []
+        for r in sel:
+            for q in "IQU":
+                x, xs = float(r["pkg_" + q]), float(r["pkg_" + q + "_se"])
+                t, ts = float(r[q]), float(r[q + "_se"])
+                se = math.hypot(xs, ts)
+                good += abs(x - t) <= 3 * se + 1e-4 * abs(t)
+                if abs(x - t) / se > worst[0]:
+                    worst = (abs(x - t) / se, r, q)
+            u.append(abs(float(r["pkg_U"])) / float(r["pkg_U_se"]))
+        found[surface] = (good, worst, u, sel)
+        assert good == 47
+        d = [dolp(r) for r in sel]
+        assert f"{min(d):.3f} to {max(d):.3f} (\"{surface}\")" in section
+    assert "47 of 48 values agree for \"one\" and 47 of 48 for \"all\"" \
+        in section
+    z, r, q = found["one"][1]
+    assert (r["water"], r["sun"], r["depth"], q) == ("clear", "60.0",
+                                                    "5.0", "Q")
+    assert f"{z:.1f} standard errors apart" in section
+    z, r, q = found["all"][1]
+    assert (r["water"], r["sun"], r["depth"], q) == ("turbid", "60.0",
+                                                    "1.0", "U")
+    assert f"{z:.1f} apart" in section
+    assert f"within {max(found['one'][2]):.2f} standard errors" in section
+    u_all = found["all"][2]
+    assert sum(x <= 3 for x in u_all) == 15
+    assert f"{max(u_all):.1f} standard errors (where" in section
+    for surface in ("one", "all"):
+        sel = found[surface][3]
+        lu = [float(r["pkg_I"]) / float(r["scalar_lu"]) for r in sel]
+        assert f"{min(lu):.3f} to {max(lu):.3f} (\"{surface}\")" in section
+        dd = [dolp(r) - dolp(flat[(r["water"], r["sun"], r["depth"])])
+              for r in sel]
+        assert f"{-min(dd):.3f} (\"{surface}\")" in section
+        assert f"{max(dd):.3f} more" in section
+    log = " ".join((ROOT / "CHANGELOG.md").read_text().split())
+    assert "47 of 48" in log and "waves" in log

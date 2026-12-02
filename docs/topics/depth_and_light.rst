@@ -143,8 +143,8 @@ section 138.
        polarisation=None)   # or the particles' ScatteringMatrix, since 1.37.0
    f.kd, f.kd_se    # Kd from 2 to 5 m and from 5 to 10 m, and their errors
 
-Since 1.37.0 the same function can carry the light as Stokes vectors
-under a flat surface. The particles' scattering matrix is then a required
+Since 1.37.0 the same function can carry the light as Stokes vectors,
+under a flat surface and, since 1.37.1, under waves. The particles' scattering matrix is then a required
 argument, a :class:`~jerlov.ScatteringMatrix` of F12, F22, F33, F34 and
 F44 over F11 at stated angles with its source; no water type fixes it,
 and the package ships none. The result adds Q, U and V in the radiance's
