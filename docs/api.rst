@@ -174,6 +174,13 @@ Light field by Monte Carlo
 .. autoclass:: ScatteringMatrix
    :members:
 
+.. autofunction:: kokhanovsky2003_scattering_matrix
+
+.. autofunction:: voss1984_scattering_matrix
+
+.. autoclass:: MeasuredScatteringMatrix
+   :members:
+
 Measured reflectances
 ---------------------
 

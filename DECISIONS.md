@@ -10938,3 +10938,33 @@ DECISIONS; DATA.md section 55 (the table's provenance and the caveat);
 the data file; the docstrings; the reference pages (public names, now
 three more); README and `.zenodo.json` (fifty-five entries); CHANGELOG;
 NEXT_STEPS. 1.38.0: new public functions and a type.
+
+### Result
+
+Differences from the plan: none.
+
+1. **Met.** Table VI, 30 rows (`jerlov/data/voss1984_mueller.csv`), was
+   read from the page image (p. 4439); the 22 rows the text layer gives
+   whole agree with it digit for digit, the other 8 (the text layer
+   breaks them) are the image's. Every standard deviation is positive.
+2. **Met: 89 of 90 values within one standard deviation** (the one
+   outside is p12 at 155 degrees). 72 of the 90 are within 5 percent,
+   as Kokhanovsky's Fig. 6 says (typically within 5 percent, more where
+   an element approaches zero): the largest relative errors are p12 at
+   10 degrees (-0.012 for -0.02, 39 percent), p33 at 95 degrees (-0.078
+   for -0.05, 57 percent) and p22 at 60 degrees (0.801 for 0.85, 5.7
+   percent).
+3. **Met.** The package's `ScatteringMatrix` accepts the fit at every
+   0.1 degree. The smallest p22 - |p12| is 0.023, at 93.2 degrees; the
+   largest p33^2 is 0.975. At 0 degrees p22 = p33 = 0.988, near the
+   identity; at 180 degrees p22 = 0.790 and p33 = -0.795, near -p22.
+4. **Recorded.** At 90 degrees pure water is 16.7 percent of the
+   scattering in section 149's clear water and 1.9 percent in its turbid
+   one (the Fournier-Forand with n = 1.10 and mu = 3.8 above a 1 degree
+   cut, pure water at 450 nm); with this matrix as the particles' the
+   bulk p12 single scattering gives is -0.689 and -0.663, against the
+   fit's -0.66: the double count makes clear water 4 percent too
+   polarising at 90 degrees and turbid water 0.5 percent. With the sun at
+   30 degrees `lu`'s Q / I is -0.037 and -0.032 at 1 and 5 m in the
+   clear water and -0.030 and -0.016 in the turbid one (ten batches of
+   50 000 photons; standard errors 0.002 to 0.005).

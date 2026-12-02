@@ -146,7 +146,9 @@ from .fournier_forand import (
 )
 from .fq_tables import Morel2002FQTables, morel2002_fq_tables
 from .monte_carlo import MonteCarloLightField, monte_carlo_light_field
-from .polarisation import ScatteringMatrix
+from .polarisation import (
+    MeasuredScatteringMatrix, ScatteringMatrix,
+    kokhanovsky2003_scattering_matrix, voss1984_scattering_matrix)
 from .qaa import (QAAResult, RamanCorrection, lee2013_raman_correction,
                   qaa_ioccg2006, qaa_v6)
 from .sources import (
@@ -248,6 +250,9 @@ __all__ = [
     "monte_carlo_light_field",
     "MonteCarloLightField",
     "ScatteringMatrix",
+    "MeasuredScatteringMatrix",
+    "kokhanovsky2003_scattering_matrix",
+    "voss1984_scattering_matrix",
     "PETZOLD_STATIONS",
     "ScatteringFunction",
     "shortwave_parameters",
@@ -337,4 +342,4 @@ __all__ = [
 # number is meant (DECISIONS.md section 126).
 _data.check_public(globals(), __all__)
 
-__version__ = "1.37.1"
+__version__ = "1.38.0"

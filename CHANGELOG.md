@@ -4,6 +4,31 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.38.0 — 2026-12-02
+
+A published scattering matrix for `monte_carlo_light_field`: Voss and
+Fry's (1984) measured Mueller matrix of ocean water and Kokhanovsky's
+(2003) fit to it (DECISIONS.md section 151, DATA.md section 55). No
+shipped value changed.
+
+**Added.** `voss1984_scattering_matrix()`: Table VI of Voss & Fry, the
+average over their samples of S12, S22 and S33 over S11 with the
+ensemble's standard deviations, 10 to 155 degrees, 488 nm, as a new type
+`MeasuredScatteringMatrix` (`jerlov/data/voss1984_mueller.csv`).
+`kokhanovsky2003_scattering_matrix()`: Kokhanovsky's equations with his
+parameters, a `ScatteringMatrix` every 0.1 degree from 0 to 180 to give
+`monte_carlo_light_field` as `polarisation`.
+
+**Checked.** The fit is within one standard deviation of the table in 89
+of its 90 values, and the package accepts it as a scattering matrix at
+every angle.
+
+**Said.** Both are the whole water's matrix, molecules included, while
+`monte_carlo_light_field` takes the particles' and adds pure water's.
+Given as the particles', it counts pure water's polarisation twice: at
+90 degrees 4 percent too polarising in a clear water, 0.5 percent in a
+turbid one. The docstrings and the matrix's `source` say so.
+
 ## 1.37.1 — 2026-12-02
 
 Polarisation under waves (DECISIONS.md section 150). No shipped value
