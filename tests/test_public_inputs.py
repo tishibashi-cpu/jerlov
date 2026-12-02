@@ -134,6 +134,8 @@ def calls():
         "spectral_coefficients": ((W,), dict(range_nm=(400.0, 700.0))),
         "rgb_transmittance": ((W, np.array([1.0, 5.0])), dict(colour_space="linear_srgb", illuminant=jerlov.d65())),
         "usgs2017_reflectance": ((jerlov.USGS2017_MATERIALS[0],), {}),
+        "voss1984_scattering_matrix": ((), {}),
+        "kokhanovsky2003_scattering_matrix": ((), {}),
         "osoaa_user_profile": ((WS, 500.0), dict(depths_m=np.array([0.0, 10.0]), pure_water=(0.0204, 0.0034))),
         "osoaa_phase_function": ((P,), dict(minus_f12_over_f11=0.0, f22_over_f11=1.0, f33_over_f11=1.0)),
         "hydrolight_ac9_file": ((jerlov.water("III"), HWL), dict(depths_m=np.array([0.0, 10.0]), pure_water=(A_W, B_W))),

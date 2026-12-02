@@ -293,6 +293,11 @@ For other software
        or overcast sky and a bottom you choose, by Monte Carlo
      - :func:`~jerlov.monte_carlo_light_field`
      -
+   * - A scattering matrix of sea water for the light field's polarisation
+     - :func:`~jerlov.kokhanovsky2003_scattering_matrix` (the whole
+       water's, from 0 to 180 degrees); the measurements themselves,
+       :func:`~jerlov.voss1984_scattering_matrix`
+     - Voss & Fry (1984); Kokhanovsky (2003)
    * - Input files for OSOAA or HydroLight
      - :func:`~jerlov.osoaa_user_profile`,
        :func:`~jerlov.osoaa_phase_function`,
