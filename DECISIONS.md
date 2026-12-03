@@ -11579,3 +11579,90 @@ this case); DATA.md is not involved; the docstring. A value correction:
 In the case that found it (700 nm, a = 0.65, sun 30 degrees, 2 m)
 1.39.0's `raman_lu` was 7.7e-8 and is now about 4.1e-5 per unit
 irradiance, so 1.39.0's Raman `lu` and `rrs` should not be used.
+
+## 158. Raman scattering with polarisation (1.40.0): the plan
+
+1.39 carries the Raman light as a scalar. On 2026-12-03 the user asked
+for polarisation with it, chose to add `polarisation` to
+`monte_carlo_raman_light_field` (leaving it out: None with a
+FutureWarning, added to the list for 2.0.0), and provided the two papers
+below.
+
+### The Raman scattering matrix (read from the papers)
+
+Kattawar & Xu (1994), "Detecting Raman scattering in the ocean by use of
+polarimetry", Proc. SPIE 2258, doi:10.1117/12.190066, Eq. (1), derive the
+reduced Mueller matrix of Raman scattering; Zhai, Hu, Winker, Franz &
+Boss (2015), Opt. Express 23, 23582-23596, doi:10.1364/OE.23.023582, Eq.
+(21), use the same, citing them (both the user's copies; not shipped).
+With c = cos(Theta) and D = (1 + c^2) + (3 - c^2) rho: m12 = m21 = (1 -
+rho)(c^2 - 1)/D, m22 = (1 - rho)(c^2 + 1)/D, m33 = 2(1 - rho)c/D, m44 =
+2(1 - 3 rho)c/D, the rest 0; rho is "the depolarization ratio for
+incoming linearly polarized light which is polarized perpendicular to the
+scattering plane" (Kattawar & Xu), 0.17 for Raman scattering in the
+ocean. Its (1,1) element is Eq. (9) of Mobley et al. (1993) (Zhai et al.'s
+Eq. 20).
+
+Computed while planning: the package's pure water matrix,
+`polarisation.water_ratios(theta, delta)` (Hansen and Travis's form,
+section 149), with delta = 2 rho / (1 + rho) equals this matrix in all
+five ratios to 2e-16 over 0 to 180 degrees, and its (1,1) shape equals
+Eq. (9). (Kattawar & Xu's rho for water's elastic scattering, 0.047,
+gives delta 0.0898, the package's 0.09.) So the Raman matrix is
+`water_ratios(theta, 2 rho / (1 + rho))` with the `raman_depolarisation`
+the function already takes; no new choice.
+
+Zhai et al.'s results are figures of a coupled atmosphere and ocean with
+a bio-optical model and four Raman bands; their inputs do not pin down a
+case this function can pose, so they are not a reference here. Both
+papers report that Raman scattering lowers the degree of linear
+polarisation in the water; that is recorded below as what is seen, not
+as a check.
+
+### The function
+
+`monte_carlo_raman_light_field(..., polarisation=...)`: None, the scalar
+equation as 1.39; or the particles' `ScatteringMatrix`, used at both
+wavelengths (no water type fixes how it changes between them; said in
+`left_out`), for the vector equation at both. At each Raman birth the
+exciting photon's Stokes vector is turned into the scattering plane and
+multiplied by the Raman matrix over its (1,1) element, the weight by
+that factor, as an elastic scattering is (section 149); the light each
+birth sends straight up (section 157) carries its Q and U too. The
+result adds the Raman light's radiance Q, U and V in the cells and
+`lu`'s Q and U, with batches and standard errors; `sun` and
+`excitation` carry theirs as `MonteCarloLightField` does.
+
+### Checks, set now
+
+1. `polarisation=None`, and left out (with the FutureWarning), give
+   1.39.1's results bit for bit.
+2. With a matrix, `sun` is bit for bit `monte_carlo_light_field` with
+   the same matrix.
+3. **Single scattering, against a closed form.** With almost no elastic
+   scattering at either wavelength (b = 1e-6 per metre, all pure water),
+   flat surface, sun 30 and 60 degrees: the Raman light travelling
+   straight up at 2 and 5 m is all from the refracted beam's first Raman
+   scattering, in the sun's plane, so U = 0 and Q/I = (m12 + m22 q_t) /
+   (1 + m12 q_t) at cos(Theta) = -mu_w, with q_t the transmitted beam's
+   Q/I from Fresnel's amplitudes, written here from the equations, not
+   the package's code. `lu_q / lu` within 0.002 of it, and `lu_u / lu`
+   within 0.002 of 0, at both depths and both suns (8 entries).
+4. **An independent implementation.** `tools/polarised_raman.py`, built
+   from the parts of `tools/polarised_coupled.py`,
+   `tools/polarised_ocean.py` and `tools/polarised_mc.py` that sections
+   145 to 148 checked, carries Stokes vectors through both wavelengths in
+   its own code, its Raman matrix written from Kattawar & Xu's Eq. (1)
+   (not from `water_ratios`). Two waters and two suns, the Raman light's
+   I, Q and U looking straight down at 1, 2, 5 and 10 m: 48 entries; an
+   entry agrees if |x - y| <= 3 combined SE + 0.002 |I|; at least 90
+   percent (44) must.
+5. Every refusal: `polarisation` not None or a `ScatteringMatrix`; the
+   public input tests.
+
+### Documents
+
+The docstring; CHANGELOG; `docs/topics/depth_and_light.rst`; NEXT_STEPS's
+list for 2.0.0 gains `monte_carlo_raman_light_field`'s `polarisation`;
+`tools/polarised_raman.py` and its CSV in `examples/data/raman_package/`.
+A new argument: 1.40.0.
