@@ -3367,6 +3367,17 @@ cell's standard error was above 90 percent, it is 3 to 11 percent, and
 both agree. The engine agrees in 49 of 51 entries with one facet and in
 all 51 with every facet; Ed and Eou are unchanged.
 
+**Problem 7 (Raman scattering, 1.38.2, DECISIONS.md section 153).**
+`tools/raman_mc.py`, a Monte Carlo written for it that starts a photon at
+486 nm at each collision at 417 nm, agrees with all six of Table 6's
+entries (Ed and Eu at 0, 50 and 100 m; four codes) by the same measure,
+taking b_Ram as b_w at 417 nm and a shifted photon's weight unchanged
+(`examples/data/mobley1993/runs.csv` is unchanged; the run is
+`examples/data/mobley1993/raman.csv`). The problem's own figures need
+no correction; MC3's Ed just below the surface is 7 percent below the
+other three codes'. Problems 3 (stratified water) and 4 (an atmosphere)
+remain unposed.
+
 
 ## 54. Copying errors in Chowdhary et al.'s (2020) testbed supplement (confirmed)
 

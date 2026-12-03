@@ -11031,3 +11031,108 @@ Differences from the plan: none.
    particles' pure water is 23.4 percent of the scattering at 90 degrees
    in the clear water (1.5 in the turbid), and p12(90) of the water as
    computed is -0.701 (-0.663) against the matrix's -0.66.
+
+## 153. Raman scattering in a Monte Carlo, first step: Mobley et al.'s (1993) problem 7 in tools (1.38.2): the plan
+
+Section 131 computed question 7's Raman light with Marshall & Smith's
+(1990) two-stream model, and found it lowers Kd at 700 nm by 0.59
+percent over 0-10 m but by 17.7 percent over 0-20 m and 40.7 over 0-30
+m. Whether that holds when the light is solved for, not modelled by two
+streams, needs a radiative transfer with inelastic scattering; the notes
+(NEXT_STEPS section 5) named Raman scattering as the one of HydroLight's
+features that suits this package best. The user chose it on 2026-12-02,
+to be tried in `tools/` first, as polarisation was (section 145), and
+whether it enters the package decided after it is checked.
+
+### The reference
+
+Mobley et al. (1993), Appl. Opt. 32, 7484-7504, doi:10.1364/AO.32.007484
+(not shipped; section 140), problem 7 (p. 7493, read from the page
+image): pure sea water, excited at 417 nm, all Raman-scattered light
+shifted to 486 nm; a flat surface, n = 1.340, a black sky, the sun at
+60 degrees with 1 W m-2 nm-1 on a plane normal to it at 417 nm and none
+at 486 nm; elastic scattering by the Rayleigh phase function, Eq. (3);
+Raman scattering by Eq. (9),
+
+    beta_Ram(psi) = 3/(16 pi) (1 + 3 rho)/(1 + 2 rho)
+                    [1 + (1 - rho)/(1 + 3 rho) cos^2 psi],
+
+rho = 0.17, and b_Ram = b_w; a_w(417) = 0.0156, b_w(417) = 0.0063,
+a_w(486) = 0.0188, b_w(486) = 0.0032 per metre (Smith & Baker). As
+Smith and Baker inferred a_w from irradiances, b_Ram is taken to be
+within a_w, so c = a_w + b_w at each wavelength (Table 3's albedos 0.29
+and 0.15 confirm it). Table 6 (p. 7497, read from the page image) gives
+four Monte Carlo codes' Ed and Eu at 486 nm at 0, 50 and 100 m.
+
+Two readings the paper leaves to the code, taken now: b_Ram is b_w at
+the exciting wavelength, 0.0063 per metre, since that is where the
+Raman scattering happens; and a photon keeps its weight when it is
+shifted (no factor for the photon's energy, 417/486, or for the width of
+the band, (417/486)^2), as "all light that is Raman scattered ... is
+assumed to shift" and the appendix's source function (A4) has none.
+Either other reading would move every value by 14 percent or more, which
+the table's spread (0.1 to 1 percent except one entry) can tell.
+
+### How
+
+`tools/raman_mc.py`, written for this, numpy only, independent of the
+package's engine: photons at 417 nm enter through the flat surface with
+Fresnel's transmittance; at each collision (c = a + b) a Raman photon
+of weight w b_Ram / c is started there at 486 nm, its direction drawn
+from Eq. (9) about the incoming one, and the 417 nm photon goes on with
+weight w b / c in a direction drawn from the Rayleigh phase function.
+Light reaching the surface from below is split by Fresnel's reflectance
+(total internal reflection included). The 486 nm photons are followed
+the same way without further shifting (Raman scattering out of 486 nm
+is within a_w(486)). Plane irradiances are tallied where a path crosses
+0 (just below the surface), 50 and 100 m. Russian roulette below a
+weight of 1e-4. Ten batches, a standard error from them.
+
+### The measures, set now
+
+1. **The excitation light, against the package's engine.** The tool's
+   Ed and E0 at 417 nm at 50 and 100 m and the package's
+   `monte_carlo._simulate` for the same water (Rayleigh, as in
+   `tools/mobley1993_benchmark.py`): all four within three combined
+   standard errors.
+2. **Table 6.** For each of the six entries, with m and s the mean and
+   sample standard deviation of the four codes, the tool's x agrees if
+   |x - m| <= 2 s + 3 SE + 0.005 m (section 140's measure). The tool is
+   said to reproduce problem 7 if at least 90 percent agree, so all six.
+   Every entry is recorded.
+
+### What would follow
+
+If both are met, the next step (a version of its own) takes question 7's
+case (pure water at 700 nm excited from 565.4 nm, Gregg & Carder's sun at
+30 degrees) through the same tool to 10, 20 and 30 m and sets it beside
+section 131's two-stream figures. If not, the cause is found first.
+
+### Documents
+
+`tools/raman_mc.py`; its output `examples/data/mobley1993/raman.csv`; a
+test that re-reads the CSV and recomputes the count; DATA.md's section
+53 notes problem 7 is now posed; CHANGELOG; NEXT_STEPS. The package does
+not change: 1.38.2.
+
+### Result
+
+Differences from the plan: none. The run (`python tools/raman_mc.py`,
+ten batches of 400,000 photons, about 75 seconds) wrote
+`examples/data/mobley1993/raman.csv`.
+
+1. **Met.** The 417 nm light agrees with the package's engine in all
+   four: Ed at 50 and 100 m 0.9996 and 0.9989 of the engine's, E0 1.0009
+   and 0.9985, each within three combined standard errors.
+2. **Met: all six entries of Table 6 agree**, x over the four codes'
+   mean: 1.017, 1.003, 1.007, 1.001, 1.002, 1.015 (Ed at 0, 50 and 100
+   m, then Eu). Ed just below the surface is 0.998 of MC1, MC2 and MC5,
+   which agree within 0.1 percent; MC3's is 7 percent lower, and the
+   mean with it. Neither reading not taken would pass: with the photon's
+   energy (417/486) or b_Ram at 486 nm, no entry agrees (a test checks
+   both).
+
+So a Monte Carlo that starts a shifted photon at each collision, as here,
+reproduces the published Raman solutions. Next, as written above:
+question 7's case to 10, 20 and 30 m beside section 131's two-stream
+figures.
