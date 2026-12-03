@@ -176,3 +176,30 @@ def test_question_7_through_the_public_function():
                       f"{100 * float(r['tools_reduction']):.2f}"
                       for r in rows)
     assert pairs in section
+
+
+@source_tree
+def test_the_raman_lu_counts_the_raman_scattering_itself():
+    # DECISIONS.md section 157 (tools/raman_package_check.py, lu.csv)
+    rows = _rows("lu.csv")
+    assert len(rows) == 6
+    for r in rows:
+        x, se = float(r["raman_lu"]), float(r["raman_lu_se"])
+        y, yse = float(r["cap_radiance"]), float(r["cap_se"])
+        assert abs(x - y) <= 0.05 * y + 3 * math.hypot(se, yse), r
+    ratios = ", ".join(f"{float(r['raman_lu']) / float(r['cap_radiance']):.3f}"
+                       for r in rows)
+    section = " ".join((ROOT / "DECISIONS.md").read_text().split(
+        "## 157. ")[1].split())
+    assert f"cell from 175 to 180 degrees: {ratios}" in section
+    lo, hi = sorted(ratios.split(", "))[0], sorted(ratios.split(", "))[-1]
+    log = " ".join((ROOT / "CHANGELOG.md").read_text().split())
+    assert f"is {lo} to {hi} times the Raman radiance" in log
+
+
+def test_the_raman_lu_is_of_the_order_of_the_radiance_near_straight_up():
+    # without the Raman scattering's own term it was some 500 times smaller
+    r = _run(depths_m=[2.0], slab_m=1.0, zenith_step_deg=10.0,
+             azimuth_step_deg=180.0, photons=20000, batches=2)
+    cap = float(r.raman_radiance[0, -1, 0])
+    assert 0.5 * cap < float(r.raman_lu[0]) < 2.0 * cap

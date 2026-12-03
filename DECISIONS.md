@@ -11559,3 +11559,23 @@ own runs keep feeding the estimator from their elastic scatterings.
 CHANGELOG (**Fixed.**, saying which fields were wrong and by how much in
 this case); DATA.md is not involved; the docstring. A value correction:
 1.39.1.
+
+### Result
+
+`python tools/raman_package_check.py examples/data/raman_package lu.csv`
+(about 25 seconds) wrote `lu.csv`.
+
+1. **Met: all six agree.** The Raman `lu` over the Raman radiance in the
+   cell from 175 to 180 degrees: 0.941, 0.972, 0.997, 1.053, 0.992,
+   1.106 (600, 675, 700 nm, each at 2 and 5 m; ten batches of 100,000
+   photons). The cell's standard errors are 3 to 9 percent, the
+   estimator's 0.2 to 0.3.
+2. **Met.** With the same arguments everything but `raman_lu` and `rrs`
+   is the same as 1.39.0's bit for bit (every field of `as_dict` but
+   those compared, with waves and every facet).
+3. Not run: it was written as no measure, and checks 1 and 2 settle the
+   correction.
+
+In the case that found it (700 nm, a = 0.65, sun 30 degrees, 2 m)
+1.39.0's `raman_lu` was 7.7e-8 and is now about 4.1e-5 per unit
+irradiance, so 1.39.0's Raman `lu` and `rrs` should not be used.

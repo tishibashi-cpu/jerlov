@@ -516,6 +516,9 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
         transmitted = reflected_above = ed_surface = 0.0
     births = []
     eu_surface = 0.0
+    # the light the Raman births send straight up (section 157)
+    birth_lu = 0.0
+    birth_lu_depth = np.zeros(depths.size)
     n_th, n_ph = int(180 / d_zenith), int(180 / d_azimuth)
     radiance = np.zeros((depths.size, n_th, n_ph))
     if vector:
@@ -683,6 +686,17 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                 todo = todo[~ok]
             rx, ry, rz = _turn(ux[hit], uy[hit], uz[hit], cos_r, emit["rng"])
             births.append((z[hit].copy(), rx, ry, rz, weight[hit].copy()))
+            # Eq. (9) per steradian towards straight up, attenuated at the
+            # emitted wavelength (section 157)
+            up = -uz[hit]
+            sent = weight[hit] * (1 + g * up * up) / (4 * math.pi
+                                                      * (1 + g / 3))
+            cs = emit["c_sight"]
+            birth_lu += float(np.sum(sent * np.exp(-cs * z[hit])))
+            for k, zk in enumerate(depths):
+                below = z[hit] > zk
+                birth_lu_depth[k] += float(np.sum(
+                    sent[below] * np.exp(-cs * (z[hit][below] - zk))))
         weight[hit] *= b / c
         # rrs: what this scattering sends straight up, to the surface
         angle = np.arccos(np.clip(-uz[hit], -1.0, 1.0))
@@ -777,6 +791,8 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
     out.update(eu_surface=eu_surface / photons,
                ed_surface=ed_surface / photons, lu_surface=lu / photons)
     if emit is not None:
+        out.update(birth_lu=birth_lu / photons,
+                   birth_lu_depth=birth_lu_depth / photons)
         out["raman_births"] = tuple(
             np.concatenate([x[k] for x in births]) if births
             else np.zeros(0) for k in range(5))
@@ -1404,12 +1420,18 @@ def _raman_batch(seed, *, a, b, bw, particles, water, excitation_a,
                   depth=depth, albedo=albedo, slope_variance=slope_variance,
                   surface_facets=surface_facets)
     sun = _simulate(a, b, bw, particles, water, sun_zenith, seed, **common)
+    c_sight = a + b - (b - bw) * particles["straight"]
     ex = _simulate(excitation_a, excitation_b, excitation_bw, particles,
                    excitation_water, sun_zenith, [seed, 1],
-                   emit=dict(gamma=gamma,
+                   emit=dict(gamma=gamma, c_sight=c_sight,
                              rng=np.random.default_rng([seed, 3])),
                    **common)
     births = ex.pop("raman_births")
+    # the light the births send straight up, per exciting photon (section
+    # 157): scaled as the Raman light is
+    per_ex = ratio * emit_b / (excitation_a + excitation_b)
+    birth_lu = ex.pop("birth_lu") * per_ex
+    birth_lu_depth = np.asarray(ex.pop("birth_lu_depth")) * per_ex
     n = births[0].size
     if n == 0:
         ram = {k: np.zeros_like(np.asarray(sun[k], dtype=float))
@@ -1424,6 +1446,8 @@ def _raman_batch(seed, *, a, b, bw, particles, water, excitation_a,
         scale = ratio * emit_b / (excitation_a + excitation_b) * n / photons
         ram = {k: np.asarray(ram[k], dtype=float) * scale
                for k in _RAMAN_TALLIES}
+    ram["lu"] = ram["lu"] + birth_lu_depth
+    ram["lu_surface"] = ram["lu_surface"] + birth_lu
     return sun, ex, ram
 
 
