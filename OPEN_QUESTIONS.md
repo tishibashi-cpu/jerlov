@@ -575,19 +575,30 @@ writes to `examples/data/raman_question7/runs.csv`.
   statement that Raman light cannot do it there is withdrawn
   (DECISIONS.md section 154). The largest reduction over 0-10 m, 1.46
   percent, is still below type I's smallest deficit there, 4.5 percent.
+- Why the two streams give less (DECISIONS.md section 155): removing the
+  differences one at a time, from the Monte Carlo to the model, closes on
+  the model within 0.03 percent, and the largest step is the factor mu_r
+  = 1/2 that their Eq. (15a) puts on the source of downward Raman light,
+  "the average cosine for the Raman scattering process" (p. 74); it
+  halves the Raman light, moving the reduction by 0.500 to 0.920 times.
+  Taking the beams straight down and the Raman light as a stream
+  attenuated by 1.5 a move it by 0.628 to 0.923 and 1.034 to 1.358 times,
+  partly cancelling. The transfer equation integrated over the lower
+  hemisphere has no cosine on that source; the paper does not derive
+  it.
 
 **What is not known.** The widths, shapes and tails of the filters behind
 each of Jerlov's values; the result moves with where a filter's
 short-wavelength tail ends, and "real filters have longer tails than
 predicted by the Gaussian" (Marshall & Smith, p. 78). Whether Jerlov's red
 values all come from the top 10 m, where Raman light is small, or some
-from deeper, where it is not. Why Marshall & Smith's two streams give
-about half the Monte Carlo's Raman effect; and whether their coefficient,
-measured with excitation at 488 nm, holds at 549 and 565 nm (both
-computations take it so). So the deficit at 675 nm, and the 1968 one at
+from deeper, where it is not. Whether Marshall & Smith's factor mu_r on
+the source is meant in a way the page does not show; and whether their
+coefficient, measured with excitation at 488 nm, holds at 549 and 565 nm
+(both computations take it so). So the deficit at 675 nm, and the 1968 one at
 600 nm against Smith & Baker, have no account here.
 
-**Where.** DATA.md section 3; DECISIONS.md sections 129, 130, 131, 153
-and 154; `examples/jerlov_kd_below_pure_water.py`; `tools/raman_mc.py`
+**Where.** DATA.md section 3; DECISIONS.md sections 129, 130, 131, 153,
+154 and 155; `examples/jerlov_kd_below_pure_water.py`; `tools/raman_mc.py`
 and `examples/data/raman_question7/runs.csv`; the sources `jerlov1968`,
 `jerlov1976` and `austin1986`.

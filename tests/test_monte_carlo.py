@@ -1028,3 +1028,66 @@ def test_raman_question_7_against_a_single_emission_check():
         got = tool.q7_once(float(r["emitted_nm"]), r["source"],
                            float(r["depth_m"]), ex, caught)
         assert got == pytest.approx(float(r["once"]), rel=1e-5)
+
+
+@source_tree
+def test_raman_two_streams_taken_apart():
+    """DECISIONS.md section 155: the chain from the Monte Carlo to
+    Marshall & Smith's two streams, its measures and quoted figures."""
+    import statistics
+    path = ROOT / "examples" / "data" / "raman_question7" / "chain.csv"
+    with path.open() as handle:
+        rows = list(csv.DictReader(handle))
+    assert len(rows) == 18
+    mc_rows = {(r["source"], r["emitted_nm"], r["depth_m"]): r
+               for r in _q7_rows() if r["b_r"] == "b_r"}
+    for r in rows:
+        m = mc_rows[(r["source"], r["emitted_nm"], r["depth_m"])]
+        assert r["S0"] == m["reduction"]
+        assert r["S6"] == m["two_stream_reduction"]
+    close = [float(r["S5"]) / float(r["S6"]) for r in rows]
+    assert all(abs(x - 1) <= 0.03 for x in close)          # measure 1
+    assert max(abs(x - 1) for x in close) < 0.0003
+    steps = ("S0", "S1", "S2", "S3", "S4", "S5", "S6")
+    factors = {b: [float(r[b]) / float(r[a]) for r in rows]
+               for a, b in zip(steps, steps[1:])}
+    distance = {k: statistics.median(abs(x - 1) for x in v)
+                for k, v in factors.items()}
+    main = max(distance, key=distance.get)
+    assert main == "S5"                                     # measure 2
+    others = sorted(distance.values())[-2]
+    assert distance["S5"] > 1.1 * others
+    section = _flat_text("DECISIONS.md").split("## 155. ")[1]
+    for k, v in factors.items():
+        assert (f"{min(v):.3f} to {max(v):.3f}, {distance[k]:.3f}"
+                in section), k
+    q7 = _flat_text("OPEN_QUESTIONS.md").split("## 7. ")[1]
+    s3, s4, s5 = factors["S3"], factors["S4"], factors["S5"]
+    assert f"{min(s5):.3f} to {max(s5):.3f} times" in q7
+    assert (f"{min(s3):.3f} to {max(s3):.3f} and {min(s4):.3f} to "
+            f"{max(s4):.3f} times") in q7
+    assert f"{min(s5):.3f} to {max(s5):.3f} times" in \
+        _flat_text("CHANGELOG.md")
+    readme = _flat_text("examples/README.md")
+    at700 = max(float(r["reduction"]) for r in _q7_rows()
+                if r["depth_m"] == "10.0" and r["emitted_nm"] == "700.0")
+    assert f"up to {100 * at700:.2f} percent at 700 nm" in readme
+
+
+@source_tree
+def test_raman_chain_steps_recomputed():
+    tool = _tool_module("raman_mc")
+    ex = tool._example()
+    caught: set = set()
+    path = ROOT / "examples" / "data" / "raman_question7" / "chain.csv"
+    with path.open() as handle:
+        rows = list(csv.DictReader(handle))
+    for r in rows[:2]:
+        z = float(r["depth_m"])
+        for step in tool.CHAIN_STEPS:
+            share, kd = tool.q7_step(step, float(r["emitted_nm"]),
+                                     r["source"], z, ex, caught)
+            assert math.log1p(share) / (z * kd) == pytest.approx(
+                float(r[step]), rel=1e-5)
+    assert tool.q7_step("S1", 700.0, "smith1981", 10.0, ex, caught)[0] \
+        == tool.q7_once(700.0, "smith1981", 10.0, ex, caught)

@@ -4,6 +4,28 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.38.4 — 2026-12-03
+
+Why Marshall & Smith's (1990) two-stream model gives about half the
+Monte Carlo's Raman effect in open question 7 (DECISIONS.md section 155).
+The package does not change; no shipped value changed.
+
+**Found.** Removing the differences one at a time, from the Monte Carlo
+of 1.38.3 to the model, closes on the model within 0.03 percent. The
+largest step is the factor mu_r = 1/2, "the average cosine for the Raman
+scattering process", that their Eq. (15a) puts on the source of
+downward Raman light: it halves the Raman light and moves the reduction
+of Kd by 0.500 to 0.920 times. Taking the beams straight down and the
+Raman light as a stream attenuated by 1.5 a move it the two ways and
+partly cancel. The transfer equation integrated over the lower
+hemisphere has no such cosine; the paper does not derive it, so this is
+recorded as a reading of the equation.
+
+**Docs.** `OPEN_QUESTIONS.md` question 7 and DATA.md section 3 say so;
+`examples/README.md` now says, beside the model's 0.59 percent, what the
+Monte Carlo gives. `tools/raman_mc.py --question7-chain` writes
+`examples/data/raman_question7/chain.csv`.
+
 ## 1.38.3 — 2026-12-03
 
 Raman scattering, a second step: open question 7's case through the

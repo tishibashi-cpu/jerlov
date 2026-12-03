@@ -511,7 +511,10 @@ pure water over 0-10 m appears at **0.853** of its absorption at 700 nm,
 which reaches the 1976 deficit there; at 675 nm no filter up to 60 nm
 does. Raman scattering, the other mechanism Marshall & Smith name, is
 computed by their own two-stream model: over 0-10 m it lowers Kd by at
-most **0.59** percent at 675 and 700 nm.
+most **0.59** percent at 675 and 700 nm. A Monte Carlo of the same case
+(`tools/raman_mc.py`, not this script) gives more, up to 1.46 percent at
+700 nm, mostly because the model halves its Raman source; see
+`OPEN_QUESTIONS.md` question 7.
 
 ## What they do not show
 
