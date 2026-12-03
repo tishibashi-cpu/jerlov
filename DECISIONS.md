@@ -11317,3 +11317,36 @@ user asked for beside the 0.59 percent; CHANGELOG; NEXT_STEPS. If S5's
 factor is the main cause, it is recorded as a reading of Eq. (15a), not
 as a confirmed misprint, since the paper's derivation of mu_r is not
 given. The package does not change: 1.38.4.
+
+### Result
+
+`python tools/raman_mc.py --question7-chain` (about 20 seconds) wrote
+`examples/data/raman_question7/chain.csv`.
+
+**Changed after the first run.** In the first run S3's change (the beams
+straight down) was put at the wrong step, so S3 came out equal to S2 in
+every case; the factor of exactly 1 showed it. It was fixed before
+anything was recorded, and the run made again.
+
+1. **Met: the chain closes.** S5 is within 0.03 percent of the two-stream
+   model in all 18 cases (1.000007 to 1.000246 times): the
+   backscattering terms of Eq. (20b) do not matter here.
+2. **The main cause is S5, the factor mu_r = 1/2 that Eq. (15a) puts on
+   the source.** Each step's factor on the reduction across the 18 cases,
+   and the median of its distance from 1:
+   - S0 to S1 (scattering and the surface left out): 0.910 to 0.997,
+     0.018;
+   - S1 to S2 (even emission for Eq. 9): 0.940 to 0.994, 0.053;
+   - S2 to S3 (the beams straight down, E0 = Ed, K = a + b_b): 0.628 to
+     0.923, 0.257;
+   - S3 to S4 (the diffuse stream at 1.5 a): 1.034 to 1.358, 0.306;
+   - S4 to S5 (mu_r = 1/2): 0.500 to 0.920, 0.473;
+   - S5 to S6 (the backscattering terms): 1.000 to 1.000, 0.000.
+   S5 halves the Raman light; its factor on the reduction is 0.500 where
+   the Raman light is small and nearer 1 where it dominates and the
+   logarithm saturates. S3 and S4 move the reduction in opposite
+   directions and partly cancel. As the plan says, this is recorded as a
+   reading of Eq. (15a): the page gives mu_r as "the average cosine for
+   the Raman scattering process" without deriving it, and the transfer
+   equation integrated over the lower hemisphere has no cosine on the
+   source.

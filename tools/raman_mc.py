@@ -14,6 +14,7 @@ nm, where Ed and Eu are tallied at 0 (just below the surface), 50 and
 
     python tools/raman_mc.py OUT.csv
     python tools/raman_mc.py --question7 OUT.csv
+    python tools/raman_mc.py --question7-chain OUT.csv
 
 The second form takes OPEN_QUESTIONS.md question 7's case (pure water,
 Raman light at 600, 675 and 700 nm under Gregg & Carder's sun at 30
@@ -410,8 +411,88 @@ def question7(path: str) -> None:
         out.writerows(rows)
     print("warnings:", sorted(caught))
 
+
+# --- the two streams taken apart (DECISIONS.md section 155) -----------------
+
+CHAIN_STEPS = ("S1", "S2", "S3", "S4", "S5")
+
+
+def q7_step(step, emitted, source, depth, ex, caught):
+    """The Raman light's Ed at ``depth`` over the sun's own, and the sun's
+    Kd, at one step of section 155's chain: S1 is ``q7_once``; each later
+    step changes one thing of the one before."""
+    import jerlov
+    from jerlov._data import trapezoid
+    k = CHAIN_STEPS.index(step)
+    lp = ex["exciting_nm"](emitted)
+    both = np.array([emitted, lp])
+    a, ap = (float(v) for v in ex["aw"](both, source, caught))
+    bb, bbp = (float(v) for v in jerlov.pure_water_backscattering(
+        both, salinity_psu=35.0))
+    c, cp = a + 2 * bb, ap + 2 * bbp
+    grid = np.arange(350.0, 701.0)
+    sky = np.asarray(jerlov.gregg1990_irradiance(grid, **ex["SKY"]).below)
+    ratio = float(np.interp(lp, grid, sky) / np.interp(emitted, grid, sky))
+    sin_w = math.sin(math.radians(Q7_SUN_DEG)) / N_WATER
+    mu_w = math.sqrt(1 - sin_w ** 2)
+    zp = np.linspace(0.0, depth, 4001)
+    if k < 2:                       # S1, S2: the refracted beam
+        source_z = ex["RAMAN_B"] * ratio * np.exp(-cp * zp / mu_w) / mu_w
+        kd_sun = c / mu_w
+    else:                           # S3 on: straight down, E0 = Ed, K'
+        source_z = ex["RAMAN_B"] * ratio * np.exp(-(ap + bbp) * zp)
+        kd_sun = a + bb
+    if k < 3:                       # S1 to S3: over the directions
+        mu = np.linspace(1e-6, 1.0, 4001)
+        if k == 0:                  # Eq. (9) about the beam
+            g = (1 - RHO) / (1 + 3 * RHO)
+            cos2 = mu ** 2 * mu_w ** 2 + (1 - mu ** 2) * (1 - mu_w ** 2) / 2
+            weight = (1 + g * cos2) / (1 + g / 3)
+        else:                       # S2 on: evenly
+            weight = np.ones_like(mu)
+        reach = trapezoid(weight[None, :] * np.exp(
+            -(c * (depth - zp))[:, None] / mu[None, :]), mu, axis=1)
+    else:                           # S4 on: the diffuse stream, 1.5 a
+        reach = np.exp(-ex["AR_OVER_A"] * a * (depth - zp))
+    half = 0.5 if k == 4 else 1.0   # S5: mu_r = 1/2 in Eq. (15a)
+    ed_raman = float(trapezoid(half * source_z / 2 * reach, zp))
+    return ed_raman / math.exp(-kd_sun * depth), kd_sun
+
+
+def q7_chain(path: str) -> None:
+    ex = _example()
+    caught: set = set()
+    mc_rows = {(r["source"], r["emitted_nm"], r["depth_m"]): r
+               for r in csv.DictReader(open(
+                   pathlib_root() / "examples" / "data" / "raman_question7"
+                   / "runs.csv"))
+               if r["b_r"] == "b_r"}
+    rows = []
+    for (source, centre, depth), r in mc_rows.items():
+        out = {"source": source, "emitted_nm": centre, "depth_m": depth,
+               "S0": r["reduction"]}
+        z = float(depth)
+        for step in CHAIN_STEPS:
+            share, kd_sun = q7_step(step, float(centre), source, z, ex,
+                                    caught)
+            out[step] = f"{math.log1p(share) / (z * kd_sun):.6e}"
+        out["S6"] = r["two_stream_reduction"]
+        rows.append(out)
+        print(out)
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, list(rows[0]), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def pathlib_root():
+    import pathlib
+    return pathlib.Path(__file__).resolve().parent.parent
+
 if __name__ == "__main__":
     if sys.argv[1] == "--question7":
         question7(sys.argv[2])
+    elif sys.argv[1] == "--question7-chain":
+        q7_chain(sys.argv[2])
     else:
         main(sys.argv[1])

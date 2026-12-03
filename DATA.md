@@ -285,7 +285,10 @@ the same case (1.38.3, DECISIONS.md section 154) gives 1.15 to 2.55 times
 the two-stream reduction, up to 1.46 percent over 0-10 m at 700 nm, so
 the statement that Raman light cannot do it over the top 10 m, which
 rested on a reduction under 1 percent, is withdrawn; 1.46 percent is
-still below the 4.5 percent deficit. So, as far as can be said here:
+still below the 4.5 percent deficit. Most of the difference is the
+factor mu_r = 1/2 on the source in their Eq. (15a) (p. 74), which halves
+the Raman light (DECISIONS.md section 155, a reading of the equation, not
+a confirmed misprint). So, as far as can be said here:
 rounding cannot account for the deficits; broad filters can at 700 nm
 and at 600 nm in 1976; Raman light over the top 10 m lowers Kd by under
 1.5 percent. Nothing here accounts for 675 nm in either edition, nor for
