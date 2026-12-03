@@ -13,6 +13,13 @@ nm, where Ed and Eu are tallied at 0 (just below the surface), 50 and
 100 m.
 
     python tools/raman_mc.py OUT.csv
+    python tools/raman_mc.py --question7 OUT.csv
+
+The second form takes OPEN_QUESTIONS.md question 7's case (pure water,
+Raman light at 600, 675 and 700 nm under Gregg & Carder's sun at 30
+degrees) to 10, 20 and 30 m, beside Marshall & Smith's (1990) two-stream
+figures from ``examples/jerlov_kd_below_pure_water.py``: DECISIONS.md
+section 154.
 
 The transport is written here, with numpy only, and does not use the
 package's engine; measure 1 of section 153 checks the 417 nm light
@@ -100,34 +107,49 @@ def turn(u, cos_t, rng):
     return v / np.linalg.norm(v, axis=0)
 
 
-def transport(z, u, w, a, b, rng, *, emit=None):
+def transport(z, u, w, a, b, rng, *, emit=None, sigma=None, gamma=1.0,
+              depths=DEPTHS):
     """Follow photons at depths z (positive down), directions u, weights
-    w (changed in place), in water of absorption a and scattering b
-    (Rayleigh). Returns the
-    plane irradiances Ed, Eu and the scalar irradiance E0 at DEPTHS, per
-    photon weight. With ``emit`` = b_Ram, also returns the Raman photons
-    started at each collision: (z, u, w) at the new wavelength."""
+    w (changed in place), in water of absorption a and scattering b, with
+    a phase function proportional to 1 + gamma cos^2 (Rayleigh's by
+    default). Returns the plane irradiances Ed, Eu and the scalar
+    irradiance E0 at ``depths``, per photon weight. With ``emit`` = b_Ram,
+    also returns the Raman photons started at each collision: (z, u, w) at
+    the new wavelength.
+
+    Paths are drawn by the collision rate ``sigma`` (c by default) and the
+    weight carries exp(-(c - sigma) s) between collisions (DECISIONS.md
+    section 154); with sigma = c nothing of it is computed."""
     c = a + b
-    depths = np.array(DEPTHS)
+    sigma = c if sigma is None else sigma
+    thin = sigma != c
+    depths = np.array(depths)
     ed, eu, e0 = (np.zeros(depths.size) for _ in range(3))
     born = []
-    gamma = (1 - RHO) / (1 + 3 * RHO)
+    gamma_raman = (1 - RHO) / (1 + 3 * RHO)
     while w.size:
-        step = -np.log(rng.random(w.size)) / c
+        step = -np.log(rng.random(w.size)) / sigma
         z_new = z + step * u[2]
         # crossings of the planes below the surface (not 0: the surface)
         for k, d in enumerate(depths):
             if d == 0.0:
                 continue
             cross = (z - d) * (z_new - d) < 0
+            wc = w
+            if thin and cross.any():
+                wc = w.copy()
+                wc[cross] *= np.exp(-(c - sigma) * (d - z[cross])
+                                    / u[2][cross])
             down = cross & (u[2] > 0)
-            ed[k] += w[down].sum()
-            eu[k] += w[cross & (u[2] < 0)].sum()
-            e0[k] += (w[cross] / np.abs(u[2][cross])).sum()
+            ed[k] += wc[down].sum()
+            eu[k] += wc[cross & (u[2] < 0)].sum()
+            e0[k] += (wc[cross] / np.abs(u[2][cross])).sum()
         # reaching the surface from below: the part reflected goes on
         # down from there (a new step is drawn: the path is memoryless)
         top = z_new <= 0
         if top.any():
+            if thin:
+                w[top] *= np.exp(-(c - sigma) * z[top] / -u[2][top])
             r = fresnel(u[2][top], N_WATER, 1.0)
             eu[0] += w[top].sum()
             e0[0] += (w[top] / np.abs(u[2][top])).sum()
@@ -139,15 +161,17 @@ def transport(z, u, w, a, b, rng, *, emit=None):
             u[2][top] = -u[2][top]
         z = z_new
         hit = ~top
+        if thin and hit.any():
+            w[hit] *= np.exp(-(c - sigma) * step[hit])
         if emit is not None and hit.any():
             n = int(hit.sum())
             born.append((z[hit].copy(),
-                         turn(u[:, hit], cos_from(gamma, rng, n), rng),
-                         w[hit] * emit / c))
+                         turn(u[:, hit], cos_from(gamma_raman, rng, n), rng),
+                         w[hit] * emit / sigma))
         if hit.any():
             n = int(hit.sum())
-            w[hit] *= b / c
-            u[:, hit] = turn(u[:, hit], cos_from(1.0, rng, n), rng)
+            w[hit] *= b / sigma
+            u[:, hit] = turn(u[:, hit], cos_from(gamma, rng, n), rng)
         low = w < ROULETTE
         lucky = rng.random(w.size) < SURVIVE
         w = np.where(low, np.where(lucky, w / SURVIVE, 0.0), w)
@@ -251,5 +275,143 @@ def main(path: str) -> None:
     print(f"Table 6: {agree} of 6 agree; the engine at 417 nm: {checks} of 4")
 
 
+
+# --- question 7 (DECISIONS.md section 154) ---------------------------------
+
+Q7_DEPTHS = (0.0, 10.0, 20.0, 30.0)
+Q7_SUN_DEG = 30.0
+Q7_CENTRES = (600.0, 675.0, 700.0)
+Q7_SOURCES = ("smith1981", "pope1997")
+Q7_PHOTONS, Q7_SEED = 400_000, 1990
+
+
+def _example():
+    import pathlib
+    import runpy
+    path = (pathlib.Path(__file__).resolve().parent.parent / "examples"
+            / "jerlov_kd_below_pure_water.py")
+    return runpy.run_path(str(path), run_name="raman_mc")
+
+
+def q7_batch(emitted, source, seed, ex, caught, photons=Q7_PHOTONS):
+    """Ed at Q7_DEPTHS of the sun's own light at ``emitted`` nm and of the
+    Raman light excited from it, per unit Ed of the sun's light just below
+    the surface (both beams refracted alike)."""
+    import jerlov
+    rng = np.random.default_rng(seed)
+    lp = ex["exciting_nm"](emitted)
+    both = np.array([emitted, lp])
+    a, ap = ex["aw"](both, source, caught)
+    bb, bbp = jerlov.pure_water_backscattering(both, salinity_psu=35.0)
+    b, bp = 2 * bb, 2 * bbp
+    delta = 0.09
+    gamma = (1 - delta) / (1 + delta)
+    grid = np.arange(350.0, 701.0)
+    sky = np.asarray(jerlov.gregg1990_irradiance(grid, **ex["SKY"]).below)
+    ratio = float(np.interp(lp, grid, sky) / np.interp(emitted, grid, sky))
+    mu_air = math.cos(math.radians(Q7_SUN_DEG))
+    t = 1 - float(fresnel(np.array([mu_air]), 1.0, N_WATER)[0])
+    sin_w = math.sin(math.radians(Q7_SUN_DEG)) / N_WATER
+    mu_w = math.sqrt(1 - sin_w ** 2)
+
+    def beam(weight):
+        u = np.tile(np.array([[sin_w], [0.0], [mu_w]]), (1, photons))
+        return np.zeros(photons), u, np.full(photons, weight)
+
+    z, u, w = beam(t)
+    sun = transport(z, u, w.copy(), float(a), float(b), rng,
+                    sigma=float(b), gamma=gamma, depths=Q7_DEPTHS)
+    z, u, w = beam(t * ratio)
+    ex_run = transport(z, u, w.copy(), float(ap), float(bp), rng,
+                       emit=ex["RAMAN_B"], gamma=gamma, depths=Q7_DEPTHS)
+    z2, u2, w2 = ex_run[3]
+    ram = transport(z2, u2, w2, float(a), float(b), rng, sigma=float(b),
+                    gamma=gamma, depths=Q7_DEPTHS)
+    # Ed just below the surface: the beam going in, and what the surface
+    # sends back down
+    sun_ed = sun[0] + np.array([photons * t, 0, 0, 0])
+    norm = photons * t
+    return sun_ed / norm, ram[0] / norm
+
+
+def q7_once(emitted, source, depth, ex, caught):
+    """A check found after the first run (DECISIONS.md section 154): the
+    Raman light's Ed at ``depth`` over the sun's, in the same case, with
+    no elastic scattering and no surface below: the Raman light is
+    emitted by Eq. (9) about the refracted beam's direction where the
+    beam's scalar irradiance excites it, and reaches the depth unscattered
+    (an exponential integral over directions)."""
+    import jerlov
+    from jerlov._data import trapezoid
+    lp = ex["exciting_nm"](emitted)
+    both = np.array([emitted, lp])
+    a, ap = ex["aw"](both, source, caught)
+    bb, bbp = jerlov.pure_water_backscattering(both, salinity_psu=35.0)
+    c, cp = float(a + 2 * bb), float(ap + 2 * bbp)
+    grid = np.arange(350.0, 701.0)
+    sky = np.asarray(jerlov.gregg1990_irradiance(grid, **ex["SKY"]).below)
+    ratio = float(np.interp(lp, grid, sky) / np.interp(emitted, grid, sky))
+    sin_w = math.sin(math.radians(Q7_SUN_DEG)) / N_WATER
+    mu_w = math.sqrt(1 - sin_w ** 2)
+    g = (1 - RHO) / (1 + 3 * RHO)
+    mu = np.linspace(1e-6, 1.0, 4001)
+    # cos^2 of the angle to the beam, averaged over azimuth
+    cos2 = mu ** 2 * mu_w ** 2 + (1 - mu ** 2) * (1 - mu_w ** 2) / 2
+    weight = (1 + g * cos2) / (1 + g / 3)
+    zp = np.linspace(0.0, depth, 4001)
+    source_z = ex["RAMAN_B"] * ratio * np.exp(-cp * zp / mu_w) / mu_w
+    e2 = trapezoid(weight[None, :] * np.exp(
+        -(c * (depth - zp))[:, None] / mu[None, :]), mu, axis=1)
+    return float(trapezoid(source_z / 2 * e2, zp)
+                 / math.exp(-c * depth / mu_w))
+
+
+def question7(path: str) -> None:
+    ex = _example()
+    caught: set = set()
+    rows = []
+    for source in Q7_SOURCES:
+        for centre in Q7_CENTRES:
+            runs = [q7_batch(centre, source, Q7_SEED + k, ex, caught)
+                    for k in range(BATCHES)]
+            sun = np.array([r[0] for r in runs])
+            ram = np.array([r[1] for r in runs])
+            for scale, label in ((1.0, "b_r"),
+                                 (ex["RAMAN_HIGHER"], "b_r_plus_35")):
+                for j, depth in enumerate(Q7_DEPTHS[1:], start=1):
+                    kd0 = -np.log(sun[:, j] / sun[:, 0]) / depth
+                    tot = sun + scale * ram
+                    kd = -np.log(tot[:, j] / tot[:, 0]) / depth
+                    red = 1 - kd / kd0
+                    two = ex["raman_kd"](centre, source, caught,
+                                         b_r=ex["RAMAN_B"] * scale,
+                                         depth_m=depth)
+                    r2 = 1 - two["kd"] / two["k"]
+                    se = red.std(ddof=1) / math.sqrt(BATCHES)
+                    share = (ram[:, j] / sun[:, j]).mean()
+                    rows.append({
+                        "source": source, "emitted_nm": centre,
+                        "exciting_nm": f"{two['exciting']:.1f}",
+                        "b_r": label, "depth_m": depth,
+                        "kd_without": f"{kd0.mean():.6e}",
+                        "kd_with": f"{kd.mean():.6e}",
+                        "reduction": f"{red.mean():.6e}",
+                        "reduction_se": f"{se:.2e}",
+                        "two_stream_k": f"{two['k']:.6e}",
+                        "two_stream_kd": f"{two['kd']:.6e}",
+                        "two_stream_reduction": f"{r2:.6e}",
+                        "raman_over_sun": f"{share:.6e}",
+                        "once": f"{q7_once(centre, source, depth, ex, caught):.6e}"})
+                    print(source, centre, label, depth,
+                          f"MC {red.mean():.4f}+-{se:.4f}  2s {r2:.4f}")
+    with open(path, "w", newline="") as f:
+        out = csv.DictWriter(f, list(rows[0]), lineterminator="\n")
+        out.writeheader()
+        out.writerows(rows)
+    print("warnings:", sorted(caught))
+
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if sys.argv[1] == "--question7":
+        question7(sys.argv[2])
+    else:
+        main(sys.argv[1])

@@ -11210,3 +11210,47 @@ OPEN_QUESTIONS.md question 7 ("What was done", "What was found", "What
 is not known") and its summary in `docs/open_questions.rst`; DATA.md
 section 3's paragraph on question 7; CHANGELOG; NEXT_STEPS. The package
 does not change: 1.38.3.
+
+### Result
+
+The run (`python tools/raman_mc.py --question7`, ten batches of 400,000
+photons for each of the six cases, about two minutes) wrote
+`examples/data/raman_question7/runs.csv`.
+
+1. **Met.** Problem 7's CSV written again is byte for byte the same.
+2. **Not met.** Over 0-10 m the Monte Carlo's Raman light lowers Kd at
+   675 nm by 0.27 to 0.41 percent but at 700 nm by 1.01 to 1.46 percent
+   (Pope & Fry's and Smith & Baker's absorption, b_r and b_r + 35
+   percent): four of the eight cases are 1 percent or more. So, as set
+   above, section 131's conclusion is withdrawn as it was stated ("at most
+   0.59 percent", "cannot do it over 0-10 m") and question 7 now gives
+   the Monte Carlo's figures. Computed, not a measure set beforehand: the
+   largest of them, 1.46 percent, is below type I's smallest deficit
+   there, 4.5 percent.
+3. **Not met: 2 of the 18 cases agree.** The Monte Carlo's reduction is
+   1.15 to 2.55 times the two-stream model's, larger in every case: at
+   700 nm with Smith & Baker's absorption 1.09, 26.3 and 46.8 percent over
+   0-10, 0-20 and 0-30 m against 0.44, 17.7 and 40.7; at 675 nm 0.27, 6.0
+   and 26.7 against 0.13, 2.4 and 18.4; at 600 nm 0.14, 0.79 and 4.7
+   against 0.07, 0.34 and 1.9. The two that agree are 700 nm over 0-30 m
+   (1.15 and 1.16 times). Why the two streams give less is not computed
+   here.
+
+**A check found after the first run, not set beforehand.** As the Monte
+Carlo's figures were about twice the two-stream ones, the Raman light's
+Ed over the sun's was computed a third way (`q7_once` in the tool): the
+light emitted by Eq. (9) where the refracted beam's scalar irradiance
+excites it, reaching the depth unscattered, with no surface. The Monte
+Carlo is 1.019 to 1.112 times it in every case, above it as it carries
+what the check leaves out (the elastic scattering of both lights and the
+surface's reflection of the Raman light going up). A first form of the
+check with the Raman light emitted evenly gave 8 to 10 percent less at
+675 and 700 nm; Eq. (9)'s weight towards the beam's direction accounts
+for that.
+
+**Differences from the plan.** The paths at the emitted wavelength are
+not cut at 60 m: with sigma = b a path's first collision is mostly far
+below, where the weight exp(-(c - sigma) s) is 0, so roulette ends it.
+The site's second page quoted section 131's conclusion and is changed
+with question 7; the example and its README, which print Marshall &
+Smith's model's own figures, are not.

@@ -280,10 +280,15 @@ what such filters can do, not what his did.
 Marshall & Smith name, computed by their own two-stream model with a
 Raman source, lowers pure water's Kd over 0-10 m by at most 0.59 percent
 at 675 and 700 nm, where type I's deficits are 4.5 to 18.8 percent; it
-grows with depth (17.7 percent at 700 nm over 0-20 m). So, as far as can
-be said here: rounding cannot account for the deficits; broad filters
-can at 700 nm and at 600 nm in 1976; Raman scattering cannot over the
-top 10 m. Nothing here accounts for 675 nm in either edition, nor for
+grows with depth (17.7 percent at 700 nm over 0-20 m). A Monte Carlo of
+the same case (1.38.3, DECISIONS.md section 154) gives 1.15 to 2.55 times
+the two-stream reduction, up to 1.46 percent over 0-10 m at 700 nm, so
+the statement that Raman light cannot do it over the top 10 m, which
+rested on a reduction under 1 percent, is withdrawn; 1.46 percent is
+still below the 4.5 percent deficit. So, as far as can be said here:
+rounding cannot account for the deficits; broad filters can at 700 nm
+and at 600 nm in 1976; Raman light over the top 10 m lowers Kd by under
+1.5 percent. Nothing here accounts for 675 nm in either edition, nor for
 600 nm in 1968 against Smith & Baker. What would settle it, the widths of
 Jerlov's filters and the depths of his red values, is not in the sources
 read; question 7 keeps the details.

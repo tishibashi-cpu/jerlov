@@ -947,3 +947,84 @@ def test_raman_problem_7_is_quoted_as_run():
                 for r in raman)
     log = " ".join((ROOT / "CHANGELOG.md").read_text().split())
     assert f"within {100 * worst:.1f} percent of their mean" in log
+
+
+def _q7_rows():
+    path = ROOT / "examples" / "data" / "raman_question7" / "runs.csv"
+    with path.open() as handle:
+        return list(csv.DictReader(handle))
+
+
+def _flat_text(name):
+    return " ".join((ROOT / name).read_text().split())
+
+
+@source_tree
+def test_raman_question_7_is_quoted_as_run():
+    """DECISIONS.md section 154: question 7's case in the Monte Carlo
+    beside Marshall & Smith's two streams."""
+    rows = _q7_rows()
+    assert len(rows) == 36
+    tool = _tool_module("raman_mc")
+    ex = tool._example()
+    caught: set = set()
+    for r in rows:      # the two-stream figures are the example's
+        scale = 1.0 if r["b_r"] == "b_r" else ex["RAMAN_HIGHER"]
+        two = ex["raman_kd"](float(r["emitted_nm"]), r["source"], caught,
+                             b_r=ex["RAMAN_B"] * scale,
+                             depth_m=float(r["depth_m"]))
+        assert float(r["two_stream_reduction"]) == pytest.approx(
+            1 - two["kd"] / two["k"], rel=1e-5)
+    # measure 2: over 0-10 m at 675 and 700 nm, under 1 percent?
+    ten = [r for r in rows if r["depth_m"] == "10.0"
+           and r["emitted_nm"] in ("675.0", "700.0")]
+    red = {(r["source"], r["emitted_nm"], r["b_r"]): float(r["reduction"])
+           for r in ten}
+    assert len(red) == 8
+    assert sum(v >= 0.01 for v in red.values()) == 4
+    at675 = [v for k, v in red.items() if k[1] == "675.0"]
+    at700 = [v for k, v in red.items() if k[1] == "700.0"]
+    # measure 3: the two streams against the Monte Carlo
+    base = [r for r in rows if r["b_r"] == "b_r"]
+    good = [abs(float(r["reduction"]) - float(r["two_stream_reduction"]))
+            <= 0.2 * float(r["two_stream_reduction"])
+            + 3 * float(r["reduction_se"]) for r in base]
+    assert len(base) == 18 and sum(good) == 2
+    ratio = [float(r["reduction"]) / float(r["two_stream_reduction"])
+             for r in base]
+    once = [float(r["raman_over_sun"]) / float(r["once"]) for r in rows]
+    assert min(once) > 1
+    section = _flat_text("DECISIONS.md").split("## 154. ")[1]
+    q7 = _flat_text("OPEN_QUESTIONS.md").split("## 7. ")[1]
+    for text in (section, q7):
+        assert (f"{100 * min(at675):.2f} to {100 * max(at675):.2f} percent"
+                in text)
+        assert (f"{100 * min(at700):.2f} to {100 * max(at700):.2f} percent"
+                in text)
+        assert f"{min(ratio):.2f} to {max(ratio):.2f} times" in text
+    assert f"{min(once):.3f} to {max(once):.3f} times" in section
+    assert f"{min(once):.2f} to {max(once):.2f} times a third" in \
+        _flat_text("CHANGELOG.md")
+    sb700 = {r["depth_m"]: r for r in base if r["source"] == "smith1981"
+             and r["emitted_nm"] == "700.0"}
+    deep = (f"{100 * float(sb700['20.0']['reduction']):.1f} and "
+            f"{100 * float(sb700['30.0']['reduction']):.1f} percent")
+    assert deep in q7
+    assert "Not met: 2 of the 18 cases agree" in section
+    for name in ("DATA.md", "docs/open_questions.rst", "CHANGELOG.md"):
+        assert f"{100 * max(at700):.2f} percent" in _flat_text(name), name
+    assert f"{min(ratio):.2f} to {max(ratio):.2f} times" in \
+        _flat_text("DATA.md")
+
+
+@source_tree
+def test_raman_question_7_against_a_single_emission_check():
+    """The check found after the first run (section 154): recomputed for
+    two of the rows."""
+    tool = _tool_module("raman_mc")
+    ex = tool._example()
+    caught: set = set()
+    for r in _q7_rows()[:3:2]:
+        got = tool.q7_once(float(r["emitted_nm"]), r["source"],
+                           float(r["depth_m"]), ex, caught)
+        assert got == pytest.approx(float(r["once"]), rel=1e-5)

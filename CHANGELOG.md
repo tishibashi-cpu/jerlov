@@ -4,6 +4,34 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.38.3 — 2026-12-03
+
+Raman scattering, a second step: open question 7's case through the
+Monte Carlo of 1.38.2, beside Marshall & Smith's (1990) two-stream model
+(DECISIONS.md section 154). The package does not change; no shipped value
+changed. A statement of 1.31.3 is withdrawn.
+
+**Found.** For pure water under the sun at 30 degrees, the Monte Carlo's
+Raman light lowers Kd by 1.15 to 2.55 times what the two streams give,
+in every case: over 0-10 m by up to 1.46 percent at 700 nm (0.44 in the
+two streams), over 0-20 m and 0-30 m by 26.3 and 46.8 percent (17.7 and
+40.7). The Monte Carlo is 1.02 to 1.11 times a third computation, the
+Raman light reaching the depth unscattered, which leaves out scattering
+and the surface.
+
+**Withdrawn.** 1.31.3 concluded, from a reduction under 1 percent, that
+Raman light cannot account for Jerlov's low Kd over 0-10 m at 675 and 700
+nm. At 700 nm the Monte Carlo gives more than 1 percent, so the
+conclusion is withdrawn as stated; its largest reduction, 1.46 percent,
+is still below type I's smallest deficit there, 4.5 percent.
+`OPEN_QUESTIONS.md` question 7, its summary on the site and DATA.md
+section 3 say so.
+
+**Added.** `tools/raman_mc.py --question7` and its output
+`examples/data/raman_question7/runs.csv`. The tool now draws paths by a
+collision rate below c where the red light is too strongly absorbed for
+photons to reach 30 m; problem 7's run is unchanged byte for byte.
+
 ## 1.38.2 — 2026-12-03
 
 Raman scattering, a first step: a Monte Carlo in `tools/` that shifts

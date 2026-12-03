@@ -78,7 +78,8 @@ line each:
    detector sees by that much at 600 and 700 nm, but not at 675 nm;
    Jerlov's filters' widths are not known. Raman scattering, by Marshall &
    Smith's own model, lowers Kd over Jerlov's 0-10 m by at most 0.59
-   percent at 675 and 700 nm, too little to account for it; it matters
-   only deeper. The example
+   percent at 675 and 700 nm; a Monte Carlo of the same case gives more,
+   up to 1.46 percent at 700 nm, still below type I's deficits there of
+   4.5 percent or more; it matters deeper. The example
    `jerlov_kd_below_pure_water.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/jerlov_kd_below_pure_water.py>`_
    prints every figure.
