@@ -511,7 +511,11 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
     z = np.zeros(photons)
     scattered = np.zeros(photons, bool)
     if start is not None:
-        z, ux, uy, uz, weight = (np.array(x, dtype=float) for x in start)
+        z, ux, uy, uz, weight = (np.array(x, dtype=float)
+                                 for x in start[:5])
+        if vector:                      # their Stokes state (section 158)
+            q, u, v = (np.array(x, dtype=float) for x in start[5:8])
+            e1 = np.array(start[8:11], dtype=float)
         scattered = np.ones(photons, bool)
         transmitted = reflected_above = ed_surface = 0.0
     births = []
@@ -519,6 +523,7 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
     # the light the Raman births send straight up (section 157)
     birth_lu = 0.0
     birth_lu_depth = np.zeros(depths.size)
+    birth_lu_qu = np.zeros((2, depths.size))
     n_th, n_ph = int(180 / d_zenith), int(180 / d_azimuth)
     radiance = np.zeros((depths.size, n_th, n_ph))
     if vector:
@@ -685,13 +690,55 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                 cos_r[todo[ok]] = m[ok]
                 todo = todo[~ok]
             rx, ry, rz = _turn(ux[hit], uy[hit], uz[hit], cos_r, emit["rng"])
-            births.append((z[hit].copy(), rx, ry, rz, weight[hit].copy()))
-            # Eq. (9) per steradian towards straight up, attenuated at the
-            # emitted wavelength (section 157)
-            up = -uz[hit]
-            sent = weight[hit] * (1 + g * up * up) / (4 * math.pi
-                                                      * (1 + g / 3))
             cs = emit["c_sight"]
+            if not vector:
+                births.append((z[hit].copy(), rx, ry, rz,
+                               weight[hit].copy()))
+                # Eq. (9) per steradian towards straight up, attenuated at
+                # the emitted wavelength (section 157)
+                up = -uz[hit]
+                sent = weight[hit] * (1 + g * up * up) / (4 * math.pi
+                                                          * (1 + g / 3))
+            else:
+                # the Raman matrix, Hansen and Travis's form with delta =
+                # 2 rho / (1 + rho), in the scattering plane (section 158)
+                d_old = np.array([ux[hit], uy[hit], uz[hit]])
+                d_new = np.array([rx, ry, rz])
+                nrm = _pol.cross(d_old, d_new)
+                line = np.linalg.norm(nrm, axis=0) < 1e-12
+                nrm = _pol.unit(np.where(line, _pol.cross(d_old, e1[:, hit]),
+                                         nrm))
+                qs, us = _pol.turn_to(q[hit], u[hit], e1[:, hit], d_old,
+                                      _pol.cross(nrm, d_old))
+                f, qn, un, vn = _pol.apply_ratios(
+                    qs, us, v[hit], _pol.water_ratios(
+                        np.arccos(np.clip(cos_r, -1.0, 1.0)),
+                        emit["delta"]))
+                e1n = _pol.cross(nrm, d_new)
+                births.append((z[hit].copy(), rx, ry, rz, weight[hit] * f,
+                               qn, un, vn, e1n[0], e1n[1], e1n[2]))
+                # towards straight up, Q and U referred to the plane of
+                # azimuth 0, as the elastic estimator does (section 149)
+                nrm = _pol.cross(d_old, up_axis)
+                line = np.linalg.norm(nrm, axis=0) < 1e-12
+                nrm = _pol.unit(np.where(line, _pol.cross(d_old, e1[:, hit]),
+                                         nrm))
+                qs, us = _pol.turn_to(q[hit], u[hit], e1[:, hit], d_old,
+                                      _pol.cross(nrm, d_old))
+                up = -uz[hit]
+                f, qn, un, _ = _pol.apply_ratios(
+                    qs, us, v[hit], _pol.water_ratios(
+                        np.arccos(np.clip(up, -1.0, 1.0)), emit["delta"]))
+                sent = weight[hit] * f * (1 + g * up * up) / (
+                    4 * math.pi * (1 + g / 3))
+                qr, ur = _pol.turn_to(sent * qn, sent * un,
+                                      _pol.cross(nrm, up_axis), up_axis,
+                                      lu_ref)
+                for k, zk in enumerate(depths):
+                    below = z[hit] > zk
+                    att = np.exp(-cs * (z[hit][below] - zk))
+                    birth_lu_qu[0, k] += float(np.sum(qr[below] * att))
+                    birth_lu_qu[1, k] += float(np.sum(ur[below] * att))
             birth_lu += float(np.sum(sent * np.exp(-cs * z[hit])))
             for k, zk in enumerate(depths):
                 below = z[hit] > zk
@@ -792,10 +839,11 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                ed_surface=ed_surface / photons, lu_surface=lu / photons)
     if emit is not None:
         out.update(birth_lu=birth_lu / photons,
-                   birth_lu_depth=birth_lu_depth / photons)
+                   birth_lu_depth=birth_lu_depth / photons,
+                   birth_lu_qu=birth_lu_qu / photons)
         out["raman_births"] = tuple(
             np.concatenate([x[k] for x in births]) if births
-            else np.zeros(0) for k in range(5))
+            else np.zeros(0) for k in range(11 if vector else 5))
     if vector:
         out.update(radiance_qu=radiance_qu / photons
                    / d_omega[None, None, :, None],
@@ -1324,6 +1372,9 @@ _LEFT_OUT_RAMAN = (
     "(excitation_nm / wavelength_nm)^2 of this); no fluorescence")
 _LEFT_OUT_RAMAN_SCALAR = (
     "polarisation: the scalar equation; the Raman light is unpolarised")
+_LEFT_OUT_ONE_MATRIX = (
+    "the particles' scattering matrix's change with wavelength: the same "
+    "ratios at both wavelengths")
 _LEFT_OUT_DEEP = (
     "strongly absorbed light: paths are drawn by c, so light attenuated by "
     "many optical depths (the sun's own red light deep down) reaches the "
@@ -1345,6 +1396,10 @@ class MonteCarloRamanLightField:
     and ``raman_eu_surface`` are its Ed and Eu just below the surface, and
     ``sun_batch_ed_surface`` and ``raman_batch_ed_surface`` each batch's
     Ed just below the surface of the sun's light and of the Raman light.
+    With a :class:`ScatteringMatrix` as ``polarisation`` (since 1.40.0,
+    DECISIONS.md section 158) ``raman_radiance_q``, ``_u`` and ``_v`` and
+    ``raman_lu_q`` and ``raman_lu_u`` are the Raman light's Q, U and V,
+    referred as :class:`MonteCarloLightField`'s are; without one, None.
     ``ed``, ``kd`` and ``rrs`` are of the two together. Since 1.39.1 the
     Raman ``lu`` and the Raman part of ``rrs`` count the light each Raman
     scattering itself sends straight up (DECISIONS.md section 157).
@@ -1381,6 +1436,15 @@ class MonteCarloRamanLightField:
     rrs_se: float
     inputs: dict
     left_out: tuple
+    raman_radiance_q: np.ndarray | None = None
+    raman_radiance_u: np.ndarray | None = None
+    raman_radiance_v: np.ndarray | None = None
+    raman_batch_lu_q: np.ndarray | None = None
+    raman_batch_lu_u: np.ndarray | None = None
+    raman_lu_q: np.ndarray | None = None
+    raman_lu_q_se: np.ndarray | None = None
+    raman_lu_u: np.ndarray | None = None
+    raman_lu_u_se: np.ndarray | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """The means, their standard errors, the inputs and what was left
@@ -1391,6 +1455,10 @@ class MonteCarloRamanLightField:
                      "raman_eu_se", "raman_e0", "raman_e0_se", "raman_lu",
                      "raman_lu_se", "ed", "ed_se", "kd", "kd_se"):
             out[name] = np.asarray(getattr(self, name)).tolist()
+        for name in ("raman_lu_q", "raman_lu_q_se", "raman_lu_u",
+                     "raman_lu_u_se"):
+            value = getattr(self, name)
+            out[name] = None if value is None else np.asarray(value).tolist()
         out.update(sun=self.sun.as_dict(),
                    excitation=self.excitation.as_dict(),
                    raman_ed_surface=self.raman_ed_surface,
@@ -1412,7 +1480,7 @@ def _raman_batch(seed, *, a, b, bw, particles, water, excitation_a,
                  excitation_b, excitation_bw, excitation_water, ratio,
                  emit_b, gamma, sun_zenith, photons, depths, half_slab,
                  n_water, d_zenith, d_azimuth, depth, albedo, slope_variance,
-                 surface_facets):
+                 surface_facets, matrix=None, delta=None):
     """One batch: the sun's own light at the emitted wavelength (as
     :func:`monte_carlo_light_field` with ``seed``), the exciting light,
     and the Raman light it makes, scaled to unit irradiance just above the
@@ -1420,12 +1488,12 @@ def _raman_batch(seed, *, a, b, bw, particles, water, excitation_a,
     common = dict(photons=photons, depths=depths, half_slab=half_slab,
                   n_water=n_water, d_zenith=d_zenith, d_azimuth=d_azimuth,
                   depth=depth, albedo=albedo, slope_variance=slope_variance,
-                  surface_facets=surface_facets)
+                  surface_facets=surface_facets, matrix=matrix)
     sun = _simulate(a, b, bw, particles, water, sun_zenith, seed, **common)
     c_sight = a + b - (b - bw) * particles["straight"]
     ex = _simulate(excitation_a, excitation_b, excitation_bw, particles,
                    excitation_water, sun_zenith, [seed, 1],
-                   emit=dict(gamma=gamma, c_sight=c_sight,
+                   emit=dict(gamma=gamma, c_sight=c_sight, delta=delta,
                              rng=np.random.default_rng([seed, 3])),
                    **common)
     births = ex.pop("raman_births")
@@ -1434,10 +1502,13 @@ def _raman_batch(seed, *, a, b, bw, particles, water, excitation_a,
     per_ex = ratio * emit_b / (excitation_a + excitation_b)
     birth_lu = ex.pop("birth_lu") * per_ex
     birth_lu_depth = np.asarray(ex.pop("birth_lu_depth")) * per_ex
+    birth_lu_qu = np.asarray(ex.pop("birth_lu_qu")) * per_ex
+    tallies = _RAMAN_TALLIES + (("radiance_qu", "lu_qu") if matrix is not None
+                                else ())
     n = births[0].size
     if n == 0:
         ram = {k: np.zeros_like(np.asarray(sun[k], dtype=float))
-               for k in _RAMAN_TALLIES}
+               for k in tallies}
     else:
         # the births start at the exciting photon's weight; the Raman
         # light is that times emit_b / c, a constant put back here, and
@@ -1446,8 +1517,9 @@ def _raman_batch(seed, *, a, b, bw, particles, water, excitation_a,
         ram = _simulate(a, b, bw, particles, water, sun_zenith, [seed, 2],
                         start=births, **common)
         scale = ratio * emit_b / (excitation_a + excitation_b) * n / photons
-        ram = {k: np.asarray(ram[k], dtype=float) * scale
-               for k in _RAMAN_TALLIES}
+        ram = {k: np.asarray(ram[k], dtype=float) * scale for k in tallies}
+    if matrix is not None:
+        ram["lu_qu"] = ram["lu_qu"] + birth_lu_qu
     ram["lu"] = ram["lu"] + birth_lu_depth
     ram["lu_surface"] = ram["lu_surface"] + birth_lu
     return sun, ex, ram
@@ -1463,7 +1535,7 @@ def monte_carlo_raman_light_field(
         refractive_index=None, sun_zenith_deg=..., depth_m=None,
         bottom_albedo=..., depths_m=None, slab_m=None, zenith_step_deg=None,
         azimuth_step_deg=None, photons=None, batches=None, seed=None,
-        wind=..., surface_facets=...):
+        wind=..., surface_facets=..., polarisation=...):
     """The light at ``wavelength_nm`` in one homogeneous water, the sun's
     own and that Raman scattering shifts into it from ``excitation_nm``,
     by Monte Carlo (DECISIONS.md section 156). Since 1.39.0.
@@ -1517,6 +1589,15 @@ def monte_carlo_raman_light_field(
         True if ``excitation_a`` already counts the light Raman scattering
         takes out (Mobley et al. 1993 take Smith & Baker's absorption to);
         False adds b_r,q to it (Desiderio 2000, Eq. 4).
+    polarisation:
+        ``None``, the scalar equation, as 1.39; or the particles'
+        :class:`ScatteringMatrix`, used at both wavelengths, for the vector
+        equation at both (since 1.40.0, DECISIONS.md section 158). The
+        Raman matrix is Kattawar & Xu's (1994) Eq. (1), the same as Zhai
+        et al.'s (2015) Eq. (21): pure water's (Hansen and Travis's) form
+        with delta = 2 rho / (1 + rho), rho ``raman_depolarisation``.
+        Leaving it out takes ``None`` with a FutureWarning; a later release
+        will require it.
 
     Returns
     -------
@@ -1589,6 +1670,18 @@ def monte_carlo_raman_light_field(
         raise ValueError("with a wind, surface_facets must be 'one' or "
                          f"'all', not {surface_facets!r}")
 
+    if polarisation is ...:
+        warnings.warn(
+            "monte_carlo_raman_light_field: polarisation was left out and "
+            "the scalar equation is solved, as in 1.39; pass "
+            "polarisation=None or the particles' ScatteringMatrix. A later "
+            "release will require it (DECISIONS.md section 158).",
+            FutureWarning, stacklevel=_data.caller_stacklevel())
+        polarisation = None
+    if polarisation is not None and not isinstance(polarisation,
+                                                   ScatteringMatrix):
+        raise TypeError("polarisation must be None or a ScatteringMatrix, "
+                        f"not {type(polarisation).__name__}")
     quanta_b = raman_b * wavelength_nm / excitation_nm
     emit_b = raman_b if raman_units == "energy" else quanta_b
     absorbed = excitation_a if raman_in_absorption else excitation_a + quanta_b
@@ -1606,7 +1699,9 @@ def monte_carlo_raman_light_field(
         photons=photons, depths=depths, half_slab=slab_m / 2,
         n_water=refractive_index, d_zenith=steps[0], d_azimuth=steps[1],
         depth=depth_m, albedo=bottom_albedo, slope_variance=slope_variance,
-        surface_facets=surface_facets or "one") for k in range(batches)]
+        surface_facets=surface_facets or "one", matrix=polarisation,
+        delta=2 * raman_depolarisation / (1 + raman_depolarisation))
+        for k in range(batches)]
 
     name = (phase_function.station
             if isinstance(phase_function, ScatteringFunction)
@@ -1626,15 +1721,19 @@ def monte_carlo_raman_light_field(
              else _LEFT_OUT_WAVES)
     plain = (LEFT_OUT if slope_variance is None
              else LEFT_OUT[:1] + (waves,) + LEFT_OUT[2:])
+    if polarisation is not None:
+        plain = tuple(_LEFT_OUT_POLARISED if x == LEFT_OUT[2] else x
+                      for x in plain)
+    source = None if polarisation is None else polarisation.source
     sun = _assemble([r[0] for r in runs], depths, steps,
                     dict(a=a, b=b, wavelength_nm=wavelength_nm,
                          pure_water_b=pure_water_b, **shared,
-                         polarisation=None), plain, None)
+                         polarisation=source), plain, polarisation)
     excitation = _assemble(
         [r[1] for r in runs], depths, steps,
         dict(a=absorbed, b=excitation_b, wavelength_nm=excitation_nm,
              pure_water_b=excitation_pure_water_b, **shared,
-             polarisation=None), plain, None)
+             polarisation=source), plain, polarisation)
 
     ram = {k: np.array([r[2][k] for r in runs]) for k in _RAMAN_TALLIES}
     sun_ed = np.array([r[0]["ed"] for r in runs])
@@ -1662,9 +1761,26 @@ def monte_carlo_raman_light_field(
                   raman_in_absorption=bool(raman_in_absorption),
                   raman_b_emitted=emit_b,
                   excitation_absorption_used=absorbed, **shared)
+    if polarisation is not None:
+        inputs["polarisation"] = source
     left_out = tuple(_LEFT_OUT_RAMAN if x == LEFT_OUT[3]
                      else _LEFT_OUT_RAMAN_SCALAR if x == LEFT_OUT[2] else x
                      for x in plain) + (_LEFT_OUT_DEEP,)
+    vector = {}
+    if polarisation is not None:
+        left_out += (_LEFT_OUT_ONE_MATRIX,)
+        qu = np.array([r[2]["radiance_qu"] for r in runs])
+        lq = np.array([r[2]["lu_qu"] for r in runs])
+        lu_q, lu_q_se = _mean_se(lq[:, 0])
+        lu_u, lu_u_se = _mean_se(lq[:, 1])
+        f = _frozen_f
+        vector = dict(raman_radiance_q=f(qu[:, 0].mean(axis=0)),
+                      raman_radiance_u=f(qu[:, 1].mean(axis=0)),
+                      raman_radiance_v=f(qu[:, 2].mean(axis=0)),
+                      raman_batch_lu_q=f(lq[:, 0]),
+                      raman_batch_lu_u=f(lq[:, 1]),
+                      raman_lu_q=f(lu_q), raman_lu_q_se=f(lu_q_se),
+                      raman_lu_u=f(lu_u), raman_lu_u_se=f(lu_u_se))
     f = _frozen_f
     return MonteCarloRamanLightField(
         sun=sun, excitation=excitation, depths_m=f(depths),
@@ -1682,4 +1798,4 @@ def monte_carlo_raman_light_field(
         raman_batch_ed_surface=f(ram["ed_surface"]),
         ed=f(ed), ed_se=f(ed_se), kd=f(kd), kd_se=f(kd_se),
         rrs=float(rrs), rrs_se=float(rrs_se), inputs=inputs,
-        left_out=left_out)
+        left_out=left_out, **vector)

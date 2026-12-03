@@ -28,7 +28,7 @@ SHARED = dict(pure_water_b=0.003, salinity_psu=35.0, phase_function=FF,
 RAMAN = dict(excitation_nm=EXCITATION, excitation_a=0.06, excitation_b=0.12,
              excitation_pure_water_b=0.005, excitation_ratio=1.1,
              raman_b=2.6e-4, raman_depolarisation=0.17, raman_units="energy",
-             raman_in_absorption=True)
+             raman_in_absorption=True, polarisation=None)
 
 
 def _run(**change):
@@ -203,3 +203,97 @@ def test_the_raman_lu_is_of_the_order_of_the_radiance_near_straight_up():
              azimuth_step_deg=180.0, photons=20000, batches=2)
     cap = float(r.raman_radiance[0, -1, 0])
     assert 0.5 * cap < float(r.raman_lu[0]) < 2.0 * cap
+
+
+
+# -- polarisation (DECISIONS.md section 158) ---------------------------------
+
+MATRIX = jerlov.kokhanovsky2003_scattering_matrix()
+
+
+def test_leaving_polarisation_out_warns_and_is_the_scalar_equation(base):
+    # check 1
+    kwargs = {**SHARED, **RAMAN}
+    del kwargs["polarisation"]
+    with pytest.warns(FutureWarning, match="polarisation was left out"):
+        left = jerlov.monte_carlo_raman_light_field(0.3, 0.1, 650.0,
+                                                    **kwargs)
+    assert left == base
+    assert base.raman_lu_q is None and base.raman_radiance_q is None
+
+
+@pytest.fixture(scope="module")
+def vector():
+    return _run(polarisation=MATRIX)
+
+
+def test_with_a_matrix_the_suns_light_is_monte_carlo_light_field(vector):
+    # check 2
+    plain = jerlov.monte_carlo_light_field(0.3, 0.1, 650.0,
+                                           polarisation=MATRIX, **SHARED)
+    assert vector.sun == plain
+    assert np.array_equal(vector.sun.batch_lu_q, plain.batch_lu_q)
+
+
+def test_the_vector_result_holds_together(vector):
+    assert vector.raman_lu_q.shape == vector.raman_lu.shape
+    assert vector.raman_radiance_q.shape == vector.raman_radiance.shape
+    assert np.all(np.abs(vector.raman_lu_q) < vector.raman_lu)
+    assert vector.inputs["polarisation"] == MATRIX.source
+    assert any(x.startswith("the particles' scattering matrix's change")
+               for x in vector.left_out)
+    d = vector.as_dict()
+    assert d["raman_lu_q"] == vector.raman_lu_q.tolist()
+
+
+def test_polarisation_must_be_none_or_a_matrix():
+    with pytest.raises(TypeError):
+        _run(polarisation=object())
+
+
+def test_the_raman_matrix_is_kattawar_and_xus():
+    """Kattawar & Xu's (1994) Eq. (1) is pure water's form with delta =
+    2 rho / (1 + rho) (section 158)."""
+    from jerlov.polarisation import water_ratios
+    theta = np.radians(np.linspace(0.0, 180.0, 181))
+    for rho in (0.0, 0.17, 0.5, 0.75):
+        c = np.cos(theta)
+        den = (1 + c * c) + (3 - c * c) * rho
+        kx = ((1 - rho) * (c * c - 1) / den, (1 - rho) * (c * c + 1) / den,
+              2 * (1 - rho) * c / den, np.zeros_like(c),
+              2 * (1 - 3 * rho) * c / den)
+        for a, b in zip(kx, water_ratios(theta, 2 * rho / (1 + rho))):
+            np.testing.assert_allclose(a, b, atol=1e-12)
+
+
+@source_tree
+def test_single_raman_scattering_against_the_closed_form():
+    # check 3 (tools/raman_package_check.py, single.csv)
+    rows = _rows("single.csv")
+    assert len(rows) == 4
+    for r in rows:
+        assert abs(float(r["q"]) - float(r["expected_q"])) <= 0.002, r
+        assert abs(float(r["u"])) <= 0.002, r
+    section = " ".join((ROOT / "DECISIONS.md").read_text().split(
+        "## 158. ")[1].split())
+    qs = sorted({r["expected_q"] for r in rows})
+    assert all(q in section for q in qs)
+
+
+@source_tree
+def test_the_independent_implementation_agrees():
+    # check 4 (tools/polarised_raman.py, polarised.csv)
+    rows = _rows("polarised.csv")
+    assert len(rows) == 16
+    good = []
+    for r in rows:
+        scale = abs(float(r["I"]))
+        for s in ("I", "Q", "U"):
+            x, xse = float(r[s]), float(r[s + "_se"])
+            y, yse = float(r["pkg_" + s]), float(r["pkg_" + s + "_se"])
+            good.append(abs(x - y) <= 3 * math.hypot(xse, yse)
+                        + 0.002 * scale)
+    assert len(good) == 48 and sum(good) >= 44
+    section = " ".join((ROOT / "DECISIONS.md").read_text().split(
+        "## 158. ")[1].split())
+    assert f"{sum(good)} of the 48 entries agree" in section

@@ -1,0 +1,286 @@
+"""An independent check of monte_carlo_raman_light_field's Stokes vectors:
+DECISIONS.md section 158, check 4.
+
+The Raman light of ``monte_carlo_raman_light_field(..., polarisation=)``
+posed to this module's own photons, built from the parts of
+``tools/polarised_coupled.py``, ``tools/polarised_ocean.py``,
+``tools/polarised_mc.py`` and ``tools/polarised_underwater.py`` that
+sections 145 to 150 checked: a flat surface (Fresnel's matrices), pure
+water (Rayleigh's matrix with the depolarisation 0.09) and particles (a
+Fournier-Forand with Table S1a's ratios) at both wavelengths, the depth
+in metres. The Raman matrix is written here from Kattawar & Xu's (1994)
+Eq. (1) itself, not from the package's ``water_ratios``:
+
+    m12 = m21 = (1 - rho)(c^2 - 1) / D, m22 = (1 - rho)(c^2 + 1) / D,
+    m33 = 2 (1 - rho) c / D, m44 = 2 (1 - 3 rho) c / D,
+    D = (1 + c^2) + (3 - c^2) rho,
+
+with Mobley et al.'s (1993) Eq. (9) as its (1,1) element.
+
+At each collision of the exciting light a Raman photon is started with
+the exciting photon's Stokes vector times b_r / c' turned by that matrix;
+the light it sends straight up feeds the estimate at once (as the
+package does since 1.39.1). The estimate is the Raman light travelling
+straight up at each depth, I, Q and U, Q and U referred to the plane of
+azimuth 0.
+
+    python tools/polarised_raman.py OUT.csv
+"""
+
+from __future__ import annotations
+
+import csv
+import math
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from polarised_coupled import Medium, Rayleigh  # noqa: E402
+from polarised_mc import _cross, _meridian_e1, _rotate, _unit  # noqa: E402
+from polarised_ocean import _plane_normal  # noqa: E402
+from polarised_underwater import (  # noqa: E402
+    CUT, FF, N_WATER, SALINITY, CutParticles, _flat, table_s1a)
+
+import jerlov  # noqa: E402
+
+EMITTED = 600.0
+EXCITING = 1.0 / (1.0 / EMITTED + 3.4e-4)
+RHO, RAMAN_B, RATIO = 0.17, 2.6e-4, 1.0
+#: (name, a and b at the emitted wavelength, a and b at the exciting one).
+WATERS = (("clear", 0.25, 0.2, 0.03, 0.25),
+          ("turbid", 0.5, 2.0, 0.3, 2.2))
+SUNS = (30.0, 60.0)
+DEPTHS = (1.0, 2.0, 5.0, 10.0)
+#: This module's photons per batch; the package's are PKG_PHOTONS.
+PHOTONS, BATCHES, SEED = 20_000, 10, 158
+PKG_PHOTONS = 100_000
+_WEIGHT_FLOOR = 1e-4
+
+
+class KattawarXuRaman:
+    """Raman scattering: Kattawar & Xu's (1994) Eq. (1) on Stokes vectors
+    referred to the scattering plane, Mobley et al.'s (1993) Eq. (9) its
+    (1,1) element per steradian."""
+
+    def __init__(self, rho):
+        self.rho = rho
+        self.g = (1 - rho) / (1 + 3 * rho)
+
+    def phase(self, c):
+        return (3 / (16 * math.pi) * (1 + 3 * self.rho) / (1 + 2 * self.rho)
+                * (1 + self.g * c * c))
+
+    def reduced(self, S, c):
+        r = self.rho
+        den = (1 + c * c) + (3 - c * c) * r
+        m12 = (1 - r) * (c * c - 1) / den
+        m22 = (1 - r) * (c * c + 1) / den
+        m33 = 2 * (1 - r) * c / den
+        m44 = 2 * (1 - 3 * r) * c / den
+        out = np.empty_like(S)
+        out[0] = S[0] + m12 * S[1]
+        out[1] = m12 * S[0] + m22 * S[1]
+        out[2] = m33 * S[2]
+        out[3] = m44 * S[3]
+        return out
+
+    def per_sr(self, S, c):
+        return self.reduced(S, c) * self.phase(c)
+
+    def draw(self, rng, n):
+        out = np.empty(n)
+        todo = np.arange(n)
+        while todo.size:
+            x = 2 * rng.random(todo.size) - 1
+            ok = rng.random(todo.size) * (1 + self.g) < 1 + self.g * x * x
+            out[todo[ok]] = x[ok]
+            todo = todo[~ok]
+        return out
+
+
+def medium_at(wavelength, a, b):
+    """(c' per metre, c_sight, the Medium) at one wavelength: pure water
+    and the particles above the cut (c' leaves the straight-on share out,
+    as tools/polarised_underwater.py does)."""
+    bw = float(jerlov.pure_water_scattering(wavelength,
+                                            salinity_psu=SALINITY))
+    parts = CutParticles(jerlov.fournier_forand(**FF), CUT)
+    bp = (b - bw) * (1 - parts.straight)
+    c = a + bw + bp
+    return c, bw, Medium((bw + bp) / c, [(bw / (bw + bp), Rayleigh(0.09)),
+                                         (bp / (bw + bp), parts)])
+
+
+def _estimate(total, z, d, e1, S, per_sr, c_sight, factor):
+    """Add what each photon sends straight up, attenuated at c_sight to
+    each depth above it, Q and U referred to the plane of azimuth 0."""
+    up = np.tile([[0.0], [0.0], [-1.0]], d.shape[1])
+    ref = np.array([[1.0], [0.0], [0.0]])
+    cos_t = np.clip(np.sum(d * up, axis=0), -1.0, 1.0)
+    e2 = _cross(d, e1)
+    nrm = _plane_normal(d, up, e2)
+    e1s = _cross(nrm, d)
+    Sr = _rotate(S, np.sum(e1s * e1, axis=0), np.sum(e1s * e2, axis=0))
+    Su = per_sr(Sr, cos_t) * factor
+    e1o = _cross(nrm, up)
+    Su = _rotate(Su, np.sum(ref * e1o, axis=0), np.sum(ref * nrm, axis=0))
+    for k, zk in enumerate(DEPTHS):
+        below = z > zk
+        att = np.exp(-c_sight * (z[below] - zk))
+        total[:, k] += np.sum(Su[:3][:, below] * att, axis=1)
+
+
+def _turn(d, e1, S, cos_s, reduce, rng):
+    """Scatter by cos_s at a uniform azimuth: S turned into the new
+    scattering plane and reduced by ``reduce``."""
+    e2 = _cross(d, e1)
+    sin_s = np.sqrt(np.maximum(0.0, 1 - cos_s * cos_s))
+    psi = 2 * math.pi * rng.random(cos_s.size)
+    nrm2 = np.cos(psi) * e2 + np.sin(psi) * e1
+    e1sp = _cross(nrm2, d)
+    S = _rotate(S, np.sum(e1sp * e1, axis=0), np.sum(e1sp * e2, axis=0))
+    S = reduce(S)
+    nd = _unit(cos_s * d + sin_s * e1sp)
+    return nd, _cross(nrm2, nd), S
+
+
+def run(water, sun, seed, photons):
+    """One batch: (3, depths) I, Q and U of the Raman light travelling
+    straight up, per unit planar irradiance above the surface at the
+    emitted wavelength."""
+    _, a_em, b_em, a_ex, b_ex = water
+    rng = np.random.default_rng(seed)
+    c_ex, _, m_ex = medium_at(EXCITING, a_ex, b_ex)
+    c_em, _, m_em = medium_at(EMITTED, a_em, b_em)
+    raman = KattawarXuRaman(RHO)
+    total = np.zeros((3, len(DEPTHS)))
+    mu0 = math.cos(math.radians(sun))
+    d = np.tile([[math.sqrt(1 - mu0 * mu0)], [0.0], [mu0]], photons)
+    e1 = _meridian_e1(d)
+    S = np.zeros((4, photons))
+    S[0] = RATIO
+    d, e1, S = _flat(d, e1, S, True, True)
+    z = np.zeros(photons)
+    born = []
+    # the exciting light
+    while d.shape[1]:
+        z = z - np.log(1.0 - rng.random(d.shape[1])) / c_ex * d[2]
+        at = z <= 0
+        if np.any(at):
+            i = np.flatnonzero(at)
+            d[:, i], e1[:, i], S[:, i] = _flat(d[:, i], e1[:, i], S[:, i],
+                                               False, True)
+            z[i] = 0.0
+        c_ = np.flatnonzero(~at)
+        if c_.size:
+            cd, ce, cS, cz = d[:, c_], e1[:, c_], S[:, c_], z[c_]
+            share = RAMAN_B / c_ex
+            _estimate(total, cz, cd, ce, cS, raman.per_sr, c_em, share)
+            cos_r = raman.draw(rng, c_.size)
+            rd, re1, rS = _turn(cd, ce, cS * share, cos_r,
+                                lambda X, c=cos_r: raman.reduced(X, c), rng)
+            born.append((cz.copy(), rd, re1, rS))
+            cS = cS * m_ex.omega
+            cos_s, reduce = m_ex.scatter(cS, rng, True)
+            d[:, c_], e1[:, c_], S[:, c_] = _turn(cd, ce, cS, cos_s, reduce,
+                                                  rng)
+        weak = S[0] < _WEIGHT_FLOOR * RATIO
+        lucky = rng.random(d.shape[1]) < 0.1
+        S[:, weak & lucky] *= 10.0
+        alive = ~weak | lucky
+        d, e1, S, z = d[:, alive], e1[:, alive], S[:, alive], z[alive]
+    # the Raman light, at the emitted wavelength
+    z = np.concatenate([b[0] for b in born])
+    d = np.concatenate([b[1] for b in born], axis=1)
+    e1 = np.concatenate([b[2] for b in born], axis=1)
+    S = np.concatenate([b[3] for b in born], axis=1)
+    norm = S[0].copy()                    # roulette relative to the birth
+    while d.shape[1]:
+        z = z - np.log(1.0 - rng.random(d.shape[1])) / c_em * d[2]
+        at = z <= 0
+        if np.any(at):
+            i = np.flatnonzero(at)
+            d[:, i], e1[:, i], S[:, i] = _flat(d[:, i], e1[:, i], S[:, i],
+                                               False, True)
+            z[i] = 0.0
+        c_ = np.flatnonzero(~at)
+        if c_.size:
+            cd, ce, cS = d[:, c_], e1[:, c_], S[:, c_] * m_em.omega
+            _estimate(total, z[c_], cd, ce, cS,
+                      lambda X, c: m_em.per_sr(X, c, True), c_em, 1.0)
+            cos_s, reduce = m_em.scatter(cS, rng, True)
+            d[:, c_], e1[:, c_], S[:, c_] = _turn(cd, ce, cS, cos_s, reduce,
+                                                  rng)
+        weak = S[0] < _WEIGHT_FLOOR * norm
+        lucky = rng.random(d.shape[1]) < 0.1
+        S[:, weak & lucky] *= 10.0
+        alive = (~weak | lucky) & (S[0] > 0)
+        d, e1, S, z, norm = (d[:, alive], e1[:, alive], S[:, alive],
+                             z[alive], norm[alive])
+    return total / photons
+
+
+def package(water, sun, seed, matrix):
+    """The package posed the same problem (its own seeds)."""
+    _, a_em, b_em, a_ex, b_ex = water
+    bw = float(jerlov.pure_water_scattering(EMITTED, salinity_psu=SALINITY))
+    bwx = float(jerlov.pure_water_scattering(EXCITING,
+                                             salinity_psu=SALINITY))
+    return jerlov.monte_carlo_raman_light_field(
+        a_em, b_em, EMITTED, pure_water_b=bw, salinity_psu=SALINITY,
+        phase_function=jerlov.fournier_forand(**FF), cut_deg=CUT,
+        excitation_nm=EXCITING, excitation_a=a_ex, excitation_b=b_ex,
+        excitation_pure_water_b=bwx, excitation_ratio=RATIO,
+        raman_b=RAMAN_B, raman_depolarisation=RHO, raman_units="energy",
+        raman_in_absorption=True, refractive_index=N_WATER,
+        sun_zenith_deg=sun, depth_m=math.inf, bottom_albedo=None,
+        depths_m=list(DEPTHS), slab_m=0.1, zenith_step_deg=90.0,
+        azimuth_step_deg=180.0, photons=PKG_PHOTONS, batches=BATCHES,
+        seed=seed,
+        wind="flat", surface_facets=None, polarisation=matrix)
+
+
+def main(path: str) -> None:
+    angle, f12, f22, f33, f34, f44 = table_s1a()
+    matrix = jerlov.ScatteringMatrix(
+        angles_deg=angle, f12=f12, f22=f22, f33=f33, f34=f34, f44=f44,
+        source="Chowdhary et al. (2020), Table S1a")
+    rows = []
+    for w, water in enumerate(WATERS):
+        for sun in SUNS:
+            base = SEED + 1000 * w + int(sun)
+            runs = np.array([run(water, sun, base + 100 * k, PHOTONS)
+                             for k in range(BATCHES)])
+            m = runs.mean(0)
+            se = runs.std(0, ddof=1) / math.sqrt(BATCHES)
+            pkg = package(water, sun, base, matrix)
+            for k, depth in enumerate(DEPTHS):
+                rows.append(dict(
+                    water=water[0], sun=sun, depth=depth,
+                    I=f"{m[0, k]:.8e}", I_se=f"{se[0, k]:.2e}",
+                    Q=f"{m[1, k]:.8e}", Q_se=f"{se[1, k]:.2e}",
+                    U=f"{m[2, k]:.8e}", U_se=f"{se[2, k]:.2e}",
+                    pkg_I=f"{pkg.raman_lu[k]:.8e}",
+                    pkg_I_se=f"{pkg.raman_lu_se[k]:.2e}",
+                    pkg_Q=f"{pkg.raman_lu_q[k]:.8e}",
+                    pkg_Q_se=f"{pkg.raman_lu_q_se[k]:.2e}",
+                    pkg_U=f"{pkg.raman_lu_u[k]:.8e}",
+                    pkg_U_se=f"{pkg.raman_lu_u_se[k]:.2e}",
+                    sun_I=f"{pkg.sun.lu[k]:.8e}",
+                    sun_Q=f"{pkg.sun.lu_q[k]:.8e}",
+                    sun_U=f"{pkg.sun.lu_u[k]:.8e}"))
+            print(water[0], sun, flush=True)
+    with open(path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]),
+                                lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    main(sys.argv[1])

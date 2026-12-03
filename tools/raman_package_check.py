@@ -102,7 +102,7 @@ def question7():
             depth_m=math.inf, bottom_albedo=None, depths_m=[0.05, 10.0],
             slab_m=0.1, zenith_step_deg=10.0, azimuth_step_deg=30.0,
             photons=Q7_PHOTONS, batches=BATCHES, seed=SEED, wind="flat",
-            surface_facets=None)
+            surface_facets=None, polarisation=None)
         # Kd over 0-10 m from Ed just below the surface, as section 154
         sun = np.stack([r.sun_batch_ed_surface, r.sun.batch_ed[:, 1]], axis=1)
         ram = np.stack([r.raman_batch_ed_surface, r.raman_batch_ed[:, 1]],
@@ -150,7 +150,7 @@ def lu_check():
             depth_m=math.inf, bottom_albedo=None, depths_m=[2.0, 5.0],
             slab_m=1.0, zenith_step_deg=5.0, azimuth_step_deg=180.0,
             photons=Q7_PHOTONS, batches=BATCHES, seed=SEED, wind="flat",
-            surface_facets=None)
+            surface_facets=None, polarisation=None)
         cap = r.raman_batch_radiance[:, :, -1, 0]
         cap_mean = cap.mean(axis=0)
         cap_se = cap.std(axis=0, ddof=1) / math.sqrt(BATCHES)
@@ -165,12 +165,61 @@ def lu_check():
     return rows
 
 
+def single_check():
+    """DECISIONS.md section 158, check 3: with almost no elastic
+    scattering, the Raman light going straight up is the refracted beam's
+    first Raman scattering, in the sun's plane; Q/I in closed form from
+    Fresnel's amplitudes and Kattawar & Xu's (1994) Eq. (1)."""
+    rho = tool.RHO
+    ff = jerlov.mobley2002_fournier_forand(0.0183)    # no particles: unused
+    matrix = jerlov.kokhanovsky2003_scattering_matrix()
+    lam = 600.0
+    lp = 1.0 / (1.0 / lam + 3.4e-4)
+    tiny = 1e-6
+    rows = []
+    for sun in (30.0, 60.0):
+        r = jerlov.monte_carlo_raman_light_field(
+            0.25, tiny, lam, pure_water_b=tiny, salinity_psu=35.0,
+            phase_function=ff, cut_deg=1.0, excitation_nm=lp,
+            excitation_a=0.03, excitation_b=tiny,
+            excitation_pure_water_b=tiny, excitation_ratio=1.0,
+            raman_b=2.6e-4, raman_depolarisation=rho, raman_units="energy",
+            raman_in_absorption=True, refractive_index=tool.N_WATER,
+            sun_zenith_deg=sun, depth_m=math.inf, bottom_albedo=None,
+            depths_m=[2.0, 5.0], slab_m=0.2, zenith_step_deg=90.0,
+            azimuth_step_deg=180.0, photons=Q7_PHOTONS, batches=BATCHES,
+            seed=SEED, wind="flat", surface_facets=None, polarisation=matrix)
+        # the transmitted beam: Fresnel's amplitudes, Q = I_par - I_perp
+        n = tool.N_WATER
+        ci = math.cos(math.radians(sun))
+        ct = math.sqrt(1 - (math.sin(math.radians(sun)) / n) ** 2)
+        tp = 2 * ci / (n * ci + ct)
+        ts = 2 * ci / (ci + n * ct)
+        q_t = (tp * tp - ts * ts) / (tp * tp + ts * ts)
+        # first Raman scattering from the beam straight up: cos = -mu_w
+        c = -ct
+        den = (1 + c * c) + (3 - c * c) * rho
+        m12 = (1 - rho) * (c * c - 1) / den
+        m22 = (1 - rho) * (c * c + 1) / den
+        expected = (m12 + m22 * q_t) / (1 + m12 * q_t)
+        for k, depth in enumerate((2.0, 5.0)):
+            q = float(r.raman_lu_q[k] / r.raman_lu[k])
+            u = float(r.raman_lu_u[k] / r.raman_lu[k])
+            rows.append({"sun_deg": sun, "depth_m": depth,
+                         "q": f"{q:.6f}", "u": f"{u:.6f}",
+                         "expected_q": f"{expected:.6f}",
+                         "agrees": int(abs(q - expected) <= 0.002
+                                       and abs(u) <= 0.002)})
+    return rows
+
+
 def main(out: str) -> None:
     folder = pathlib.Path(out)
     folder.mkdir(parents=True, exist_ok=True)
     only = sys.argv[2:] if len(sys.argv) > 2 else None
     for name, make in (("problem7.csv", problem7),
-                       ("question7.csv", question7), ("lu.csv", lu_check)):
+                       ("question7.csv", question7), ("lu.csv", lu_check),
+                       ("single.csv", single_check)):
         if only and name not in only:
             continue
         rows = make()
