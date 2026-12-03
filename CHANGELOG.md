@@ -4,6 +4,24 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.39.1 — 2026-12-03
+
+A correction to 1.39.0 (DECISIONS.md section 157).
+
+**Fixed.** `monte_carlo_raman_light_field`'s `raman_lu` (the Raman
+light's radiance travelling straight up) and `rrs` left out the light
+each Raman scattering itself sends straight up, counting only what the
+Raman light's later elastic scatterings send. In clear red water that is
+nearly all of it: at 700 nm (a = 0.65 per metre, sun 30 degrees, 2 m)
+1.39.0 gave a Raman `lu` of 7.7e-8 where the Raman radiance near
+straight up is about 4.1e-5, so 1.39.0's Raman `lu`, `raman_lu_se` and
+`rrs` should not be used. Now each Raman scattering feeds the estimator
+too; for open question 7's three waters the Raman `lu` is 0.941 to
+1.106 times the Raman radiance in the cell nearest straight up, within
+5 percent and three standard errors. Every other value the function
+returns is unchanged bit for bit, and `monte_carlo_light_field` is not
+affected.
+
 ## 1.39.0 — 2026-12-03
 
 Raman scattering in the package: `monte_carlo_raman_light_field`

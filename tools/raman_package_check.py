@@ -123,11 +123,57 @@ def question7():
     return rows
 
 
+def lu_check():
+    """DECISIONS.md section 157: the Raman light's lu (a collision
+    estimator) against its radiance in the cell nearest straight up."""
+    ex = tool._example()
+    caught: set = set()
+    ff = jerlov.mobley2002_fournier_forand(0.0183)
+    grid = np.arange(350.0, 701.0)
+    sky = np.asarray(jerlov.gregg1990_irradiance(grid, **ex["SKY"]).below)
+    rows = []
+    for centre in tool.Q7_CENTRES:
+        lp = ex["exciting_nm"](centre)
+        both = np.array([centre, lp])
+        a, ap = (float(v) for v in ex["aw"](both, "smith1981", caught))
+        bb, bbp = (float(v) for v in jerlov.pure_water_backscattering(
+            both, salinity_psu=35.0))
+        ratio = float(np.interp(lp, grid, sky) / np.interp(centre, grid, sky))
+        r = jerlov.monte_carlo_raman_light_field(
+            a, 2 * bb, centre, pure_water_b=2 * bb, salinity_psu=35.0,
+            phase_function=ff, cut_deg=1.0, excitation_nm=lp,
+            excitation_a=ap, excitation_b=2 * bbp,
+            excitation_pure_water_b=2 * bbp, excitation_ratio=ratio,
+            raman_b=ex["RAMAN_B"], raman_depolarisation=tool.RHO,
+            raman_units="energy", raman_in_absorption=True,
+            refractive_index=tool.N_WATER, sun_zenith_deg=tool.Q7_SUN_DEG,
+            depth_m=math.inf, bottom_albedo=None, depths_m=[2.0, 5.0],
+            slab_m=1.0, zenith_step_deg=5.0, azimuth_step_deg=180.0,
+            photons=Q7_PHOTONS, batches=BATCHES, seed=SEED, wind="flat",
+            surface_facets=None)
+        cap = r.raman_batch_radiance[:, :, -1, 0]
+        cap_mean = cap.mean(axis=0)
+        cap_se = cap.std(axis=0, ddof=1) / math.sqrt(BATCHES)
+        for k, depth in enumerate((2.0, 5.0)):
+            x, se = float(r.raman_lu[k]), float(r.raman_lu_se[k])
+            y, yse = float(cap_mean[k]), float(cap_se[k])
+            ok = abs(x - y) <= 0.05 * y + 3 * math.hypot(se, yse)
+            rows.append({"emitted_nm": centre, "depth_m": depth,
+                         "raman_lu": f"{x:.6e}", "raman_lu_se": f"{se:.2e}",
+                         "cap_radiance": f"{y:.6e}", "cap_se": f"{yse:.2e}",
+                         "agrees": int(ok)})
+    return rows
+
+
 def main(out: str) -> None:
     folder = pathlib.Path(out)
     folder.mkdir(parents=True, exist_ok=True)
-    for name, rows in (("problem7.csv", problem7()),
-                       ("question7.csv", question7())):
+    only = sys.argv[2:] if len(sys.argv) > 2 else None
+    for name, make in (("problem7.csv", problem7),
+                       ("question7.csv", question7), ("lu.csv", lu_check)):
+        if only and name not in only:
+            continue
+        rows = make()
         with open(folder / name, "w", newline="") as f:
             w = csv.DictWriter(f, list(rows[0]), lineterminator="\n")
             w.writeheader()

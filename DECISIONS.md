@@ -11512,3 +11512,70 @@ text where a number is meant are refused with the package's ValueError
 (section 126), not a TypeError. The refactoring of
 `monte_carlo_light_field` (its checks and the assembly of its result,
 now shared) changes nothing it returns.
+
+## 157. A correction to 1.39.0: the Raman light's radiance straight up (1.39.1): the plan
+
+While planning polarisation for `monte_carlo_raman_light_field`
+(2026-12-03), a fault in 1.39.0 was found. `lu`, the radiance travelling
+straight up, is a collision estimator (section 144): each scattering
+adds the light it sends straight up, attenuated to the depth. The Raman
+light's `lu` (`raman_lu`) and its part of `rrs` were fed only by the
+Raman photons' elastic scatterings after their birth, not by the Raman
+scattering that makes them. In clear red water nearly all the Raman
+light going up is from that first scattering, so they came out far too
+small: at 700 nm (a = 0.65, sun 30 degrees, 2 m) `raman_lu` was 7.7e-8
+against 4.0e-5 for the Raman radiance in the cell from 170 to 180
+degrees. Ed, Eu, Eo and the radiance in cells count paths and crossings
+and are not affected; neither is `sun`, nor anything of
+`monte_carlo_light_field`.
+
+### The correction
+
+At each Raman birth in the exciting light's run, the light it sends
+straight up is added: the exciting photon's weight times Eq. (9) per
+steradian at the angle between its direction and straight up, attenuated
+to the surface (for `rrs`) and to each depth above (for `lu`) by the
+emitted wavelength's c less the particles' straight-on share (as section
+138's `c_sight`), and scaled as the Raman light is. The Raman photons'
+own runs keep feeding the estimator from their elastic scatterings.
+
+### Checks, set now
+
+1. The Raman `lu` agrees with the Raman radiance in the cell nearest
+   straight up (zenith 175 to 180 degrees of travel, one azimuth cell),
+   within 5 percent plus three combined standard errors, at 2 and 5 m,
+   for open question 7's three waters (pure water, 600, 675, 700 nm,
+   Smith & Baker): six entries, all.
+2. Everything else the function returns is the same as 1.39.0's bit for
+   bit with the same arguments (the new tallies draw no random number).
+3. A test that a Raman birth's estimate uses the emitted wavelength's
+   attenuation: with the exciting light's absorption raised and nothing
+   else changed, the ratio of `raman_lu` at 5 m to 2 m stays within
+   noise of the emitted light's own attenuation pattern (not set; just
+   recorded if it fails).
+
+### Documents
+
+CHANGELOG (**Fixed.**, saying which fields were wrong and by how much in
+this case); DATA.md is not involved; the docstring. A value correction:
+1.39.1.
+
+### Result
+
+`python tools/raman_package_check.py examples/data/raman_package lu.csv`
+(about 25 seconds) wrote `lu.csv`.
+
+1. **Met: all six agree.** The Raman `lu` over the Raman radiance in the
+   cell from 175 to 180 degrees: 0.941, 0.972, 0.997, 1.053, 0.992,
+   1.106 (600, 675, 700 nm, each at 2 and 5 m; ten batches of 100,000
+   photons). The cell's standard errors are 3 to 9 percent, the
+   estimator's 0.2 to 0.3.
+2. **Met.** With the same arguments everything but `raman_lu` and `rrs`
+   is the same as 1.39.0's bit for bit (every field of `as_dict` but
+   those compared, with waves and every facet).
+3. Not run: it was written as no measure, and checks 1 and 2 settle the
+   correction.
+
+In the case that found it (700 nm, a = 0.65, sun 30 degrees, 2 m)
+1.39.0's `raman_lu` was 7.7e-8 and is now about 4.1e-5 per unit
+irradiance, so 1.39.0's Raman `lu` and `rrs` should not be used.
