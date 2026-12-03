@@ -11136,3 +11136,121 @@ So a Monte Carlo that starts a shifted photon at each collision, as here,
 reproduces the published Raman solutions. Next, as written above:
 question 7's case to 10, 20 and 30 m beside section 131's two-stream
 figures.
+
+## 154. Raman scattering in a Monte Carlo, second step: question 7's case beside Marshall & Smith's two streams (1.38.3): the plan
+
+Section 153's tool reproduced Mobley et al.'s (1993) problem 7. Question 7
+(OPEN_QUESTIONS.md) says of section 131's result that Marshall & Smith's
+two-stream model "is not checked against a radiative transfer code
+here". The user asked on 2026-12-03 for this step: the same case, solved
+by the Monte Carlo, beside the two-stream figures.
+
+### The case, as section 131 posed it
+
+Pure sea water, homogeneous and deep; the emitted wavelengths 600, 675
+and 700 nm, each excited from 1/(1/l + 3.4e-4) nm (498.3, 549.0, 565.4);
+a_w from Smith & Baker and from Pope & Fry (the package's tables); the
+Raman coefficient b_r = 2.6e-4 per metre at every exciting wavelength,
+and 35 percent higher as a variation; the ratio of Gregg & Carder's
+irradiance below the surface at l' to that at l (the site's sky, sun 30
+degrees), taken as a beam from the sun. The two-stream figures are those
+of `examples/jerlov_kd_below_pure_water.py` (`raman_kd`), called from
+the tool, not copied.
+
+What the Monte Carlo adds, and the two-stream model leaves out: a sun at
+30 degrees refracted through a flat surface (n = 1.34, Fresnel's
+reflectance at both wavelengths), so the beam's path is longer than the
+depth; pure water's scattering b = 2 b_b (the package's
+`pure_water_backscattering` at 35, as the example's b_b) with the
+phase function of `pure_water_vsf`'s shape (depolarisation ratio 0.09);
+Raman light emitted by Eq. (9) of Mobley et al. with rho = 0.17 (the
+two-stream model emits it evenly); internal reflection at the surface.
+Raman scattering out of a wavelength is within a_w, as in section 153 (the
+two-stream K = a + b_b has no separate Raman loss either).
+
+### How
+
+`tools/raman_mc.py` gains a second mode. The red light is absorbed too
+strongly for photons drawn by c to reach 30 m (at 700 nm, c is 0.65 per
+metre), so the paths are drawn by a collision rate sigma <= c and the
+weight carries exp(-(c - sigma) s) between collisions; with sigma = c
+nothing changes, and problem 7's CSV must come out byte for byte the
+same. At the emitted wavelength sigma = b (each path then ends only by
+roulette, or below 60 m, where nothing comes back to 30 m that the
+weights would show); at the exciting one sigma = c. The Raman part of
+Ed is tallied apart from the sun's own, so b_r 35 percent higher is the
+same run scaled. Kd over 0-z is -ln(Ed(z)/Ed(0-))/z, with and without
+the Raman part, each batch, at z = 10, 20 and 30 m; the reduction is 1
+minus their ratio, as the example's is 1 minus Kd with Raman over its
+own K.
+
+### The measures, set now
+
+1. **Problem 7 unchanged.** `examples/data/mobley1993/raman.csv` written
+   again is byte for byte the same.
+2. **Question 7's conclusion over 0-10 m.** In the Monte Carlo the Raman
+   light lowers Kd over 0-10 m at 675 and 700 nm by under 1 percent in
+   all eight cases (two absorptions, b_r and b_r + 35 percent): then
+   section 131's conclusion, that Raman light cannot account for type
+   I's deficits of 4.5 to 18.8 percent there, holds without the two
+   streams. Otherwise it is withdrawn in OPEN_QUESTIONS.md.
+3. **The two streams against the Monte Carlo.** For each of the 18 cases
+   with b_r (two absorptions, three wavelengths, three depths), the
+   two-stream reduction r2 and the Monte Carlo's r agree if |r - r2| <=
+   0.2 r2 + 3 SE. The two-stream model is said to hold for this case if
+   at least 90 percent agree (17 of 18). Every case is recorded, and
+   where they differ the direction is said, not explained beyond what is
+   computed.
+
+### Documents
+
+The tool's output `examples/data/raman_question7/runs.csv`; a test that
+re-reads it and recomputes the measures and every quoted figure;
+OPEN_QUESTIONS.md question 7 ("What was done", "What was found", "What
+is not known") and its summary in `docs/open_questions.rst`; DATA.md
+section 3's paragraph on question 7; CHANGELOG; NEXT_STEPS. The package
+does not change: 1.38.3.
+
+### Result
+
+The run (`python tools/raman_mc.py --question7`, ten batches of 400,000
+photons for each of the six cases, about two minutes) wrote
+`examples/data/raman_question7/runs.csv`.
+
+1. **Met.** Problem 7's CSV written again is byte for byte the same.
+2. **Not met.** Over 0-10 m the Monte Carlo's Raman light lowers Kd at
+   675 nm by 0.27 to 0.41 percent but at 700 nm by 1.01 to 1.46 percent
+   (Pope & Fry's and Smith & Baker's absorption, b_r and b_r + 35
+   percent): four of the eight cases are 1 percent or more. So, as set
+   above, section 131's conclusion is withdrawn as it was stated ("at most
+   0.59 percent", "cannot do it over 0-10 m") and question 7 now gives
+   the Monte Carlo's figures. Computed, not a measure set beforehand: the
+   largest of them, 1.46 percent, is below type I's smallest deficit
+   there, 4.5 percent.
+3. **Not met: 2 of the 18 cases agree.** The Monte Carlo's reduction is
+   1.15 to 2.55 times the two-stream model's, larger in every case: at
+   700 nm with Smith & Baker's absorption 1.09, 26.3 and 46.8 percent over
+   0-10, 0-20 and 0-30 m against 0.44, 17.7 and 40.7; at 675 nm 0.27, 6.0
+   and 26.7 against 0.13, 2.4 and 18.4; at 600 nm 0.14, 0.79 and 4.7
+   against 0.07, 0.34 and 1.9. The two that agree are 700 nm over 0-30 m
+   (1.15 and 1.16 times). Why the two streams give less is not computed
+   here.
+
+**A check found after the first run, not set beforehand.** As the Monte
+Carlo's figures were about twice the two-stream ones, the Raman light's
+Ed over the sun's was computed a third way (`q7_once` in the tool): the
+light emitted by Eq. (9) where the refracted beam's scalar irradiance
+excites it, reaching the depth unscattered, with no surface. The Monte
+Carlo is 1.019 to 1.112 times it in every case, above it as it carries
+what the check leaves out (the elastic scattering of both lights and the
+surface's reflection of the Raman light going up). A first form of the
+check with the Raman light emitted evenly gave 8 to 10 percent less at
+675 and 700 nm; Eq. (9)'s weight towards the beam's direction accounts
+for that.
+
+**Differences from the plan.** The paths at the emitted wavelength are
+not cut at 60 m: with sigma = b a path's first collision is mostly far
+below, where the weight exp(-(c - sigma) s) is 0, so roulette ends it.
+The site's second page quoted section 131's conclusion and is changed
+with question 7; the example and its README, which print Marshall &
+Smith's model's own figures, are not.
