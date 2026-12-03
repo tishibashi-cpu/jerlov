@@ -11254,3 +11254,66 @@ below, where the weight exp(-(c - sigma) s) is 0, so roulette ends it.
 The site's second page quoted section 131's conclusion and is changed
 with question 7; the example and its README, which print Marshall &
 Smith's model's own figures, are not.
+
+## 155. Why Marshall & Smith's two streams give about half the Monte Carlo's Raman effect (1.38.4): the plan
+
+Section 154 found the Monte Carlo's Raman reduction of Kd 1.15 to 2.55
+times the two-stream model's and did not say why. The user asked on
+2026-12-03 for the difference to be taken apart, and for the examples'
+README to say what the Monte Carlo gives beside the model's 0.59 percent.
+
+### The steps, set now
+
+Between the Monte Carlo and the two-stream model lie these differences,
+each removed in turn by a computation in `tools/raman_mc.py`
+(`q7_chain`), cumulative, each the step before with one thing changed:
+
+- S0, the Monte Carlo (section 154's CSV).
+- S1, `q7_once`: no elastic scattering of either light, no surface, the
+  Raman light emitted by Mobley et al.'s Eq. (9) about the refracted beam
+  (mu_w = 0.961) and reaching the depth unscattered (an exponential
+  integral over directions); the sun's own light exp(-c z / mu_w).
+- S2: the Raman light emitted evenly in all directions.
+- S3: the beams as the model takes them (p. 74, "D ~ 1"): straight down,
+  the exciting light's scalar irradiance equal to its plane irradiance
+  and attenuated by K' = a' + b_b', the sun's by K = a + b_b.
+- S4: the Raman light attenuated as the model's diffuse stream,
+  exp(-a_r (z - z')) with a_r = 1.5 a (p. 74), instead of over its
+  directions.
+- S5: the source as the model writes it, Eq. (15a) (p. 74, read from the
+  page image), mu_r b_r E0 / 2 with mu_r = 1/2 "the average cosine for
+  the Raman scattering process", instead of b_r E0 / 2, the power an
+  even emission sends into the lower hemisphere. (Integrating the
+  transfer equation over the lower hemisphere gives the source of Ed
+  without a cosine; whether the model's factor is meant otherwise is
+  not said on the page.)
+- S6, the two-stream model (the example's `raman_kd`), which differs from
+  S5 only by the backscattering terms (G+-, K_r, and the Raman light
+  scattered up and back, Eq. 20b).
+
+For each step and each of section 154's 18 cases (b_r as measured), the
+reduction 1 - Kd with Raman over Kd without, over 0-10, 0-20 and 0-30 m,
+as section 154 took it.
+
+### The measures, set now
+
+1. **The chain closes.** S5 is within 3 percent (relative) of S6 in all
+   18 cases; otherwise the chain is said to miss something, and what is
+   left is recorded.
+2. **Each step's share.** For every step, the factor by which it moves
+   the reduction, across the 18 cases (least and greatest). The step
+   that moves it most, by the median of its factors' distance from 1, is
+   named as the main cause of the difference; if two are within 10
+   percent of each other, both are named.
+
+### Documents
+
+`examples/data/raman_question7/chain.csv`; a test that re-reads it,
+recomputes the measures and checks the quoted figures, and recomputes
+the semi-analytic steps for two cases; OPEN_QUESTIONS.md question 7
+("What is not known" loses or keeps the question as the result says);
+DATA.md section 3, a sentence; `examples/README.md`, the sentence the
+user asked for beside the 0.59 percent; CHANGELOG; NEXT_STEPS. If S5's
+factor is the main cause, it is recorded as a reading of Eq. (15a), not
+as a confirmed misprint, since the paper's derivation of mu_r is not
+given. The package does not change: 1.38.4.
