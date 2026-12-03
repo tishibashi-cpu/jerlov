@@ -1345,7 +1345,9 @@ class MonteCarloRamanLightField:
     and ``raman_eu_surface`` are its Ed and Eu just below the surface, and
     ``sun_batch_ed_surface`` and ``raman_batch_ed_surface`` each batch's
     Ed just below the surface of the sun's light and of the Raman light.
-    ``ed``, ``kd`` and ``rrs`` are of the two together.
+    ``ed``, ``kd`` and ``rrs`` are of the two together. Since 1.39.1 the
+    Raman ``lu`` and the Raman part of ``rrs`` count the light each Raman
+    scattering itself sends straight up (DECISIONS.md section 157).
     """
 
     sun: MonteCarloLightField
