@@ -11350,3 +11350,129 @@ anything was recorded, and the run made again.
    the Raman scattering process" without deriving it, and the transfer
    equation integrated over the lower hemisphere has no cosine on the
    source.
+
+## 156. Raman scattering in the package: monte_carlo_raman_light_field (1.39.0): the plan
+
+Sections 153 to 155 checked Raman scattering in `tools/raman_mc.py`
+against Mobley et al.'s (1993) problem 7 and took open question 7's
+case apart. On 2026-12-03 the user was shown three ways (leave it in
+tools; add `raman=` to `monte_carlo_light_field`; a function of its own)
+and chose a function of its own, after the literature on the Raman
+coefficient was read. Adding it to `monte_carlo_light_field` would have
+put a new required argument, and a FutureWarning, on every caller, and
+needs a second water passed whole.
+
+### What the literature gives (read from the papers)
+
+- Bartlett, Voss, Sathyendranath and Vodacek (1998), Appl. Opt. 37,
+  3324-3332, doi:10.1364/AO.37.003324 (the authors' copy at the
+  University of Miami; not shipped): b_r at 488 nm (2.7 +- 0.2)e-4 per
+  metre (Table 2, p. 3329); in units of energy b_r varies as the
+  exciting wavelength to the power -5.5 +- 0.4 (photons: -5.3 +- 0.3)
+  (abstract and p. 3330); seawater and pure water do not differ
+  significantly. Their Table 2 takes water's depolarisation ratio 0.17
+  from Marshall & Smith.
+- Desiderio (2000), Appl. Opt. 39, 1893-1894, doi:10.1364/AO.39.001893
+  (the user's copy; not shipped): b_r at 488 nm 2.4e-4 per metre after
+  two corrections to Bartlett et al.'s; b_r is in units of energy, and
+  where quanta are counted b_r,q = (nu_0 / nu_s) b_r (Eq. 3); the
+  attenuation of the exciting light is c = a + b + b_r,q (Eq. 4).
+- Marshall & Smith (1990), p. 72: b_r 2.6e-4 per metre at 488 nm;
+  water's depolarisation ratio 0.17, from their refs. 26 to 28.
+- Porto (1966), J. Opt. Soc. Am. 56, 1585-1589, doi:10.1364/JOSA.56.001585
+  (the user's copy; not shipped), which Mobley et al. (1993) cite for
+  Eq. (9): the angular dependence for a line of depolarisation ratio
+  rho, 1 + (1 - rho)/(1 + 3 rho) cos^2. Water is not among its liquids;
+  its 0.17 is nitrobenzene's 1347 per cm line (p. 1588). So the form is
+  Porto's and water's 0.17 is Marshall & Smith's references'.
+
+The three values at 488 nm span 2.4 to 2.7e-4 (12 percent); whether a
+given absorption already counts the Raman loss depends on how it was
+measured (Mobley et al. take Smith & Baker's to include it). Neither is
+fixed by a water type, so both stay with the caller.
+
+### The scope, amended
+
+Section 138's "out still" list loses Raman scattering, on its terms;
+fluorescence stays out. Every choice is a required argument with no
+default.
+
+### The function
+
+`monte_carlo_raman_light_field(a, b, wavelength_nm, /, *, ...)`, the
+light at ``wavelength_nm`` from the sun's own light there and from Raman
+scattering of light at a shorter ``excitation_nm``:
+
+- the water at ``wavelength_nm``, as `monte_carlo_light_field` takes it
+  (`pure_water_b`, `salinity_psu`, `phase_function`,
+  `station_salinity_psu`, `cut_deg`), and at the exciting wavelength
+  `excitation_nm`, `excitation_a`, `excitation_b`,
+  `excitation_pure_water_b` (the same particles' phase function);
+- `excitation_ratio`: the planar irradiance just above the surface at
+  ``excitation_nm`` over that at ``wavelength_nm``, from the sun or sky
+  the caller chooses (the shift sets no band width: all of the exciting
+  light's band goes to one band at ``wavelength_nm``, as in Mobley et
+  al.'s problem 7 and Marshall & Smith; said in `left_out`);
+- `raman_b`: b_r at ``excitation_nm``, 1/m, in units of energy, from the
+  caller (the docstring lists the three values above and Bartlett et
+  al.'s exponent);
+- `raman_depolarisation`: rho in Eq. (9);
+- `raman_units`: "energy" or "quanta"; with "quanta" the Raman light is
+  b_r,q = (nu_0 / nu_s) b_r = (wavelength_nm / excitation_nm) b_r
+  (Desiderio's Eq. 3);
+- `raman_in_absorption`: True if ``excitation_a`` already counts the
+  Raman loss; False adds b_r,q to the exciting light's absorption
+  (Desiderio's Eq. 4);
+- the surface, the bottom, the depths, the cells, photons, batches and
+  seed, as `monte_carlo_light_field` takes them, all required (no
+  FutureWarning: a new function has no older calls).
+Refused for now: `polarisation` (not an argument; the Raman light is
+taken as unpolarised and said so).
+
+The engine: `_simulate` gains (a) `start`, photons started in the water
+at given depths, directions and weights instead of at the surface, and
+(b) `emit`, which at each collision records a Raman photon (its depth,
+a direction drawn from Eq. (9) about the photon's own by a separate
+random generator, and its weight times b_emit / c); and it returns the
+light arriving at the surface from below and going down from it, which
+it adds up without drawing a random number. With neither, nothing
+changes. Per batch k: the sun's light at ``wavelength_nm`` exactly as
+`monte_carlo_light_field` with seed + k; the exciting light with seed
+(seed + k, 1); the Raman photons, started at their birth weights over
+b_emit / c (a constant, put back on every tally, so that "energy" and
+"quanta" differ only by that constant), with seed (seed + k, 2).
+
+The result, `MonteCarloRamanLightField`: `sun`, the
+`MonteCarloLightField` of the sun's own light; the Raman light's Ed, Eu,
+Eo, `lu` and radiance with batches and standard errors; the total's Ed
+and Kd with standard errors, and rrs; `inputs`; `left_out`.
+
+### Checks, set now
+
+1. `sun` is bit for bit `monte_carlo_light_field` with the same
+   arguments and `polarisation=None`.
+2. Problem 7, through the engine (Rayleigh phase functions as in
+   `tools/mobley1993_benchmark.py`; b_Ram = b_w(417), in absorption,
+   energy, rho = 0.17): all six of Table 6's entries by section 140's
+   measure, the 0 m entries from the light arriving at and going down
+   from the surface.
+3. Question 7's case through the public function (pure water, flat, sun
+   30 degrees, Smith & Baker, b_r 2.6e-4): the reduction of Kd over 0-10
+   m at 600, 675 and 700 nm within three combined standard errors of
+   section 154's run. (The engine draws paths by c, so the sun's own red
+   light reaches 20 and 30 m too rarely to compare there; this is said in
+   the docstring.)
+4. "quanta" gives the Raman light exactly (wavelength_nm / excitation_nm)
+   times "energy" (to 1e-12); `raman_in_absorption=False` lowers the
+   Raman light at the deepest depth.
+5. Every refusal: each required argument missing, NaN, a bool, text, out
+   of range; `excitation_nm` not below ``wavelength_nm``; the public
+   input tests (`CALLS`).
+
+### Documents
+
+API page, `docs/choosing.rst`, the Monte Carlo topic page if it lists
+what is out; DATA.md a new section (the three values of b_r and the
+depolarisation ratio's source; a note, not a defect); README and
+`.zenodo.json` (public names 154 to 156, DATA sections 55 to 56);
+CHANGELOG; NEXT_STEPS. A new public function: 1.39.0.
