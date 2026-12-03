@@ -44,11 +44,12 @@ checked against an independent implementation in ``tools/`` that
 sections 145 to 148 checked against published tables.
 
 Every choice that sets the result is a required argument; nothing is
-defaulted (DECISIONS.md section 138, which amends section 12). Left out:
-an atmosphere, the sky's polarisation, inelastic scattering (Raman,
-fluorescence), water that varies with depth, and of the waves the wind's
-direction, whitecaps, and either light meeting a second facet or the
-surface's shape between one facet and the next.
+defaulted (DECISIONS.md section 138, which amends section 12). Since
+1.39.0 :func:`monte_carlo_raman_light_field` adds Raman scattering from one
+exciting wavelength (section 156). Left out: an atmosphere, the sky's
+polarisation, fluorescence, water that varies with depth, and of the
+waves the wind's direction, whitecaps, and either light meeting a second
+facet or the surface's shape between one facet and the next.
 """
 
 from __future__ import annotations
@@ -407,7 +408,7 @@ def _follow_surface_vector(d, from_air, state, slope_variance, n_water,
 def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
               depths, half_slab, n_water, d_zenith, d_azimuth,
               depth=math.inf, albedo=None, slope_variance=None,
-              surface_facets="one", matrix=None):
+              surface_facets="one", matrix=None, start=None, emit=None):
     """One batch. ``sun_zenith`` in degrees, or None for an overcast sky of
     uniform radiance. z is positive downwards; the sun's light travels
     towards +x, so azimuth 0 is the direction away from the sun.
@@ -418,6 +419,17 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
     (DECISIONS.md sections 149 and 150): each photon's weight is its I,
     and it carries (q, u, v), its Q, U and V over I, with a reference axis.
     With None nothing of this is done and no random number more is drawn.
+
+    ``start`` (DECISIONS.md section 156), a tuple (z, ux, uy, uz, weight)
+    of arrays of ``photons`` each, starts the photons in the water there
+    instead of at the surface (Raman photons); the surface's entry is
+    drawn as usual and then replaced, and nothing counts as transmitted.
+    ``emit``, a dict with ``gamma`` (Eq. 9's 1 + gamma cos^2) and ``rng``
+    (a generator of its own), records at each collision a Raman photon:
+    the depth, a direction drawn about the photon's own, and the
+    photon's weight before scattering, returned as ``raman_births``.
+    With neither, nothing of this is done and no random number more is
+    drawn from ``rng``.
     """
     rng = np.random.default_rng(seed)
     c = a + b
@@ -498,6 +510,12 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
         lu_ref = np.array([[1.0], [0.0], [0.0]])   # the sun's plane
     z = np.zeros(photons)
     scattered = np.zeros(photons, bool)
+    if start is not None:
+        z, ux, uy, uz, weight = (np.array(x, dtype=float) for x in start)
+        scattered = np.ones(photons, bool)
+        transmitted = reflected_above = ed_surface = 0.0
+    births = []
+    eu_surface = 0.0
     n_th, n_ph = int(180 / d_zenith), int(180 / d_azimuth)
     radiance = np.zeros((depths.size, n_th, n_ph))
     if vector:
@@ -569,6 +587,7 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
         z[i] = z1
 
         up = i[surfaced]
+        eu_surface += float(np.sum(weight[up]))
         if not rough and vector:
             d_up = np.array([ux[up], uy[up], uz[up]])
             s_plane = _pol.cross(d_up, np.array([[0.0], [0.0], [1.0]]))
@@ -653,6 +672,17 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                     np.array([ux[down], uy[down], uz[down]]))
 
         hit = i[~surfaced & ~floored]
+        if emit is not None and hit.size:
+            g = emit["gamma"]
+            cos_r = np.empty(hit.size)
+            todo = np.arange(hit.size)
+            while todo.size:            # 1 + g cos^2, by rejection
+                m = 2 * emit["rng"].random(todo.size) - 1
+                ok = emit["rng"].random(todo.size) * (1 + g) < 1 + g * m * m
+                cos_r[todo[ok]] = m[ok]
+                todo = todo[~ok]
+            rx, ry, rz = _turn(ux[hit], uy[hit], uz[hit], cos_r, emit["rng"])
+            births.append((z[hit].copy(), rx, ry, rz, weight[hit].copy()))
         weight[hit] *= b / c
         # rrs: what this scattering sends straight up, to the surface
         angle = np.arccos(np.clip(-uz[hit], -1.0, 1.0))
@@ -739,8 +769,17 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                e0=e0 / photons, ed=ed / photons, eu=eu / photons,
                e0u=e0u / photons, ed_bottom=ed_bottom / photons,
                lu=lu_depth / photons,
-               rrs=lu / ed_surface, transmitted=transmitted / photons,
+               rrs=lu / ed_surface if ed_surface else math.nan,
+               transmitted=transmitted / photons,
                reflected=reflected_above / photons)
+    # the light at the surface from below, and what goes down from it (Ed
+    # just below the surface), and Lu there unnormalised (section 156)
+    out.update(eu_surface=eu_surface / photons,
+               ed_surface=ed_surface / photons, lu_surface=lu / photons)
+    if emit is not None:
+        out["raman_births"] = tuple(
+            np.concatenate([x[k] for x in births]) if births
+            else np.zeros(0) for k in range(5))
     if vector:
         out.update(radiance_qu=radiance_qu / photons
                    / d_omega[None, None, :, None],
@@ -881,6 +920,172 @@ def _required(name, value):
     return value
 
 
+def _frozen_f(x):
+    return _data._frozen(np.asarray(x, dtype=float))
+
+
+def _mean_se(values):
+    v = np.asarray(values, dtype=float)
+    return (v.mean(axis=0), v.std(axis=0, ddof=1) / math.sqrt(len(values)))
+
+
+def _assemble(runs, depths, steps, inputs, left_out, polarisation):
+    """A :class:`MonteCarloLightField` from the batches' runs."""
+    frozen, mean_se = _frozen_f, _mean_se
+    batch = {k: np.array([r[k] for r in runs])
+             for k in ("ed", "eu", "e0", "radiance", "rrs", "lu")}
+    with np.errstate(divide="ignore", invalid="ignore"):
+        kd, kd_se = mean_se([np.log(r["ed"][:-1] / r["ed"][1:])
+                             / np.diff(depths) for r in runs])
+        mu, mu_se = mean_se([(r["ed"] - r["eu"]) / r["e0"] for r in runs])
+        ratio_u, ratio_u_se = mean_se([r["eu"] / r["ed"] for r in runs])
+        ratio_0, ratio_0_se = mean_se([r["e0"] / r["ed"] for r in runs])
+    rrs, rrs_se = mean_se(batch["rrs"])
+    lu, lu_se = mean_se(batch["lu"])
+    reflected, reflected_se = mean_se([r["reflected"] for r in runs])
+    transmitted, transmitted_se = mean_se([r["transmitted"] for r in runs])
+    vector = {}
+    if polarisation is not None:
+        qu = np.array([r["radiance_qu"] for r in runs])
+        lq = np.array([r["lu_qu"] for r in runs])
+        lu_q, lu_q_se = mean_se(lq[:, 0])
+        lu_u, lu_u_se = mean_se(lq[:, 1])
+        vector = dict(radiance_q=frozen(qu[:, 0].mean(axis=0)),
+                      radiance_u=frozen(qu[:, 1].mean(axis=0)),
+                      radiance_v=frozen(qu[:, 2].mean(axis=0)),
+                      batch_radiance_q=frozen(qu[:, 0]),
+                      batch_radiance_u=frozen(qu[:, 1]),
+                      batch_radiance_v=frozen(qu[:, 2]),
+                      batch_lu_q=frozen(lq[:, 0]),
+                      batch_lu_u=frozen(lq[:, 1]),
+                      lu_q=frozen(lu_q), lu_q_se=frozen(lu_q_se),
+                      lu_u=frozen(lu_u), lu_u_se=frozen(lu_u_se))
+    return MonteCarloLightField(
+        depths_m=frozen(depths),
+        zenith_edges_deg=frozen(np.arange(0.0, 180.0 + steps[0] / 2,
+                                          steps[0])),
+        azimuth_edges_deg=frozen(np.arange(0.0, 180.0 + steps[1] / 2,
+                                           steps[1])),
+        batch_ed=frozen(batch["ed"]), batch_eu=frozen(batch["eu"]),
+        batch_e0=frozen(batch["e0"]),
+        batch_radiance=frozen(batch["radiance"]),
+        batch_rrs=frozen(batch["rrs"]),
+        ed=frozen(batch["ed"].mean(axis=0)),
+        eu=frozen(batch["eu"].mean(axis=0)),
+        e0=frozen(batch["e0"].mean(axis=0)),
+        radiance=frozen(batch["radiance"].mean(axis=0)),
+        kd=frozen(kd), kd_se=frozen(kd_se), mean_cosine=frozen(mu),
+        mean_cosine_se=frozen(mu_se), eu_over_ed=frozen(ratio_u),
+        eu_over_ed_se=frozen(ratio_u_se), e0_over_ed=frozen(ratio_0),
+        e0_over_ed_se=frozen(ratio_0_se), rrs=float(rrs),
+        rrs_se=float(rrs_se), reflected_at_surface=float(reflected),
+        reflected_at_surface_se=float(reflected_se),
+        transmitted_at_surface=float(transmitted),
+        transmitted_at_surface_se=float(transmitted_se), inputs=inputs,
+        batch_lu=frozen(batch["lu"]), lu=frozen(lu), lu_se=frozen(lu_se),
+        left_out=left_out, **vector)
+
+
+def _checked(a, b, wavelength_nm, pure_water_b, salinity_psu,
+             phase_function, station_salinity_psu, cut_deg,
+             refractive_index, sun_zenith_deg, depth_m, bottom_albedo,
+             depths_m, slab_m, zenith_step_deg, azimuth_step_deg, photons,
+             batches, seed):
+    """The checks the two public functions share (DECISIONS.md sections
+    138 and 156)."""
+    a = _number("a", a, low=0.0)
+    b = _number("b", b, low=0.0, low_open=True)
+    wavelength_nm = _number("wavelength_nm", wavelength_nm, low=0.0,
+                            low_open=True)
+    pure_water_b = _number("pure_water_b", pure_water_b, low=0.0)
+    if pure_water_b > b:
+        raise ValueError(f"pure_water_b ({pure_water_b:g}) exceeds b "
+                         f"({b:g}); it must be the pure water b includes")
+    salinity_psu = _number("salinity_psu", salinity_psu, low=0.0, high=45.0)
+    phase_function = _required("phase_function", phase_function)
+    if not isinstance(phase_function, (ScatteringFunction, FournierForand)):
+        raise TypeError(
+            "phase_function must be a ScatteringFunction, from "
+            "petzold_scattering(), or a FournierForand, not "
+            f"{type(phase_function).__name__}")
+    cut_deg = _number("cut_deg", cut_deg, low=0.0, low_open=True, high=10.0)
+    if isinstance(phase_function, ScatteringFunction):
+        if station_salinity_psu is None:
+            raise MissingQuantityError(
+                "a Petzold station is water and particles: "
+                "station_salinity_psu, of the sea water taken out of its "
+                "vsf, is required; there is no default")
+        station_salinity_psu = _number("station_salinity_psu",
+                                       station_salinity_psu, low=0.0,
+                                       high=45.0)
+        p = phase_function
+        first = float(np.asarray(p.angles_deg)[
+            [s == "ok" for s in p.statuses]][0])
+        if cut_deg < first:
+            raise ValueError(
+                f"cut_deg ({cut_deg:g}) is below {first:g} degree, the "
+                f"first angle measured at {p.station}; below it lies the "
+                "report's extension")
+    elif station_salinity_psu is not None:
+        raise ValueError("station_salinity_psu is for a Petzold station; a "
+                         "Fournier-Forand is the particles' alone")
+    refractive_index = _number("refractive_index", refractive_index,
+                               low=1.0, high=1.5)
+    if sun_zenith_deg is ...:
+        raise MissingQuantityError(
+            "sun_zenith_deg is required (None for an overcast sky); there "
+            "is no default")
+    if sun_zenith_deg is not None:
+        sun_zenith_deg = _number("sun_zenith_deg", sun_zenith_deg, low=0.0,
+                                 high=90.0, high_open=True)
+    if depth_m is None:
+        raise MissingQuantityError(
+            "depth_m is required (math.inf for no bottom); there is no "
+            "default")
+    depth_m = float(depth_m)
+    if math.isnan(depth_m) or depth_m <= 0:
+        raise ValueError(f"depth_m must be above 0, not {depth_m:g}")
+    if bottom_albedo is ...:
+        raise MissingQuantityError(
+            "bottom_albedo is required (None with no bottom); there is no "
+            "default")
+    if math.isinf(depth_m):
+        if bottom_albedo is not None:
+            raise ValueError("bottom_albedo is for a bottom; with depth_m "
+                             "infinite it must be None")
+    else:
+        if bottom_albedo is None:
+            raise MissingQuantityError(
+                "a bottom needs bottom_albedo, 0 to 1; there is no default")
+        bottom_albedo = _number("bottom_albedo", bottom_albedo, low=0.0,
+                                high=1.0)
+    if depths_m is None:
+        raise MissingQuantityError("depths_m is required; there is no "
+                                   "default")
+    depths = np.array(depths_m, dtype=float).ravel()
+    slab_m = _number("slab_m", slab_m, low=0.0, low_open=True)
+    if depths.size == 0 or not np.all(np.isfinite(depths)):
+        raise ValueError("depths_m must be finite numbers, at least one")
+    if np.any(np.diff(depths) <= 0):
+        raise ValueError("depths_m must increase")
+    if depths[0] - slab_m / 2 < 0 or depths[-1] + slab_m / 2 > depth_m:
+        raise ValueError("every depth's slab must lie within the water")
+    steps = []
+    for name, value in (("zenith_step_deg", zenith_step_deg),
+                        ("azimuth_step_deg", azimuth_step_deg)):
+        x = _number(name, value, low=0.0, low_open=True, high=180.0)
+        if abs(180.0 / x - round(180.0 / x)) > 1e-9:
+            raise ValueError(f"{name} must divide 180, not {x:g}")
+        steps.append(x)
+    photons = _count("photons", photons, 1)
+    batches = _count("batches", batches, 2)
+    seed = _count("seed", seed, 0)
+    return (a, b, wavelength_nm, pure_water_b, salinity_psu, phase_function,
+            station_salinity_psu, cut_deg, refractive_index, sun_zenith_deg,
+            depth_m, bottom_albedo, depths, slab_m, steps, photons, batches,
+            seed)
+
+
 def monte_carlo_light_field(a, b, wavelength_nm, /, *,
                             pure_water_b=None, salinity_psu=None,
                             phase_function=None,
@@ -904,9 +1109,9 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
     surface, each with its
     standard error over the batches. The method is in the module's
     docstring; what it leaves out is in ``left_out`` of the result. For
-    more (an atmosphere, waves, layers, Raman scattering), use a radiative
-    transfer code such as OSOAA or HydroLight (see
-    :func:`osoaa_user_profile`).
+    more (an atmosphere, layers), use a radiative transfer code such as
+    OSOAA or HydroLight (see :func:`osoaa_user_profile`); for Raman
+    scattering, :func:`monte_carlo_raman_light_field` (since 1.39.0).
 
     Every argument is required; nothing is defaulted, because each sets
     the result and none is fixed by a water type (DECISIONS.md sections 4,
@@ -999,93 +1204,14 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
     -------
     :class:`MonteCarloLightField`.
     """
-    a = _number("a", a, low=0.0)
-    b = _number("b", b, low=0.0, low_open=True)
-    wavelength_nm = _number("wavelength_nm", wavelength_nm, low=0.0,
-                            low_open=True)
-    pure_water_b = _number("pure_water_b", pure_water_b, low=0.0)
-    if pure_water_b > b:
-        raise ValueError(f"pure_water_b ({pure_water_b:g}) exceeds b "
-                         f"({b:g}); it must be the pure water b includes")
-    salinity_psu = _number("salinity_psu", salinity_psu, low=0.0, high=45.0)
-    phase_function = _required("phase_function", phase_function)
-    if not isinstance(phase_function, (ScatteringFunction, FournierForand)):
-        raise TypeError(
-            "phase_function must be a ScatteringFunction, from "
-            "petzold_scattering(), or a FournierForand, not "
-            f"{type(phase_function).__name__}")
-    cut_deg = _number("cut_deg", cut_deg, low=0.0, low_open=True, high=10.0)
-    if isinstance(phase_function, ScatteringFunction):
-        if station_salinity_psu is None:
-            raise MissingQuantityError(
-                "a Petzold station is water and particles: "
-                "station_salinity_psu, of the sea water taken out of its "
-                "vsf, is required; there is no default")
-        station_salinity_psu = _number("station_salinity_psu",
-                                       station_salinity_psu, low=0.0,
-                                       high=45.0)
-        p = phase_function
-        first = float(np.asarray(p.angles_deg)[
-            [s == "ok" for s in p.statuses]][0])
-        if cut_deg < first:
-            raise ValueError(
-                f"cut_deg ({cut_deg:g}) is below {first:g} degree, the "
-                f"first angle measured at {p.station}; below it lies the "
-                "report's extension")
-    elif station_salinity_psu is not None:
-        raise ValueError("station_salinity_psu is for a Petzold station; a "
-                         "Fournier-Forand is the particles' alone")
-    refractive_index = _number("refractive_index", refractive_index,
-                               low=1.0, high=1.5)
-    if sun_zenith_deg is ...:
-        raise MissingQuantityError(
-            "sun_zenith_deg is required (None for an overcast sky); there "
-            "is no default")
-    if sun_zenith_deg is not None:
-        sun_zenith_deg = _number("sun_zenith_deg", sun_zenith_deg, low=0.0,
-                                 high=90.0, high_open=True)
-    if depth_m is None:
-        raise MissingQuantityError(
-            "depth_m is required (math.inf for no bottom); there is no "
-            "default")
-    depth_m = float(depth_m)
-    if math.isnan(depth_m) or depth_m <= 0:
-        raise ValueError(f"depth_m must be above 0, not {depth_m:g}")
-    if bottom_albedo is ...:
-        raise MissingQuantityError(
-            "bottom_albedo is required (None with no bottom); there is no "
-            "default")
-    if math.isinf(depth_m):
-        if bottom_albedo is not None:
-            raise ValueError("bottom_albedo is for a bottom; with depth_m "
-                             "infinite it must be None")
-    else:
-        if bottom_albedo is None:
-            raise MissingQuantityError(
-                "a bottom needs bottom_albedo, 0 to 1; there is no default")
-        bottom_albedo = _number("bottom_albedo", bottom_albedo, low=0.0,
-                                high=1.0)
-    if depths_m is None:
-        raise MissingQuantityError("depths_m is required; there is no "
-                                   "default")
-    depths = np.array(depths_m, dtype=float).ravel()
-    slab_m = _number("slab_m", slab_m, low=0.0, low_open=True)
-    if depths.size == 0 or not np.all(np.isfinite(depths)):
-        raise ValueError("depths_m must be finite numbers, at least one")
-    if np.any(np.diff(depths) <= 0):
-        raise ValueError("depths_m must increase")
-    if depths[0] - slab_m / 2 < 0 or depths[-1] + slab_m / 2 > depth_m:
-        raise ValueError("every depth's slab must lie within the water")
-    steps = []
-    for name, value in (("zenith_step_deg", zenith_step_deg),
-                        ("azimuth_step_deg", azimuth_step_deg)):
-        x = _number(name, value, low=0.0, low_open=True, high=180.0)
-        if abs(180.0 / x - round(180.0 / x)) > 1e-9:
-            raise ValueError(f"{name} must divide 180, not {x:g}")
-        steps.append(x)
-    photons = _count("photons", photons, 1)
-    batches = _count("batches", batches, 2)
-    seed = _count("seed", seed, 0)
+    (a, b, wavelength_nm, pure_water_b, salinity_psu, phase_function,
+     station_salinity_psu, cut_deg, refractive_index, sun_zenith_deg,
+     depth_m, bottom_albedo, depths, slab_m, steps, photons, batches,
+     seed) = _checked(a, b, wavelength_nm, pure_water_b, salinity_psu,
+                      phase_function, station_salinity_psu, cut_deg,
+                      refractive_index, sun_zenith_deg, depth_m,
+                      bottom_albedo, depths_m, slab_m, zenith_step_deg,
+                      azimuth_step_deg, photons, batches, seed)
     if wind is ...:
         warnings.warn(
             "monte_carlo_light_field: wind was left out and the surface is "
@@ -1147,26 +1273,6 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
                       matrix=polarisation)
             for k in range(batches)]
 
-    def frozen(x):
-        return _data._frozen(np.asarray(x, dtype=float))
-
-    def mean_se(values):
-        v = np.asarray(values, dtype=float)
-        return (v.mean(axis=0),
-                v.std(axis=0, ddof=1) / math.sqrt(len(values)))
-
-    batch = {k: np.array([r[k] for r in runs])
-             for k in ("ed", "eu", "e0", "radiance", "rrs", "lu")}
-    with np.errstate(divide="ignore", invalid="ignore"):
-        kd, kd_se = mean_se([np.log(r["ed"][:-1] / r["ed"][1:])
-                             / np.diff(depths) for r in runs])
-        mu, mu_se = mean_se([(r["ed"] - r["eu"]) / r["e0"] for r in runs])
-        ratio_u, ratio_u_se = mean_se([r["eu"] / r["ed"] for r in runs])
-        ratio_0, ratio_0_se = mean_se([r["e0"] / r["ed"] for r in runs])
-    rrs, rrs_se = mean_se(batch["rrs"])
-    lu, lu_se = mean_se(batch["lu"])
-    reflected, reflected_se = mean_se([r["reflected"] for r in runs])
-    transmitted, transmitted_se = mean_se([r["transmitted"] for r in runs])
     name = (phase_function.station
             if isinstance(phase_function, ScatteringFunction)
             else f"Fournier-Forand, n = {phase_function.refractive_index:g},"
@@ -1191,43 +1297,363 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
     if polarisation is not None:
         left_out = tuple(_LEFT_OUT_POLARISED if x == LEFT_OUT[2] else x
                          for x in left_out)
-    vector = {}
-    if polarisation is not None:
-        qu = np.array([r["radiance_qu"] for r in runs])
-        lq = np.array([r["lu_qu"] for r in runs])
-        lu_q, lu_q_se = mean_se(lq[:, 0])
-        lu_u, lu_u_se = mean_se(lq[:, 1])
-        vector = dict(radiance_q=frozen(qu[:, 0].mean(axis=0)),
-                      radiance_u=frozen(qu[:, 1].mean(axis=0)),
-                      radiance_v=frozen(qu[:, 2].mean(axis=0)),
-                      batch_radiance_q=frozen(qu[:, 0]),
-                      batch_radiance_u=frozen(qu[:, 1]),
-                      batch_radiance_v=frozen(qu[:, 2]),
-                      batch_lu_q=frozen(lq[:, 0]),
-                      batch_lu_u=frozen(lq[:, 1]),
-                      lu_q=frozen(lu_q), lu_q_se=frozen(lu_q_se),
-                      lu_u=frozen(lu_u), lu_u_se=frozen(lu_u_se))
-    return MonteCarloLightField(
-        depths_m=frozen(depths),
-        zenith_edges_deg=frozen(np.arange(0.0, 180.0 + steps[0] / 2,
-                                          steps[0])),
-        azimuth_edges_deg=frozen(np.arange(0.0, 180.0 + steps[1] / 2,
-                                           steps[1])),
-        batch_ed=frozen(batch["ed"]), batch_eu=frozen(batch["eu"]),
-        batch_e0=frozen(batch["e0"]),
-        batch_radiance=frozen(batch["radiance"]),
-        batch_rrs=frozen(batch["rrs"]),
-        ed=frozen(batch["ed"].mean(axis=0)),
-        eu=frozen(batch["eu"].mean(axis=0)),
-        e0=frozen(batch["e0"].mean(axis=0)),
-        radiance=frozen(batch["radiance"].mean(axis=0)),
-        kd=frozen(kd), kd_se=frozen(kd_se), mean_cosine=frozen(mu),
-        mean_cosine_se=frozen(mu_se), eu_over_ed=frozen(ratio_u),
-        eu_over_ed_se=frozen(ratio_u_se), e0_over_ed=frozen(ratio_0),
-        e0_over_ed_se=frozen(ratio_0_se), rrs=float(rrs),
-        rrs_se=float(rrs_se), reflected_at_surface=float(reflected),
-        reflected_at_surface_se=float(reflected_se),
-        transmitted_at_surface=float(transmitted),
-        transmitted_at_surface_se=float(transmitted_se), inputs=inputs,
-        batch_lu=frozen(batch["lu"]), lu=frozen(lu), lu_se=frozen(lu_se),
-        left_out=left_out, **vector)
+    return _assemble(runs, depths, steps, inputs, left_out, polarisation)
+
+
+# -- Raman scattering (DECISIONS.md section 156) -----------------------------
+
+_LEFT_OUT_RAMAN = (
+    "inelastic scattering: Raman scattering from one exciting wavelength "
+    "into one band, its width unchanged (per nm the Raman light would be "
+    "(excitation_nm / wavelength_nm)^2 of this); no fluorescence")
+_LEFT_OUT_RAMAN_SCALAR = (
+    "polarisation: the scalar equation; the Raman light is unpolarised")
+_LEFT_OUT_DEEP = (
+    "strongly absorbed light: paths are drawn by c, so light attenuated by "
+    "many optical depths (the sun's own red light deep down) reaches the "
+    "depth in few photons; see the standard errors")
+
+
+@_data.compared_by_value
+@dataclass(frozen=True, eq=False)
+class MonteCarloRamanLightField:
+    """What :func:`monte_carlo_raman_light_field` returns (DECISIONS.md
+    section 156).
+
+    Everything is per unit planar irradiance just above the surface at
+    ``wavelength_nm``. ``sun`` is the sun's own light at ``wavelength_nm``
+    and ``excitation`` the light at ``excitation_nm`` (per unit irradiance
+    there), each a :class:`MonteCarloLightField`. The ``raman_*`` fields
+    are the Raman light at ``wavelength_nm`` at ``depths_m``, with each
+    batch and the standard errors over the batches; ``raman_ed_surface``
+    and ``raman_eu_surface`` are its Ed and Eu just below the surface, and
+    ``sun_batch_ed_surface`` and ``raman_batch_ed_surface`` each batch's
+    Ed just below the surface of the sun's light and of the Raman light.
+    ``ed``, ``kd`` and ``rrs`` are of the two together.
+    """
+
+    sun: MonteCarloLightField
+    excitation: MonteCarloLightField
+    depths_m: np.ndarray
+    raman_batch_ed: np.ndarray
+    raman_batch_eu: np.ndarray
+    raman_batch_e0: np.ndarray
+    raman_batch_lu: np.ndarray
+    raman_batch_radiance: np.ndarray
+    raman_ed: np.ndarray
+    raman_ed_se: np.ndarray
+    raman_eu: np.ndarray
+    raman_eu_se: np.ndarray
+    raman_e0: np.ndarray
+    raman_e0_se: np.ndarray
+    raman_lu: np.ndarray
+    raman_lu_se: np.ndarray
+    raman_radiance: np.ndarray
+    raman_ed_surface: float
+    raman_ed_surface_se: float
+    raman_eu_surface: float
+    raman_eu_surface_se: float
+    sun_batch_ed_surface: np.ndarray
+    raman_batch_ed_surface: np.ndarray
+    ed: np.ndarray
+    ed_se: np.ndarray
+    kd: np.ndarray
+    kd_se: np.ndarray
+    rrs: float
+    rrs_se: float
+    inputs: dict
+    left_out: tuple
+
+    def as_dict(self) -> dict[str, Any]:
+        """The means, their standard errors, the inputs and what was left
+        out, as plain lists and numbers; ``sun`` and ``excitation`` as
+        their own :meth:`MonteCarloLightField.as_dict`."""
+        out: dict[str, Any] = {}
+        for name in ("depths_m", "raman_ed", "raman_ed_se", "raman_eu",
+                     "raman_eu_se", "raman_e0", "raman_e0_se", "raman_lu",
+                     "raman_lu_se", "ed", "ed_se", "kd", "kd_se"):
+            out[name] = np.asarray(getattr(self, name)).tolist()
+        out.update(sun=self.sun.as_dict(),
+                   excitation=self.excitation.as_dict(),
+                   raman_ed_surface=self.raman_ed_surface,
+                   raman_ed_surface_se=self.raman_ed_surface_se,
+                   raman_eu_surface=self.raman_eu_surface,
+                   raman_eu_surface_se=self.raman_eu_surface_se,
+                   rrs=self.rrs, rrs_se=self.rrs_se,
+                   inputs=dict(self.inputs), left_out=list(self.left_out),
+                   method="Monte Carlo, DECISIONS.md sections 138 and 156")
+        return out
+
+
+#: What a Raman run's tallies are, to be scaled to the exciting light.
+_RAMAN_TALLIES = ("ed", "eu", "e0", "e0u", "radiance", "lu", "eu_surface",
+                  "ed_surface", "lu_surface")
+
+
+def _raman_batch(seed, *, a, b, bw, particles, water, excitation_a,
+                 excitation_b, excitation_bw, excitation_water, ratio,
+                 emit_b, gamma, sun_zenith, photons, depths, half_slab,
+                 n_water, d_zenith, d_azimuth, depth, albedo, slope_variance,
+                 surface_facets):
+    """One batch: the sun's own light at the emitted wavelength (as
+    :func:`monte_carlo_light_field` with ``seed``), the exciting light,
+    and the Raman light it makes, scaled to unit irradiance just above the
+    surface at the emitted wavelength (DECISIONS.md section 156)."""
+    common = dict(photons=photons, depths=depths, half_slab=half_slab,
+                  n_water=n_water, d_zenith=d_zenith, d_azimuth=d_azimuth,
+                  depth=depth, albedo=albedo, slope_variance=slope_variance,
+                  surface_facets=surface_facets)
+    sun = _simulate(a, b, bw, particles, water, sun_zenith, seed, **common)
+    ex = _simulate(excitation_a, excitation_b, excitation_bw, particles,
+                   excitation_water, sun_zenith, [seed, 1],
+                   emit=dict(gamma=gamma,
+                             rng=np.random.default_rng([seed, 3])),
+                   **common)
+    births = ex.pop("raman_births")
+    n = births[0].size
+    if n == 0:
+        ram = {k: np.zeros_like(np.asarray(sun[k], dtype=float))
+               for k in _RAMAN_TALLIES}
+    else:
+        # the births start at the exciting photon's weight; the Raman
+        # light is that times emit_b / c, a constant put back here, and
+        # ratio for the exciting light's irradiance, per exciting photon
+        common["photons"] = n
+        ram = _simulate(a, b, bw, particles, water, sun_zenith, [seed, 2],
+                        start=births, **common)
+        scale = ratio * emit_b / (excitation_a + excitation_b) * n / photons
+        ram = {k: np.asarray(ram[k], dtype=float) * scale
+               for k in _RAMAN_TALLIES}
+    return sun, ex, ram
+
+
+def monte_carlo_raman_light_field(
+        a, b, wavelength_nm, /, *, pure_water_b=None, salinity_psu=None,
+        phase_function=None, station_salinity_psu=None, cut_deg=None,
+        excitation_nm=None, excitation_a=None, excitation_b=None,
+        excitation_pure_water_b=None, excitation_ratio=None, raman_b=None,
+        raman_depolarisation=None, raman_units=None,
+        raman_in_absorption: bool = ...,  # type: ignore[assignment]
+        refractive_index=None, sun_zenith_deg=..., depth_m=None,
+        bottom_albedo=..., depths_m=None, slab_m=None, zenith_step_deg=None,
+        azimuth_step_deg=None, photons=None, batches=None, seed=None,
+        wind=..., surface_facets=...):
+    """The light at ``wavelength_nm`` in one homogeneous water, the sun's
+    own and that Raman scattering shifts into it from ``excitation_nm``,
+    by Monte Carlo (DECISIONS.md section 156). Since 1.39.0.
+
+    The sun's light at ``wavelength_nm`` is exactly
+    :func:`monte_carlo_light_field`'s with the same arguments (and
+    ``polarisation=None``). The light at ``excitation_nm`` is followed in
+    the same way; at each of its collisions a Raman photon is started
+    there, its direction drawn about the photon's own from
+    1 + (1 - rho)/(1 + 3 rho) cos^2 (Porto 1966's form, Mobley et al.
+    1993's Eq. 9), and followed at ``wavelength_nm``. The method was
+    checked against Mobley et al.'s (1993) problem 7 (DECISIONS.md
+    sections 153 and 156). One exciting wavelength into one band; no
+    fluorescence; scalar.
+
+    Every argument is required; nothing is defaulted. Those
+    :func:`monte_carlo_light_field` also takes mean the same here (``wind``
+    and ``surface_facets`` without a FutureWarning: leaving them out is
+    refused). The rest:
+
+    Parameters
+    ----------
+    excitation_nm:
+        The exciting wavelength, below ``wavelength_nm``. Water's main
+        Raman band is shifted by about 3400 per cm (Marshall & Smith 1990,
+        p. 72): 1 / (1 / wavelength_nm + 3.4e-4).
+    excitation_a, excitation_b, excitation_pure_water_b:
+        The water at ``excitation_nm``, 1/m, as ``a``, ``b`` and
+        ``pure_water_b`` are at ``wavelength_nm``; the particles' phase
+        function is ``phase_function`` at both.
+    excitation_ratio:
+        The planar irradiance just above the surface at ``excitation_nm``
+        over that at ``wavelength_nm``, of the same sun or sky, in the
+        same units per nm (for example from :func:`gregg1990_irradiance`).
+    raman_b:
+        The Raman scattering coefficient b_r at ``excitation_nm``, 1/m, in
+        units of energy. Measured at 488 nm: 2.6e-4 (Marshall & Smith
+        1990), (2.7 +- 0.2)e-4 (Bartlett et al. 1998, who give it varying
+        as the exciting wavelength to the power -5.5 +- 0.4 in units of
+        energy), 2.4e-4 (Desiderio 2000, correcting Bartlett et al.'s);
+        DATA.md section 56. None is a default.
+    raman_depolarisation:
+        rho, 0 to 0.75; 0.17 is the value Marshall & Smith (1990, p. 72)
+        take for water from their references.
+    raman_units:
+        ``"energy"``: the irradiances are energy and the Raman light is
+        b_r; ``"quanta"``: they count quanta and it is b_r,q = (nu_0 /
+        nu_s) b_r = (wavelength_nm / excitation_nm) b_r (Desiderio 2000,
+        Eq. 3).
+    raman_in_absorption:
+        True if ``excitation_a`` already counts the light Raman scattering
+        takes out (Mobley et al. 1993 take Smith & Baker's absorption to);
+        False adds b_r,q to it (Desiderio 2000, Eq. 4).
+
+    Returns
+    -------
+    :class:`MonteCarloRamanLightField`.
+    """
+    (a, b, wavelength_nm, pure_water_b, salinity_psu, phase_function,
+     station_salinity_psu, cut_deg, refractive_index, sun_zenith_deg,
+     depth_m, bottom_albedo, depths, slab_m, steps, photons, batches,
+     seed) = _checked(a, b, wavelength_nm, pure_water_b, salinity_psu,
+                      phase_function, station_salinity_psu, cut_deg,
+                      refractive_index, sun_zenith_deg, depth_m,
+                      bottom_albedo, depths_m, slab_m, zenith_step_deg,
+                      azimuth_step_deg, photons, batches, seed)
+    excitation_nm = _number("excitation_nm", excitation_nm, low=0.0,
+                            low_open=True)
+    if excitation_nm >= wavelength_nm:
+        raise ValueError(f"excitation_nm ({excitation_nm:g}) must be below "
+                         f"wavelength_nm ({wavelength_nm:g}): Raman "
+                         "scattering shifts light to longer wavelengths")
+    excitation_a = _number("excitation_a", excitation_a, low=0.0)
+    excitation_b = _number("excitation_b", excitation_b, low=0.0,
+                           low_open=True)
+    excitation_pure_water_b = _number("excitation_pure_water_b",
+                                      excitation_pure_water_b, low=0.0)
+    if excitation_pure_water_b > excitation_b:
+        raise ValueError(
+            f"excitation_pure_water_b ({excitation_pure_water_b:g}) exceeds "
+            f"excitation_b ({excitation_b:g}); it must be the pure water "
+            "excitation_b includes")
+    excitation_ratio = _number("excitation_ratio", excitation_ratio,
+                               low=0.0, low_open=True)
+    raman_b = _number("raman_b", raman_b, low=0.0, low_open=True)
+    raman_depolarisation = _number("raman_depolarisation",
+                                   raman_depolarisation, low=0.0, high=0.75)
+    if raman_units is None:
+        raise MissingQuantityError("raman_units ('energy' or 'quanta') is "
+                                   "required; there is no default")
+    if raman_units not in ("energy", "quanta"):
+        raise ValueError("raman_units must be 'energy' or 'quanta', not "
+                         f"{raman_units!r}")
+    if raman_in_absorption is ...:
+        raise MissingQuantityError(
+            "raman_in_absorption is required: True if excitation_a already "
+            "counts the Raman loss, False if not; there is no default")
+    if not isinstance(raman_in_absorption, (bool, np.bool_)):
+        raise TypeError("raman_in_absorption must be True or False, not "
+                        f"{raman_in_absorption!r}")
+    if wind is ...:
+        raise MissingQuantityError(
+            "wind is required ('flat' or a speed in m/s at 12.5 m); there "
+            "is no default")
+    if isinstance(wind, str):
+        if wind != "flat":
+            raise ValueError(f"wind must be 'flat' or a speed in m/s, not "
+                             f"{wind!r}")
+        slope_variance = None
+    else:
+        wind = _number("wind", wind, low=0.0)
+        slope_variance = (COX_MUNK_MEAN_SQUARE_SLOPE[0]
+                          + COX_MUNK_MEAN_SQUARE_SLOPE[1] * wind)
+    if surface_facets is ...:
+        raise MissingQuantityError(
+            "surface_facets is required ('one' or 'all' with a wind, None "
+            "with wind='flat'); there is no default")
+    if slope_variance is None:
+        if surface_facets is not None:
+            raise ValueError("surface_facets is for a wavy surface; with "
+                             "wind='flat' it must be None")
+    elif surface_facets not in ("one", "all"):
+        raise ValueError("with a wind, surface_facets must be 'one' or "
+                         f"'all', not {surface_facets!r}")
+
+    quanta_b = raman_b * wavelength_nm / excitation_nm
+    emit_b = raman_b if raman_units == "energy" else quanta_b
+    absorbed = excitation_a if raman_in_absorption else excitation_a + quanta_b
+    particles = _particle_phase(phase_function, cut_deg,
+                                station_salinity_psu)
+    water = _water_phase(wavelength_nm, salinity_psu)
+    excitation_water = _water_phase(excitation_nm, salinity_psu)
+    gamma = (1 - raman_depolarisation) / (1 + 3 * raman_depolarisation)
+    runs = [_raman_batch(
+        seed + k, a=a, b=b, bw=pure_water_b, particles=particles,
+        water=water, excitation_a=absorbed, excitation_b=excitation_b,
+        excitation_bw=excitation_pure_water_b,
+        excitation_water=excitation_water, ratio=excitation_ratio,
+        emit_b=emit_b, gamma=gamma, sun_zenith=sun_zenith_deg,
+        photons=photons, depths=depths, half_slab=slab_m / 2,
+        n_water=refractive_index, d_zenith=steps[0], d_azimuth=steps[1],
+        depth=depth_m, albedo=bottom_albedo, slope_variance=slope_variance,
+        surface_facets=surface_facets or "one") for k in range(batches)]
+
+    name = (phase_function.station
+            if isinstance(phase_function, ScatteringFunction)
+            else f"Fournier-Forand, n = {phase_function.refractive_index:g},"
+                 f" mu = {phase_function.junge_slope:g}")
+    shared = dict(phase_function=name,
+                  station_salinity_psu=station_salinity_psu, cut_deg=cut_deg,
+                  straight_share=float(particles["straight"]),
+                  salinity_psu=salinity_psu,
+                  refractive_index=refractive_index,
+                  sun_zenith_deg=sun_zenith_deg, depth_m=depth_m,
+                  bottom_albedo=bottom_albedo, slab_m=slab_m,
+                  zenith_step_deg=steps[0], azimuth_step_deg=steps[1],
+                  photons=photons, batches=batches, seed=seed, wind=wind,
+                  surface_facets=surface_facets)
+    waves = (_LEFT_OUT_ALL_FACETS if surface_facets == "all"
+             else _LEFT_OUT_WAVES)
+    plain = (LEFT_OUT if slope_variance is None
+             else LEFT_OUT[:1] + (waves,) + LEFT_OUT[2:])
+    sun = _assemble([r[0] for r in runs], depths, steps,
+                    dict(a=a, b=b, wavelength_nm=wavelength_nm,
+                         pure_water_b=pure_water_b, **shared,
+                         polarisation=None), plain, None)
+    excitation = _assemble(
+        [r[1] for r in runs], depths, steps,
+        dict(a=absorbed, b=excitation_b, wavelength_nm=excitation_nm,
+             pure_water_b=excitation_pure_water_b, **shared,
+             polarisation=None), plain, None)
+
+    ram = {k: np.array([r[2][k] for r in runs]) for k in _RAMAN_TALLIES}
+    sun_ed = np.array([r[0]["ed"] for r in runs])
+    total = sun_ed + ram["ed"]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        kd, kd_se = _mean_se(np.log(total[:, :-1] / total[:, 1:])
+                             / np.diff(depths))
+        rrs_b = np.array([(r[0]["lu_surface"] + r[2]["lu_surface"])
+                          / (r[0]["ed_surface"] + r[2]["ed_surface"])
+                          for r in runs])
+    rrs, rrs_se = _mean_se(rrs_b)
+    out = {}
+    for k in ("ed", "eu", "e0", "lu"):
+        out[k], out[k + "_se"] = _mean_se(ram[k])
+    eds, eds_se = _mean_se(ram["ed_surface"])
+    eus, eus_se = _mean_se(ram["eu_surface"])
+    ed, ed_se = _mean_se(total)
+    inputs = dict(a=a, b=b, wavelength_nm=wavelength_nm,
+                  pure_water_b=pure_water_b, excitation_nm=excitation_nm,
+                  excitation_a=excitation_a, excitation_b=excitation_b,
+                  excitation_pure_water_b=excitation_pure_water_b,
+                  excitation_ratio=excitation_ratio, raman_b=raman_b,
+                  raman_depolarisation=raman_depolarisation,
+                  raman_units=raman_units,
+                  raman_in_absorption=bool(raman_in_absorption),
+                  raman_b_emitted=emit_b,
+                  excitation_absorption_used=absorbed, **shared)
+    left_out = tuple(_LEFT_OUT_RAMAN if x == LEFT_OUT[3]
+                     else _LEFT_OUT_RAMAN_SCALAR if x == LEFT_OUT[2] else x
+                     for x in plain) + (_LEFT_OUT_DEEP,)
+    f = _frozen_f
+    return MonteCarloRamanLightField(
+        sun=sun, excitation=excitation, depths_m=f(depths),
+        raman_batch_ed=f(ram["ed"]), raman_batch_eu=f(ram["eu"]),
+        raman_batch_e0=f(ram["e0"]), raman_batch_lu=f(ram["lu"]),
+        raman_batch_radiance=f(ram["radiance"]),
+        raman_ed=f(out["ed"]), raman_ed_se=f(out["ed_se"]),
+        raman_eu=f(out["eu"]), raman_eu_se=f(out["eu_se"]),
+        raman_e0=f(out["e0"]), raman_e0_se=f(out["e0_se"]),
+        raman_lu=f(out["lu"]), raman_lu_se=f(out["lu_se"]),
+        raman_radiance=f(ram["radiance"].mean(axis=0)),
+        raman_ed_surface=float(eds), raman_ed_surface_se=float(eds_se),
+        raman_eu_surface=float(eus), raman_eu_surface_se=float(eus_se),
+        sun_batch_ed_surface=f([r[0]["ed_surface"] for r in runs]),
+        raman_batch_ed_surface=f(ram["ed_surface"]),
+        ed=f(ed), ed_se=f(ed_se), kd=f(kd), kd_se=f(kd_se),
+        rrs=float(rrs), rrs_se=float(rrs_se), inputs=inputs,
+        left_out=left_out)

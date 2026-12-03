@@ -4,6 +4,35 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.39.0 — 2026-12-03
+
+Raman scattering in the package: `monte_carlo_raman_light_field`
+(DECISIONS.md section 156). No shipped value changed;
+`monte_carlo_light_field` returns exactly what it did.
+
+**New.** `monte_carlo_raman_light_field(a, b, wavelength_nm, /, *, ...)`
+and `MonteCarloRamanLightField`: the light at a wavelength from the sun's
+own light there and from Raman scattering by water of the light at a
+shorter one, by the same Monte Carlo as `monte_carlo_light_field`. Every
+choice is required: the water at both wavelengths, the irradiance at the
+exciting wavelength over that at the emitted one, the Raman coefficient
+b_r (none is shipped; at 488 nm Marshall & Smith 1990, Bartlett et al.
+1998 and Desiderio 2000 give 2.6e-4, 2.7e-4 and 2.4e-4 per metre), its
+depolarisation ratio, whether the irradiances count energy or quanta, and
+whether the absorption at the exciting wavelength already counts the
+Raman loss. One exciting wavelength into one band; scalar. The sun's
+light it returns is `monte_carlo_light_field`'s bit for bit.
+
+**Checked.** Through the same engine, Mobley et al.'s (1993) Raman
+problem agrees in all six entries of their Table 6; through the public
+function, open question 7's case agrees over 0-10 m with the tool of
+1.38.3.
+
+**Found.** Porto (1966), whom Mobley et al. cite for the Raman phase
+function, gives its angular form but not water's depolarisation ratio:
+its 0.17 is a line of nitrobenzene. Water's 0.17 is Marshall & Smith's,
+from their references (DATA.md section 56, a note).
+
 ## 1.38.4 — 2026-12-03
 
 Why Marshall & Smith's (1990) two-stream model gives about half the
