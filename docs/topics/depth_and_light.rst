@@ -156,6 +156,17 @@ and Q and U of ``lu``. In the waters it was checked on, the scalar equation
 misses the radiance straight up by up to 7 percent (DECISIONS.md section
 149).
 
+Since 1.39.0, :func:`~jerlov.monte_carlo_raman_light_field` adds the light
+that Raman scattering by water shifts into the wavelength from a shorter
+one, by the same method: the water at both wavelengths, the irradiance at
+the shorter one over that at the longer, the Raman coefficient, its
+depolarisation ratio, whether the irradiances count energy or quanta and
+whether the absorption at the shorter wavelength already counts the Raman
+loss are all required. The package ships no Raman coefficient: the
+published values at 488 nm differ by 12 percent (DATA.md section 56). It
+was checked against Mobley et al.'s (1993) Raman problem (DECISIONS.md
+sections 153 and 156).
+
 Under a wavy surface the light flickers. Two field studies that give it only
 in figures are shipped as values read off those figures, each with its
 conditions and the precision of the reading:

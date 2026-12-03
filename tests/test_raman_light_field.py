@@ -1,0 +1,178 @@
+"""monte_carlo_raman_light_field: DECISIONS.md section 156."""
+
+from __future__ import annotations
+
+import csv
+import math
+import pathlib
+
+import numpy as np
+import pytest
+
+import jerlov
+from jerlov import MissingQuantityError
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+source_tree = pytest.mark.skipif(
+    not (ROOT / "pyproject.toml").exists(),
+    reason="needs the source tree")
+
+FF = jerlov.mobley2002_fournier_forand(0.0183)
+EXCITATION = 1.0 / (1.0 / 650.0 + 3.4e-4)
+SHARED = dict(pure_water_b=0.003, salinity_psu=35.0, phase_function=FF,
+              cut_deg=1.0, refractive_index=1.34, sun_zenith_deg=30.0,
+              depth_m=math.inf, bottom_albedo=None,
+              depths_m=[1.0, 5.0, 10.0], slab_m=0.2, zenith_step_deg=10.0,
+              azimuth_step_deg=30.0, photons=4000, batches=3, seed=7,
+              wind=5.0, surface_facets="all")
+RAMAN = dict(excitation_nm=EXCITATION, excitation_a=0.06, excitation_b=0.12,
+             excitation_pure_water_b=0.005, excitation_ratio=1.1,
+             raman_b=2.6e-4, raman_depolarisation=0.17, raman_units="energy",
+             raman_in_absorption=True)
+
+
+def _run(**change):
+    kwargs = {**SHARED, **RAMAN, **change}
+    return jerlov.monte_carlo_raman_light_field(0.3, 0.1, 650.0, **kwargs)
+
+
+@pytest.fixture(scope="module")
+def base():
+    return _run()
+
+
+def test_the_suns_light_is_monte_carlo_light_field_bit_for_bit(base):
+    # check 1
+    plain = jerlov.monte_carlo_light_field(0.3, 0.1, 650.0, polarisation=None,
+                                           **SHARED)
+    assert base.sun == plain
+    assert np.array_equal(base.sun.batch_radiance, plain.batch_radiance)
+    assert base.sun.inputs == plain.inputs
+
+
+def test_quanta_is_energy_times_the_ratio_of_wavelengths(base):
+    # check 4
+    quanta = _run(raman_units="quanta")
+    factor = 650.0 / EXCITATION
+    for name in ("raman_batch_ed", "raman_batch_eu", "raman_batch_lu",
+                 "raman_batch_ed_surface"):
+        np.testing.assert_allclose(getattr(quanta, name),
+                                   factor * getattr(base, name),
+                                   rtol=1e-12, atol=0)
+    assert quanta.sun == base.sun
+
+
+def test_a_raman_loss_outside_the_absorption_lowers_the_raman_light():
+    # check 4; with b_r as measured the change at 10 m is about 0.3 percent,
+    # inside the noise, so a large b_r shows the direction (section 156)
+    inside = _run(raman_b=0.05)
+    outside = _run(raman_b=0.05, raman_in_absorption=False)
+    assert outside.excitation.inputs["a"] == pytest.approx(
+        0.06 + 0.05 * 650.0 / EXCITATION)
+    assert outside.raman_ed[-1] < inside.raman_ed[-1] \
+        - 3 * math.hypot(outside.raman_ed_se[-1], inside.raman_ed_se[-1])
+
+
+def test_the_result_holds_together(base):
+    assert base.raman_ed.shape == (3,) and base.raman_batch_ed.shape == (3, 3)
+    total = base.sun.batch_ed + base.raman_batch_ed
+    np.testing.assert_allclose(base.ed, total.mean(axis=0))
+    assert np.all(base.raman_ed > 0) and base.raman_ed_surface > 0
+    # the Raman light falls off more slowly than the sun's red light
+    assert np.all(base.kd < base.sun.kd)
+    assert base.inputs["raman_b_emitted"] == 2.6e-4
+    assert any(x.startswith("inelastic scattering: Raman scattering from "
+                            "one exciting wavelength")
+               for x in base.left_out)
+    assert any(x.startswith("strongly absorbed light") for x in base.left_out)
+    d = base.as_dict()
+    assert d["sun"]["ed"] == base.sun.as_dict()["ed"]
+    assert d["inputs"]["raman_units"] == "energy"
+
+
+@pytest.mark.parametrize("name", [
+    "excitation_nm", "excitation_a", "excitation_b",
+    "excitation_pure_water_b", "excitation_ratio", "raman_b",
+    "raman_depolarisation", "raman_units"])
+def test_each_raman_argument_is_required(name):
+    # check 5
+    with pytest.raises(MissingQuantityError):
+        _run(**{name: None})
+
+
+def test_the_choices_without_a_none_are_required():
+    kwargs = {**SHARED, **RAMAN}
+    for name in ("raman_in_absorption", "wind", "surface_facets",
+                 "sun_zenith_deg", "bottom_albedo"):
+        given = dict(kwargs)
+        del given[name]
+        with pytest.raises(MissingQuantityError):
+            jerlov.monte_carlo_raman_light_field(0.3, 0.1, 650.0, **given)
+
+
+@pytest.mark.parametrize("change, error", [
+    (dict(excitation_nm=650.0), ValueError),
+    (dict(excitation_nm=700.0), ValueError),
+    (dict(excitation_nm=math.nan), ValueError),
+    (dict(excitation_a=-0.1), ValueError),
+    (dict(excitation_b=0.0), ValueError),
+    (dict(excitation_pure_water_b=0.2), ValueError),
+    (dict(excitation_ratio=0.0), ValueError),
+    (dict(excitation_ratio=math.inf), ValueError),
+    (dict(raman_b=0.0), ValueError),
+    (dict(raman_b=math.nan), ValueError),
+    (dict(raman_depolarisation=0.8), ValueError),
+    (dict(raman_depolarisation=-0.1), ValueError),
+    (dict(raman_units="photons"), ValueError),
+    (dict(raman_in_absorption=1), TypeError),
+    # bools and text where a number is meant: the package's own check
+    # (DECISIONS.md section 126)
+    (dict(raman_in_absorption="yes"), ValueError),
+    (dict(raman_b=True), ValueError),
+    (dict(raman_b="2.6e-4"), ValueError),
+    (dict(wind="calm"), ValueError),
+    (dict(wind="flat"), ValueError),          # surface_facets must be None
+    (dict(surface_facets="some"), ValueError),
+])
+def test_refusals(change, error):
+    with pytest.raises(error):
+        _run(**change)
+
+
+def _rows(name):
+    path = ROOT / "examples" / "data" / "raman_package" / name
+    with path.open() as handle:
+        return list(csv.DictReader(handle))
+
+
+@source_tree
+def test_problem_7_through_the_package_engine():
+    # check 2 (tools/raman_package_check.py)
+    rows = _rows("problem7.csv")
+    assert len(rows) == 6
+    for r in rows:
+        x, se = float(r["jerlov"]), float(r["jerlov_se"])
+        m, s = float(r["table6_mean"]), float(r["table6_sd"])
+        assert abs(x - m) <= 2 * s + 3 * se + 0.005 * m, r
+    section = " ".join((ROOT / "DECISIONS.md").read_text().split(
+        "## 156. ")[1].split())
+    ratios = ", ".join(f"{float(r['jerlov']) / float(r['table6_mean']):.3f}"
+                       for r in rows)
+    assert f"over the four codes' mean: {ratios}" in section
+
+
+@source_tree
+def test_question_7_through_the_public_function():
+    # check 3
+    rows = _rows("question7.csv")
+    assert [r["emitted_nm"] for r in rows] == ["600.0", "675.0", "700.0"]
+    for r in rows:
+        x, se = float(r["reduction"]), float(r["reduction_se"])
+        y, yse = float(r["tools_reduction"]), float(r["tools_reduction_se"])
+        assert abs(x - y) <= 3 * math.hypot(se, yse), r
+    section = " ".join((ROOT / "DECISIONS.md").read_text().split(
+        "## 156. ")[1].split())
+    pairs = "; ".join(f"{100 * float(r['reduction']):.2f} against "
+                      f"{100 * float(r['tools_reduction']):.2f}"
+                      for r in rows)
+    assert pairs in section

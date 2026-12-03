@@ -11476,3 +11476,39 @@ what is out; DATA.md a new section (the three values of b_r and the
 depolarisation ratio's source; a note, not a defect); README and
 `.zenodo.json` (public names 154 to 156, DATA sections 55 to 56);
 CHANGELOG; NEXT_STEPS. A new public function: 1.39.0.
+
+### Result
+
+`python tools/raman_package_check.py examples/data/raman_package`
+(about 75 seconds) wrote `problem7.csv` and `question7.csv`.
+
+1. **Met.** `sun` is bit for bit `monte_carlo_light_field` (a test, with
+   waves and every facet). The engine's new tallies draw no random number,
+   and `monte_carlo_light_field`'s results with and without the change
+   were compared and are the same.
+2. **Met: all six entries of Table 6 agree**, x over the four codes'
+   mean: 1.020, 1.001, 1.000, 1.002, 1.003, 1.011 (Ed at 0, 50 and 100 m,
+   then Eu; ten batches of 200,000 photons).
+3. **Met.** The reduction of Kd over 0-10 m, percent, the public function
+   against section 154's run: 0.14 against 0.14; 0.27 against 0.27; 1.14
+   against 1.09 (600, 675, 700 nm), each within three combined standard
+   errors.
+4. **Met, one part changed.** "quanta" is "energy" times
+   wavelength_nm / excitation_nm to 1e-12. With b_r as measured, adding
+   it to the exciting light's absorption lowers the Raman light at 10 m
+   by about 0.3 percent, inside the noise of a test-sized run (a first
+   run with three batches showed it 0.8 percent higher, 4 of its standard
+   errors, which three batches do not estimate well); the test takes b_r
+   = 0.05 per metre, where the direction is clear.
+5. **Met.** Each argument missing, NaN, out of range, text or a bool is
+   refused; `excitation_nm` at or above `wavelength_nm` is refused; the
+   function is in `tests/test_public_inputs.py`'s CALLS.
+
+**Differences from the plan.** The result also gives each batch's Ed just
+below the surface of the sun's and the Raman light
+(`sun_batch_ed_surface`, `raman_batch_ed_surface`), needed for check 3's
+Kd from the surface, and the exciting light as `excitation`. Bools and
+text where a number is meant are refused with the package's ValueError
+(section 126), not a TypeError. The refactoring of
+`monte_carlo_light_field` (its checks and the assembly of its result,
+now shared) changes nothing it returns.

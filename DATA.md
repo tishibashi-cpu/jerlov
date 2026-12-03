@@ -3,7 +3,7 @@
 What every shipped table is, where it came from, what was verified, and what
 is known to be wrong with it.
 
-Fifty-five entries are recorded below. Fifteen are confirmed defects, three were
+Fifty-six entries are recorded below. Fifteen are confirmed defects, three were
 open questions that the first edition of Jerlov settled, and the rest are
 notes rather than defects. None of them is repaired silently: values that
 could be recovered carry `status = reconstructed` and say how, values that
@@ -3464,3 +3464,37 @@ scattering at each angle: 4 percent too polarising at 90 degrees in a
 clear water where pure water is a sixth of the scattering there, 0.5
 percent in a turbid one (DECISIONS.md section 151). The samples' shares
 of water and particles are not published, so it is not corrected.
+
+## 56. The Raman scattering coefficient of water, and its depolarisation ratio (note)
+
+`monte_carlo_raman_light_field` (1.39.0, DECISIONS.md section 156) ships
+no value of either; the caller gives both. What the papers read say:
+
+- **b_r at 488 nm** (the 3400 per cm band, all angles): 2.6e-4 per metre,
+  Marshall & Smith (1990), Appl. Opt. 29, 71-84, doi:10.1364/AO.29.000071,
+  p. 72; (2.7 +- 0.2)e-4, Bartlett, Voss, Sathyendranath & Vodacek (1998),
+  Appl. Opt. 37, 3324-3332, doi:10.1364/AO.37.003324, Table 2 (p. 3329);
+  2.4e-4, Desiderio (2000), Appl. Opt. 39, 1893-1894,
+  doi:10.1364/AO.39.001893, applying two corrections (0.88 for quanta
+  plotted as energy, 1/1.02 for benzene's polarised cross section) to
+  Bartlett et al.'s. The three span 12 percent.
+- **Its dependence on wavelength** (Bartlett et al., abstract and p.
+  3330): as the exciting wavelength to the power -5.5 +- 0.4 in units of
+  energy, -5.3 +- 0.3 in photons, measured from 250 to 500 nm; seawater
+  and pure water do not differ significantly.
+- **Energy and quanta** (Desiderio, Eq. 3 and 4): b_r is in units of
+  energy; counted in quanta it is b_r,q = (nu_0 / nu_s) b_r, and the
+  exciting light's attenuation is c = a + b + b_r,q. Whether a published
+  absorption already includes b_r,q depends on how it was measured;
+  Mobley et al. (1993, problem 7) take Smith & Baker's to.
+- **The depolarisation ratio 0.17.** Marshall & Smith (p. 72) take water's
+  as 0.17 from their refs. 26 to 28, and Bartlett et al.'s Table 2 from
+  Marshall & Smith. Mobley et al. (1993) cite Porto (1966), J. Opt. Soc.
+  Am. 56, 1585-1589, doi:10.1364/JOSA.56.001585, for the angular form
+  1 + (1 - rho)/(1 + 3 rho) cos^2 (their Eq. 9). Porto's paper gives that
+  form but does not mention water; its 0.17 is nitrobenzene's 1347 per cm
+  line (p. 1588). So the form is Porto's and the value Marshall & Smith's
+  references', which were not read here.
+
+The papers were read from copies not shipped: Bartlett et al. from the
+authors' at the University of Miami, Desiderio and Porto from the user's.

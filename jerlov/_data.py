@@ -380,7 +380,8 @@ def b_from_c_ratio() -> tuple[np.ndarray, dict[str, np.ndarray]]:
 TEXT_PARAMETERS = frozenset({
     "source", "method", "colour_space", "text", "path", "types", "bound",
     "chromophore", "irradiance", "key", "material", "name", "panel",
-    "quantity", "scattering", "sky", "station", "surface_water_type",
+    "quantity", "raman_units", "scattering", "sky", "station",
+    "surface_water_type",
     "surface_facets", "unit", "variable", "water", "water_type", "wind"})
 
 
