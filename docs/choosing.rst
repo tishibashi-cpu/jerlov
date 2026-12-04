@@ -293,6 +293,11 @@ For other software
        or overcast sky and a bottom you choose, by Monte Carlo
      - :func:`~jerlov.monte_carlo_light_field`
      -
+   * - The same for water in layers, each with its own a, b, particles
+       and (or not) scattering matrix
+     - :func:`~jerlov.monte_carlo_layered_light_field`, with a
+       :class:`~jerlov.WaterLayer` for each layer
+     -
    * - The same with the Raman light shifted into the wavelength from a
        shorter one, with the Raman coefficient you choose
      - :func:`~jerlov.monte_carlo_raman_light_field`
