@@ -277,11 +277,25 @@ any run (DECISIONS.md section 94).
 - OSOAA, given the same totals, phase function and a sky of its own,
   gives 0.986 to 1.037 times the Monte Carlo's Kd at the 114 cells it can
   run, and 0.877 to 1.158 times K_d^H.
+- Where HydroLight's inputs are all stated, the Ocean Optics Web Book's
+  "K functions" page (a = 0.2 and b = 0.8 per metre, and a = 0.8 and b =
+  0.2, the average-particle phase function), its K_inf of 0.3082 and
+  0.8681 is 1.7 and 0.8 percent above what jerlov makes of the same IOPs:
+  0.30292 and 0.86155 from the asymptotic radiance as an eigenvalue
+  problem, and, in the first water, 0.3020 to 0.3043 from the Monte
+  Carlo's Kd between 20 and 40 m, the two methods within 0.5 percent of
+  each other (DECISIONS.md section 159). The backscattering fraction the
+  phase function is usually quoted with, 0.0183 rather than the 0.0178
+  Mobley et al.'s (1993) table gives, closes about a third of the gap.
 
 **What is not known.** Which of the remaining differences are HydroLight's
 average-particle phase function, its sun and its depth, and which the
 codes: the paper prints none of the three, and the stations alone move Kd
-more than the whole difference. Why II comes out up to 1.16 times K_d^H
+more than the whole difference. Whether the rest of the Web Book's gap
+is HydroLight's quads (10 by 15 degrees by default, over which it
+averages the phase function; at the surface its values are Fresnel's
+averaged over the quad the sun is put in) or its version of the
+phase function: the page gives neither in full. Why II comes out up to 1.16 times K_d^H
 at 425 to 500 nm, and III, the type HydroLight was run to 6 scattering
 lengths instead of 10, at 0.88 to 0.96. 29 cells cannot be run in OSOAA,
 whose own pure water exceeds Solonenko & Mobley's a or b there.
@@ -289,7 +303,8 @@ whose own pure water exceeds Solonenko & Mobley's a or b there.
 **Where.** DATA.md sections 19 and 40; DECISIONS.md section 94;
 `examples/closure_with_jerlov_kd.py`, parts 5 and 6; `tools/sm_closure.py`
 and `examples/data/sm_closure/`; `tools/osoaa_sm_closure.py` and
-`examples/data/osoaa_sm_closure/`.
+`examples/data/osoaa_sm_closure/`; for the Web Book, DECISIONS.md section
+159, `tools/webbook_check.py` and `examples/data/webbook/`.
 
 ## 5. Why does the shallow-water reflectance model miss two groups of runs?
 

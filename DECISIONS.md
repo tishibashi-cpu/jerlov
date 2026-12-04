@@ -11804,3 +11804,40 @@ the CSVs as section 140's do.
 
 This version's author is Claude: the user's standing instruction of
 2026-11-28 that an occasional version be Claude's (the last was 1.35.0).
+
+### Result (1.40.1)
+
+`tools/webbook_check.py`, `examples/data/webbook/` (`kinf.csv`,
+`mc_kd.csv`, `surface.csv`).
+
+1. The eigenvalue converges: from theta_c = 3 to 2 degrees (N = 400) it
+   changes by 0.08 percent in the scattering water and 0.03 in the
+   absorbing one, from N = 200 to 400 (theta_c = 2) by 0.08 and 0.02.
+   Reported (theta_c = 2, N = 400): K_inf = 0.30292 and 0.86155 per metre.
+   The tool integrates Table 2 by the trapezoid rule and gets a
+   backscattering fraction of 0.01784 (0.01782 above was a coarser sum).
+2. The Monte Carlo against it: Kd over 20-25, 25-30, 30-35 and 35-40 m is
+   0.30391, 0.30338, 0.30202 and 0.30426 (standard errors 0.00038 to
+   0.00098), 1.0033, 1.0015, 0.9970 and 1.0044 times K_inf: all 4 within
+   3 standard errors plus 0.5 percent. (Not checked: at 10-15 m, 1.0077,
+   outside it; Kd there is still settling, as the page's own figure
+   shows.)
+3. Against the page: K_inf is 0.9829 and 0.9925 times 0.3082 and 0.8681;
+   with the backscattering fraction 0.0183, 0.30469 and 0.86270, 0.9886
+   and 0.9938 times. The Monte Carlo's Kd from 20 to 40 m is 0.980 to
+   0.987 times 0.3082. So the gap holds: from the same IOPs jerlov's
+   K_inf is 1.7 percent below the page's in the scattering water and 0.8
+   percent in the absorbing one, two independent methods agreeing; the
+   backscattering fraction explains about a third of it. Recorded in
+   OPEN_QUESTIONS.md, question 4.
+4. The surface: the engine's light just below is 0.938995146 of Ed in air
+   and the reflected 0.061004855, Fresnel's at 60 degrees to 1e-9. Fresnel
+   averaged over solid angle from 55 to 65 degrees gives Eu in air
+   0.063214 (1.00008 times the page's) and Ed just below 0.936786
+   (0.99985 times). Seen too, not a check: dividing by the quads' mean
+   cosines (0.49810 for 55 to 65 degrees in air, 0.76313 for 35 to 45 in
+   water, where the refracted 40.26 degrees lies) gives Eou in air
+   0.126912 and Eod just below 1.227558, 1.00009 and 0.99988 times the
+   page's. HydroLight's surface values are Fresnel's averaged over the
+   quad the sun is put in; jerlov's sun is a point, 3.6 percent less
+   reflected at 60 degrees.

@@ -99,7 +99,8 @@ def test_the_ratios_to_the_page_are_recorded():
 def test_the_surface(tool):
     # check 4
     rows = {r["quantity"]: r for r in _rows("surface.csv")}
-    fresh = {r["quantity"]: r for r in tool.surface_rows()}
+    fresh = {r["quantity"]: {k: str(v) for k, v in r.items()}
+             for r in tool.surface_rows()}
     assert rows == fresh
     assert float(rows["ed_below"]["engine"]) == pytest.approx(0.938995,
                                                               abs=1e-6)

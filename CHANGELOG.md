@@ -4,6 +4,29 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.40.1 — 2026-12-04
+
+The Ocean Optics Web Book's HydroLight runs beside jerlov (DECISIONS.md
+section 159). The package does not change.
+
+**New.** `tools/webbook_check.py` and `examples/data/webbook/`. Of the Web
+Book's HydroLight runs, two state all their inputs: the "K functions"
+page's two waters (a = 0.2, b = 0.8 and a = 0.8, b = 0.2 per metre, the
+average-particle phase function) and the "Energy Conservation" page's
+Table 2 (the surface alone). The pages that rest on the Case 1 model or
+an unstated sky are listed with what they leave out.
+
+**Found.** From the same IOPs jerlov's K_inf is 0.30292 and 0.86155 per
+metre, 1.7 and 0.8 percent below the page's 0.3082 and 0.8681. Two
+independent methods give it: the asymptotic radiance solved as an
+eigenvalue problem, and the Monte Carlo's Kd between 20 and 40 m, within
+0.5 percent of each other. The backscattering fraction usually quoted
+for the phase function (0.0183, not the 0.0178 of Mobley et al.'s 1993
+table) closes about a third of the gap; the rest is open (OPEN_QUESTIONS.md,
+question 4). At the surface, HydroLight's values are Fresnel's averaged
+over the 10 degree quad the sun is put in, to 0.015 percent; jerlov's sun
+is a point, reflected 3.6 percent less at 60 degrees.
+
 ## 1.40.0 — 2026-12-04
 
 Raman scattering with polarisation (DECISIONS.md section 158). No shipped
