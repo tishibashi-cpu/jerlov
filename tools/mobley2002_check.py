@@ -33,6 +33,7 @@ from mobley1993_benchmark import TABLE2, TABLE2_MISPRINT  # noqa: E402
 from shallow_rrs_mc import average_particle_table  # noqa: E402
 
 import jerlov  # noqa: E402
+from jerlov._data import trapezoid  # noqa: E402
 
 FF = jerlov.fournier_forand(refractive_index=1.10, junge_slope=3.5835)
 OTHG_G = 0.9185
@@ -160,7 +161,7 @@ def rms(f1, f2, lo: float, hi: float, sine: bool, n: int = 20001) -> float:
     d = (b1 - b2) / ((b1 + b2) / 2)
     if sine:
         d = d * np.sin(r)
-    return 100 * math.sqrt(float(np.trapezoid(d * d, r)) / (r[-1] - r[0]))
+    return 100 * math.sqrt(float(trapezoid(d * d, r)) / (r[-1] - r[0]))
 
 
 def backscatter(f) -> float:
@@ -168,7 +169,7 @@ def backscatter(f) -> float:
     r = np.radians(psi)
     w = 2 * math.pi * np.sin(r) * f(psi)
     back = psi >= 90.0
-    return float(np.trapezoid(w[back], r[back]) / np.trapezoid(w, r))
+    return float(trapezoid(w[back], r[back]) / trapezoid(w, r))
 
 
 def rows() -> list[dict]:
