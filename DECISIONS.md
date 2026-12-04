@@ -11802,5 +11802,5 @@ DECISIONS (this section and its result), the tool and CSVs, CHANGELOG
 NEXT_STEPS's list (the Web Book: done for what can be used). Tests read
 the CSVs as section 140's do.
 
-The user asked that this version's author be Claude (CLAUDE.md, an
-occasional version, 2026-12-04).
+This version's author is Claude: the user's standing instruction of
+2026-11-28 that an occasional version be Claude's (the last was 1.35.0).
