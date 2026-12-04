@@ -299,6 +299,13 @@ any run (DECISIONS.md section 94).
   on 1-degree bands it is a median 1.4 percent lower (DECISIONS.md
   section 162). The database's depth profiles said to have no inelastic
   scattering turned out to include Raman scattering (DATA.md section 57).
+- Deep in the red, where only Raman light is left in those runs, it
+  decays about 5 percent more slowly (median 0.948 of the Kd predicted)
+  than the light exciting it would by Walrafen's distribution of the
+  shift, which HydroLight's Technical Note 10 gives for version 5.1.4;
+  it decays as K_inf does at a shift of about 3630 per cm rather than
+  3384 (DECISIONS.md section 163). Which distribution, or which other
+  source, HydroLight 5.0 used is not stated.
 
 **What is not known.** Which of the remaining differences are HydroLight's
 average-particle phase function, its sun and its depth, and which the
@@ -313,8 +320,8 @@ whose own pure water exceeds Solonenko & Mobley's a or b there.
 and `examples/data/sm_closure/`; `tools/osoaa_sm_closure.py` and
 `examples/data/osoaa_sm_closure/`; for the Web Book, DECISIONS.md section
 159, `tools/webbook_check.py` and `examples/data/webbook/`; for Loisel et
-al.'s database, section 162, `tools/loisel2023_check.py` and
-`examples/data/loisel2023/`.
+al.'s database, sections 162 and 163, `tools/loisel2023_check.py`,
+`tools/loisel2023_raman.py` and `examples/data/loisel2023/`.
 
 ## 5. Why does the shallow-water reflectance model miss two groups of runs?
 

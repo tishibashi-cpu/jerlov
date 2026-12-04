@@ -12185,3 +12185,23 @@ the shift at which K_inf equals HydroLight's Kd. No pass mark: what
 HydroLight 5.0 did with Raman light is not stated. OPEN_QUESTIONS.md
 question 4 gains the question. The tests check that the cells meet the
 rule and that this section states the CSV's medians.
+
+### Result (1.40.5), a report
+
+`examples/data/loisel2023/raman.csv`: 100 cells, 660 to 750 nm.
+
+- HydroLight's Kd over 45-50 m over the model's: median 0.9481 (5th to
+  95th percentile 0.9343 to 0.9681; 0.8154 to 0.9963), 2 within 1
+  percent. HydroLight's deep Raman light decays about 5 percent more
+  slowly than Walrafen's distribution, b_R ~ lambda'^-5.5, the file's
+  Ed(0+) and jerlov's K_inf predict.
+- The shift at which K_inf equals HydroLight's Kd: median 3630 per cm
+  (3080 to 3860) against Walrafen's mean 3384. In 7 cells (660 to 670
+  nm) HydroLight's Kd is below K_inf at every shift from 2900 to 4000 per
+  cm (by 0.3 to 3 percent), which no light in that band can do.
+- Not settled here: whether HydroLight 5.0 used another distribution of
+  the shift (or a wider band), or a source not in the model (Raman light
+  scattered again, or excited by light beyond 4000 per cm). jerlov's
+  K_inf at these exciting wavelengths, 395 to 595 nm, was itself checked
+  against the same runs in section 162 (within 1 percent in 181 of 200).
+  OPEN_QUESTIONS.md question 4 records it.

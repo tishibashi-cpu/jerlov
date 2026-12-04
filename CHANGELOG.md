@@ -4,6 +4,25 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.40.5 — 2026-12-04
+
+Raman light deep in Loisel et al.'s (2023) HydroLight runs (DECISIONS.md
+section 163): a report, with no pass mark. The package does not change.
+
+**New.** `tools/loisel2023_raman.py` and `examples/data/loisel2023/raman.csv`.
+Where only Raman light is left (660 to 750 nm, 40 to 50 m), HydroLight's
+Kd is set beside the decay its exciting light predicts: Walrafen's
+distribution of the shift (HydroLight Technical Note 10), b_R ~
+lambda'^-5.5 and K_inf from 1.40.4's band method. The amount of Raman
+light is not compared: the database used HydroLight 5.0, whose Raman
+settings are not stated, and its sky is HydroLight's own.
+
+**Found.** In 100 cells HydroLight's deep Raman light decays about 5
+percent more slowly than predicted (median 0.948), as if excited at a
+shift of about 3630 per cm rather than Walrafen's mean 3384; in 7 cells
+more slowly than any light in the band could. The cause is open
+(OPEN_QUESTIONS.md, question 4).
+
 ## 1.40.4 — 2026-12-04
 
 K_inf against Loisel et al.'s (2023) HydroLight database (DECISIONS.md
