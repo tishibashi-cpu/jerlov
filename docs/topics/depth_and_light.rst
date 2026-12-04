@@ -165,7 +165,13 @@ whether the absorption at the shorter wavelength already counts the Raman
 loss are all required. The package ships no Raman coefficient: the
 published values at 488 nm differ by 12 percent (DATA.md section 56). It
 was checked against Mobley et al.'s (1993) Raman problem (DECISIONS.md
-sections 153 and 156).
+sections 153 and 156). Since 1.40.0 it carries the Stokes vectors too,
+with ``polarisation=`` the particles' :class:`~jerlov.ScatteringMatrix` as
+:func:`~jerlov.monte_carlo_light_field` takes it: the Raman scattering
+matrix is Kattawar & Xu's (1994), which is pure water's form with the
+depolarisation ratio the function already takes (DECISIONS.md section
+158). Leaving ``polarisation`` out takes the scalar equation with a
+FutureWarning.
 
 Under a wavy surface the light flickers. Two field studies that give it only
 in figures are shipped as values read off those figures, each with its
