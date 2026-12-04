@@ -12205,3 +12205,91 @@ rule and that this section states the CSV's medians.
   K_inf at these exciting wavelengths, 395 to 595 nm, was itself checked
   against the same runs in section 162 (within 1 percent in 181 of 200).
   OPEN_QUESTIONS.md question 4 records it.
+
+## 164. Stratified water: problem 3 of Mobley et al. (1993) by a Monte Carlo in tools (1.40.6): the plan
+
+Section 140 left problem 3 (stratified water) of Mobley et al. (1993),
+Appl. Opt. 32, 7484-7504, doi:10.1364/AO.32.007484, unposed, the
+package's engine having one homogeneous water. Water that varies with
+depth is the first item of the order NEXT_STEPS.md keeps for what
+HydroLight and OSOAA do and jerlov does not (layers, Mie, the top of the
+atmosphere, a deterministic solver). The user chose on 2026-12-04, of
+three ways (a new argument of `monte_carlo_light_field`, a new function,
+or a tool first), the tool first, as with Raman scattering (1.38.2 in
+tools, 1.39.0 in the package): a Monte Carlo for water that varies with
+depth in `tools/`, checked against problem 3. The package does not
+change; whether and how the package takes layers is decided later, in a
+section of its own, with this tool to check it against. The user gave
+the paper again (not shipped).
+
+### The problem, as posed (p. 7492, read from the page image)
+
+The particles' absorption and scattering, Eq. (6): a_p = 0.04 C^0.602
+and b_p = 0.33 C^0.620 per metre (C in mg m-3, at 500 nm). The pigment,
+Eq. (7a): C(z) = C0 + h / (s sqrt(2 pi)) exp[-(1/2)((z - z_max) / s)^2],
+with C0 = 0.2 mg m-3, s = 9 m, z_max = 17 m and h = 144 mg m-2, Eqs. (7b)
+to (7e). Pure sea water, Eq. (8): a_w = 0.0257 and b_w = 0.0029 per
+metre. The phase function, Eq. (5) (p. 7491), b_w / b times the
+Rayleigh function of Eq. (3), 3 (1 + cos^2 psi) / (16 pi), plus b_p / b
+times Table 2's particle function (section 140's table, its misprint at
+0.50119 degree interpolated as there). Common to the problems (Table 3,
+p. 7493): a flat surface, n = 1.340, no sky, the sun at 60 degrees,
+infinitely deep water; Table 5 (p. 7496) gives the mean over six models
+(N = 6) of Ed, Eou and Lu at 5, 25 and 60 m, per 1 W m-2 nm-1 on a
+plane normal to the sun, with s/x:
+
+- 5 m: 2.30e-1, 4.34e-2, 3.13e-3 (s/x 0.006, 0.025, 0.054)
+- 25 m: 1.62e-3, 2.86e-4, 2.12e-5 (0.028, 0.038, 0.061)
+- 60 m: 5.23e-5, 5.13e-6, 3.57e-7 (0.071, 0.036, 0.434)
+
+The text (p. 7497) adds that "the 1% irradiance level is now at
+approximately z = 21 m", read from Fig. 4.
+
+### The method
+
+`tools/mobley1993_stratified.py`. The profile is not cut into layers.
+Free paths are drawn with the largest c anywhere (1.2145 per metre, near
+17 m), and a path's end is a real collision with probability c(z) / c_max,
+else the photon goes on unchanged: the null-collision (delta-tracking)
+method, exact for any profile. At a real collision the weight is
+multiplied by b(z) / c(z), and the phase function is the water's with
+probability b_w / b(z), else the particles'. Ed counts the weight crossing
+a depth downwards, Eou the path length of upward light within 0.1 m of
+it, and Lu is a collision estimator, as in the engine (sections 140 and
+144), its attenuation exp(-(tau(z) - tau(depth))) with the optical depth
+tau tabulated on a 1 mm grid. The surface, the phase function tables,
+the roulette and the turning are the engine's (`jerlov.monte_carlo`'s
+private helpers); the transport loop is the tool's. 100 000 photons in
+each of 10 batches, seed 1641.
+
+### Checks and the measure, set now
+
+1. The tool's own transport: on homogeneous water (h = 0, C = C0 at
+   every depth) with c_max doubled, so that about half the collisions
+   drawn are null, the tool's Ed, Eou and Lu at 5, 25 and 60 m agree with
+   the package's engine on the same water and phase functions within
+   three combined standard errors, in all 9 entries
+   (`examples/data/mobley1993/stratified_check.csv`).
+2. Problem 3, section 140's measure: an entry agrees if |x - mean| <=
+   2 s + 3 SE + 0.005 mean, s from Table 5's s/x. The tool reproduces the
+   published solution if at least 8 of the 9 entries agree (90 percent
+   of 9 rounds to 8). Every entry is recorded, agreeing or not
+   (`examples/data/mobley1993/stratified.csv`).
+3. A report, no pass mark: the depth where Ed falls to 1 percent of Ed
+   just below the surface, log-linear between 19 and 23 m, beside the
+   paper's "approximately 21 m".
+
+### Computed while planning
+
+A trial of 10 000 photons in 3 batches, to see that the tool runs (2
+seconds): problem 3's Ed at 60 m 5.85e-5 against Table 5's 5.23e-5 (1.12
+times, within s/x 0.071 doubled); the other eight within 7 percent; the
+1 percent level at 20.6 m. Check 1 with 20 000 photons in 4 batches:
+every entry within 1.5 combined standard errors but Eou at 25 m
+(2.2). These are not the results; the runs below are.
+
+### Documents
+
+CHANGELOG; `tools/mobley1993_benchmark.py`'s note on problem 3;
+DATA.md section 53 gains a sentence (problem 3 now posed); NEXT_STEPS
+(outside the repository). No shipped value changes: 1.40.6.
