@@ -4,6 +4,29 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.40.6 — 2026-12-05
+
+Stratified water: problem 3 of Mobley et al. (1993) by a Monte Carlo in
+tools (DECISIONS.md section 164). The package does not change; no
+shipped value changed.
+
+**New.** `tools/mobley1993_stratified.py`, a Monte Carlo for water whose
+absorption, scattering and phase function vary continuously with depth.
+The profile is not cut into layers: free paths are drawn with the
+largest c anywhere, and a path's end is a real collision with
+probability c(z) / c_max (null collisions). Its runs are
+`examples/data/mobley1993/stratified.csv` and
+`examples/data/mobley1993/stratified_check.csv`.
+
+**Found.** Problem 3 (a chlorophyll maximum at 17 m, Eqs. 6 to 8 of the
+paper) agrees with the six models' mean in all 9 of Table 5's entries
+(Ed, Eou and Lu at 5, 25 and 60 m) by section 140's measure; Ed falls to
+1 percent of its value just below the surface at 20.61 m, where the
+paper reads about 21 m. On homogeneous water, with half the collisions
+drawn null, the tool agrees with the package's engine in all 9 entries
+within three standard errors. Whether the package should take layers is
+left for later.
+
 ## 1.40.5 — 2026-12-04
 
 Raman light deep in Loisel et al.'s (2023) HydroLight runs (DECISIONS.md

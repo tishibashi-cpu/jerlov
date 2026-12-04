@@ -3396,6 +3396,14 @@ no correction; MC3's Ed just below the surface is 7 percent below the
 other three codes'. Problems 3 (stratified water) and 4 (an atmosphere)
 remain unposed.
 
+**Problem 3 (stratified water, 1.40.6, DECISIONS.md section 164).**
+`tools/mobley1993_stratified.py`, a Monte Carlo whose water varies
+continuously with depth by Eqs. (6) to (8), agrees with all nine of Table
+5's entries for it by the same measure
+(`examples/data/mobley1993/stratified.csv`). Its inputs are complete on
+pp. 7491-7493, and none needs correcting beyond Table 2's misprint
+above. Problem 4 (an atmosphere) remains unposed.
+
 
 ## 54. Copying errors in Chowdhary et al.'s (2020) testbed supplement (confirmed)
 
