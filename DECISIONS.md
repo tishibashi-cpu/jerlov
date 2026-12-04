@@ -12131,3 +12131,57 @@ HydroLight's quads is within 1 percent of HydroLight's deep Kd in nine of
 ten; the median 0.4 percent above it is not explained (the sky, which
 does not reach K_inf, cannot be it; HydroLight's own FF tables and its
 pure water phase function are candidates, not checked).
+
+## 163. Raman light deep in Loisel et al.'s (2023) HydroLight runs (1.40.5): the plan, a report
+
+Section 162 found the database's depth profiles to be Raman runs. The
+user chose on 2026-12-04 to compare Raman light with them next; then,
+with the result below, to record it as a report with no pass mark. The
+package does not change.
+
+### What can and cannot be posed
+
+HydroLight's Raman defaults are stated for version 5.1.4 in its Technical
+Note 10 (Mobley, the copy on the University of Maine's course site, not
+shipped): b_R(488) = 2.6e-4 per metre, b_R(lambda') = b_R(488)(488 /
+lambda')^5.5, and the wavenumber shift distributed as Walrafen's four
+Gaussians (L&W Table 5.3: weights 0.41, 0.39, 0.10, 0.10; centres 3250,
+3425, 3530, 3625 per cm; full widths 210, 175, 140, 140). The note says
+5.1.4 was the first version to let the user choose the wavelength
+dependence, "with a few other internal changes to improve the Raman
+calculations"; the database used version 5.0, whose settings were not
+found. And the sky is HydroLight's own. So the amount of Raman light is
+not posed (not compared with `monte_carlo_raman_light_field`). Its decay
+with depth is: deep in the red, where only Raman light is left (Kd below
+a, which elastic light cannot reach), Ed decays as the light exciting it
+does, which does not depend on b_R's size or the sky.
+
+### The model
+
+Raman light at lambda from the shift kappa comes from lambda' = 1/(1/lambda
++ kappa); deep down that light decays as exp(-K_inf(lambda') z), and the
+Raman light it feeds as the same, weighted by f_R(kappa) b_R(lambda')
+Ed(0+, lambda') / (K_inf(lambda) - K_inf(lambda')). Summed over kappa from
+2900 to 4000 per cm in steps of 10, the predicted Kd over 45-50 m is
+ln(R(45) / R(50)) / 5. K_inf is section 162's (HydroLight's quads), with
+the IOPs interpolated linearly between the files' 5 nm. Ed(0+) is the
+file's. b_R's size cancels.
+
+### Computed while planning (25 cells, seed 163)
+
+Cells of the sun-0 profile file where HydroLight's Kd over 40-45 and 45-50
+m agree within 0.2 percent and is below 0.8 a: 660 to 715 nm.
+HydroLight's Kd over the model's: median 0.950 (0.935 to 0.992), 1 of 25
+within 1 percent; the exponent 4.8 instead of 5.5 changes the prediction
+by less than 0.1 percent. HydroLight's Kd equals K_inf at a shift of a
+median 3625 per cm (3430 to 3750), against Walrafen's mean 3384.
+
+### What will be reported
+
+`tools/loisel2023_raman.py` and `examples/data/loisel2023/raman.csv`: 100
+cells drawn by the same rule (seed 163), with HydroLight's Kd, the model's,
+K_inf at shifts 3250, 3384 and 3625, the smallest K_inf over the band, and
+the shift at which K_inf equals HydroLight's Kd. No pass mark: what
+HydroLight 5.0 did with Raman light is not stated. OPEN_QUESTIONS.md
+question 4 gains the question. The tests check that the cells meet the
+rule and that this section states the CSV's medians.
