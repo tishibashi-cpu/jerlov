@@ -1,0 +1,187 @@
+range,first,second,sine,petzold,computed,printed
+5-90,FF,OTHG,0,,29.03,28.9
+5-90,FF,OTHG,1,,14.33,14.4
+5-90,FF,Haltrin,0,,103.70,103.6
+5-90,FF,Haltrin,1,,79.17,79.4
+5-90,OTHG,Haltrin,0,,121.02,120.9
+5-90,OTHG,Haltrin,1,,88.36,88.6
+5-90,Petzold,Flat back,0,"1993 Table 2, log-log linear",0.00,6.2
+5-90,Petzold,Flat back,1,"1993 Table 2, log-log linear",0.00,6.2
+5-90,Petzold,FF,0,"1993 Table 2, log-log linear",13.67,15.9
+5-90,Petzold,FF,1,"1993 Table 2, log-log linear",8.48,9.3
+5-90,Petzold,OTHG,0,"1993 Table 2, log-log linear",20.68,18.3
+5-90,Petzold,OTHG,1,"1993 Table 2, log-log linear",7.78,7.1
+5-90,Petzold,Haltrin,0,"1993 Table 2, log-log linear",112.08,113.4
+5-90,Petzold,Haltrin,1,"1993 Table 2, log-log linear",84.12,84.8
+5-90,Flat back,FF,0,"1993 Table 2, log-log linear",13.67,17.3
+5-90,Flat back,FF,1,"1993 Table 2, log-log linear",8.48,11.2
+5-90,Flat back,OTHG,0,"1993 Table 2, log-log linear",20.68,19.9
+5-90,Flat back,OTHG,1,"1993 Table 2, log-log linear",7.78,11.0
+5-90,Flat back,Haltrin,0,"1993 Table 2, log-log linear",112.08,112.9
+5-90,Flat back,Haltrin,1,"1993 Table 2, log-log linear",84.12,89.9
+5-90,Petzold,Flat back,0,"1993 Table 2, log-log cubic",0.00,6.2
+5-90,Petzold,Flat back,1,"1993 Table 2, log-log cubic",0.00,6.2
+5-90,Petzold,FF,0,"1993 Table 2, log-log cubic",13.79,15.9
+5-90,Petzold,FF,1,"1993 Table 2, log-log cubic",8.51,9.3
+5-90,Petzold,OTHG,0,"1993 Table 2, log-log cubic",20.53,18.3
+5-90,Petzold,OTHG,1,"1993 Table 2, log-log cubic",7.78,7.1
+5-90,Petzold,Haltrin,0,"1993 Table 2, log-log cubic",112.15,113.4
+5-90,Petzold,Haltrin,1,"1993 Table 2, log-log cubic",84.12,84.8
+5-90,Flat back,FF,0,"1993 Table 2, log-log cubic",13.79,17.3
+5-90,Flat back,FF,1,"1993 Table 2, log-log cubic",8.51,11.2
+5-90,Flat back,OTHG,0,"1993 Table 2, log-log cubic",20.53,19.9
+5-90,Flat back,OTHG,1,"1993 Table 2, log-log cubic",7.78,11.0
+5-90,Flat back,Haltrin,0,"1993 Table 2, log-log cubic",112.15,112.9
+5-90,Flat back,Haltrin,1,"1993 Table 2, log-log cubic",84.12,89.9
+5-90,Petzold,Flat back,0,"Web Book, log-log linear",0.00,6.2
+5-90,Petzold,Flat back,1,"Web Book, log-log linear",0.00,6.2
+5-90,Petzold,FF,0,"Web Book, log-log linear",14.18,15.9
+5-90,Petzold,FF,1,"Web Book, log-log linear",8.83,9.3
+5-90,Petzold,OTHG,0,"Web Book, log-log linear",20.29,18.3
+5-90,Petzold,OTHG,1,"Web Book, log-log linear",7.48,7.1
+5-90,Petzold,Haltrin,0,"Web Book, log-log linear",112.45,113.4
+5-90,Petzold,Haltrin,1,"Web Book, log-log linear",84.37,84.8
+5-90,Flat back,FF,0,"Web Book, log-log linear",14.18,17.3
+5-90,Flat back,FF,1,"Web Book, log-log linear",8.83,11.2
+5-90,Flat back,OTHG,0,"Web Book, log-log linear",20.29,19.9
+5-90,Flat back,OTHG,1,"Web Book, log-log linear",7.48,11.0
+5-90,Flat back,Haltrin,0,"Web Book, log-log linear",112.45,112.9
+5-90,Flat back,Haltrin,1,"Web Book, log-log linear",84.37,89.9
+5-90,Petzold,Flat back,0,"Web Book, log-log cubic",0.00,6.2
+5-90,Petzold,Flat back,1,"Web Book, log-log cubic",0.00,6.2
+5-90,Petzold,FF,0,"Web Book, log-log cubic",14.30,15.9
+5-90,Petzold,FF,1,"Web Book, log-log cubic",8.86,9.3
+5-90,Petzold,OTHG,0,"Web Book, log-log cubic",20.13,18.3
+5-90,Petzold,OTHG,1,"Web Book, log-log cubic",7.48,7.1
+5-90,Petzold,Haltrin,0,"Web Book, log-log cubic",112.52,113.4
+5-90,Petzold,Haltrin,1,"Web Book, log-log cubic",84.37,84.8
+5-90,Flat back,FF,0,"Web Book, log-log cubic",14.30,17.3
+5-90,Flat back,FF,1,"Web Book, log-log cubic",8.86,11.2
+5-90,Flat back,OTHG,0,"Web Book, log-log cubic",20.13,19.9
+5-90,Flat back,OTHG,1,"Web Book, log-log cubic",7.48,11.0
+5-90,Flat back,Haltrin,0,"Web Book, log-log cubic",112.52,112.9
+5-90,Flat back,Haltrin,1,"Web Book, log-log cubic",84.37,89.9
+90-180,FF,OTHG,0,,27.36,27.6
+90-180,FF,OTHG,1,,11.49,11.4
+90-180,FF,Haltrin,0,,86.98,87.9
+90-180,FF,Haltrin,1,,49.30,49.1
+90-180,OTHG,Haltrin,0,,101.33,102.3
+90-180,OTHG,Haltrin,1,,56.68,56.4
+90-180,Petzold,Flat back,0,"1993 Table 2, log-log linear",15.54,15.5
+90-180,Petzold,Flat back,1,"1993 Table 2, log-log linear",12.16,12.1
+90-180,Petzold,FF,0,"1993 Table 2, log-log linear",6.41,6.4
+90-180,Petzold,FF,1,"1993 Table 2, log-log linear",3.40,3.4
+90-180,Petzold,OTHG,0,"1993 Table 2, log-log linear",26.60,26.1
+90-180,Petzold,OTHG,1,"1993 Table 2, log-log linear",9.09,9.0
+90-180,Petzold,Haltrin,0,"1993 Table 2, log-log linear",87.98,88.8
+90-180,Petzold,Haltrin,1,"1993 Table 2, log-log linear",50.68,50.6
+90-180,Flat back,FF,0,"1993 Table 2, log-log linear",11.64,11.7
+90-180,Flat back,FF,1,"1993 Table 2, log-log linear",10.25,10.2
+90-180,Flat back,OTHG,0,"1993 Table 2, log-log linear",34.41,34.7
+90-180,Flat back,OTHG,1,"1993 Table 2, log-log linear",19.59,19.5
+90-180,Flat back,Haltrin,0,"1993 Table 2, log-log linear",84.30,85.3
+90-180,Flat back,Haltrin,1,"1993 Table 2, log-log linear",45.99,45.9
+90-180,Petzold,Flat back,0,"1993 Table 2, log-log cubic",15.58,15.5
+90-180,Petzold,Flat back,1,"1993 Table 2, log-log cubic",12.15,12.1
+90-180,Petzold,FF,0,"1993 Table 2, log-log cubic",6.50,6.4
+90-180,Petzold,FF,1,"1993 Table 2, log-log cubic",3.44,3.4
+90-180,Petzold,OTHG,0,"1993 Table 2, log-log cubic",26.62,26.1
+90-180,Petzold,OTHG,1,"1993 Table 2, log-log cubic",9.11,9.0
+90-180,Petzold,Haltrin,0,"1993 Table 2, log-log cubic",87.96,88.8
+90-180,Petzold,Haltrin,1,"1993 Table 2, log-log cubic",50.64,50.6
+90-180,Flat back,FF,0,"1993 Table 2, log-log cubic",11.64,11.7
+90-180,Flat back,FF,1,"1993 Table 2, log-log cubic",10.25,10.2
+90-180,Flat back,OTHG,0,"1993 Table 2, log-log cubic",34.41,34.7
+90-180,Flat back,OTHG,1,"1993 Table 2, log-log cubic",19.59,19.5
+90-180,Flat back,Haltrin,0,"1993 Table 2, log-log cubic",84.30,85.3
+90-180,Flat back,Haltrin,1,"1993 Table 2, log-log cubic",45.99,45.9
+90-180,Petzold,Flat back,0,"Web Book, log-log linear",15.64,15.5
+90-180,Petzold,Flat back,1,"Web Book, log-log linear",12.26,12.1
+90-180,Petzold,FF,0,"Web Book, log-log linear",6.48,6.4
+90-180,Petzold,FF,1,"Web Book, log-log linear",3.48,3.4
+90-180,Petzold,OTHG,0,"Web Book, log-log linear",26.53,26.1
+90-180,Petzold,OTHG,1,"Web Book, log-log linear",8.97,9.0
+90-180,Petzold,Haltrin,0,"Web Book, log-log linear",88.07,88.8
+90-180,Petzold,Haltrin,1,"Web Book, log-log linear",50.80,50.6
+90-180,Flat back,FF,0,"Web Book, log-log linear",11.64,11.7
+90-180,Flat back,FF,1,"Web Book, log-log linear",10.25,10.2
+90-180,Flat back,OTHG,0,"Web Book, log-log linear",34.41,34.7
+90-180,Flat back,OTHG,1,"Web Book, log-log linear",19.59,19.5
+90-180,Flat back,Haltrin,0,"Web Book, log-log linear",84.30,85.3
+90-180,Flat back,Haltrin,1,"Web Book, log-log linear",45.99,45.9
+90-180,Petzold,Flat back,0,"Web Book, log-log cubic",15.68,15.5
+90-180,Petzold,Flat back,1,"Web Book, log-log cubic",12.26,12.1
+90-180,Petzold,FF,0,"Web Book, log-log cubic",6.57,6.4
+90-180,Petzold,FF,1,"Web Book, log-log cubic",3.52,3.4
+90-180,Petzold,OTHG,0,"Web Book, log-log cubic",26.54,26.1
+90-180,Petzold,OTHG,1,"Web Book, log-log cubic",8.99,9.0
+90-180,Petzold,Haltrin,0,"Web Book, log-log cubic",88.06,88.8
+90-180,Petzold,Haltrin,1,"Web Book, log-log cubic",50.77,50.6
+90-180,Flat back,FF,0,"Web Book, log-log cubic",11.64,11.7
+90-180,Flat back,FF,1,"Web Book, log-log cubic",10.25,10.2
+90-180,Flat back,OTHG,0,"Web Book, log-log cubic",34.41,34.7
+90-180,Flat back,OTHG,1,"Web Book, log-log cubic",19.59,19.5
+90-180,Flat back,Haltrin,0,"Web Book, log-log cubic",84.30,85.3
+90-180,Flat back,Haltrin,1,"Web Book, log-log cubic",45.99,45.9
+5-180,FF,OTHG,0,,28.18,28.3
+5-180,FF,OTHG,1,,12.95,12.9
+5-180,FF,Haltrin,0,,95.47,95.9
+5-180,FF,Haltrin,1,,65.53,65.4
+5-180,OTHG,Haltrin,0,,111.33,111.7
+5-180,OTHG,Haltrin,1,,73.78,73.6
+5-180,Petzold,Flat back,0,"1993 Table 2, log-log linear",11.14,11.7
+5-180,Petzold,Flat back,1,"1993 Table 2, log-log linear",8.72,9.4
+5-180,Petzold,FF,0,"1993 Table 2, log-log linear",10.57,12.0
+5-180,Petzold,FF,1,"1993 Table 2, log-log linear",6.40,7.0
+5-180,Petzold,OTHG,0,"1993 Table 2, log-log linear",23.91,23.3
+5-180,Petzold,OTHG,1,"1993 Table 2, log-log linear",8.48,8.1
+5-180,Petzold,Haltrin,0,"1993 Table 2, log-log linear",100.41,101.5
+5-180,Petzold,Haltrin,1,"1993 Table 2, log-log linear",68.98,69.2
+5-180,Flat back,FF,0,"1993 Table 2, log-log linear",12.66,14.5
+5-180,Flat back,FF,1,"1993 Table 2, log-log linear",9.43,10.4
+5-180,Flat back,OTHG,0,"1993 Table 2, log-log linear",28.58,28.4
+5-180,Flat back,OTHG,1,"1993 Table 2, log-log linear",15.06,15.6
+5-180,Flat back,Haltrin,0,"1993 Table 2, log-log linear",98.77,99.8
+5-180,Flat back,Haltrin,1,"1993 Table 2, log-log linear",67.26,67.1
+5-180,Petzold,Flat back,0,"1993 Table 2, log-log cubic",11.17,11.7
+5-180,Petzold,Flat back,1,"1993 Table 2, log-log cubic",8.72,9.4
+5-180,Petzold,FF,0,"1993 Table 2, log-log cubic",10.68,12.0
+5-180,Petzold,FF,1,"1993 Table 2, log-log cubic",6.42,7.0
+5-180,Petzold,OTHG,0,"1993 Table 2, log-log cubic",23.86,23.3
+5-180,Petzold,OTHG,1,"1993 Table 2, log-log cubic",8.49,8.1
+5-180,Petzold,Haltrin,0,"1993 Table 2, log-log cubic",100.44,101.5
+5-180,Petzold,Haltrin,1,"1993 Table 2, log-log cubic",68.96,69.2
+5-180,Flat back,FF,0,"1993 Table 2, log-log cubic",12.73,14.5
+5-180,Flat back,FF,1,"1993 Table 2, log-log cubic",9.45,10.4
+5-180,Flat back,OTHG,0,"1993 Table 2, log-log cubic",28.53,28.4
+5-180,Flat back,OTHG,1,"1993 Table 2, log-log cubic",15.06,15.6
+5-180,Flat back,Haltrin,0,"1993 Table 2, log-log cubic",98.81,99.8
+5-180,Flat back,Haltrin,1,"1993 Table 2, log-log cubic",67.27,67.1
+5-180,Petzold,Flat back,0,"Web Book, log-log linear",11.22,11.7
+5-180,Petzold,Flat back,1,"Web Book, log-log linear",8.79,9.4
+5-180,Petzold,FF,0,"Web Book, log-log linear",10.92,12.0
+5-180,Petzold,FF,1,"Web Book, log-log linear",6.64,7.0
+5-180,Petzold,OTHG,0,"Web Book, log-log linear",23.70,23.3
+5-180,Petzold,OTHG,1,"Web Book, log-log linear",8.28,8.1
+5-180,Petzold,Haltrin,0,"Web Book, log-log linear",100.66,101.5
+5-180,Petzold,Haltrin,1,"Web Book, log-log linear",69.17,69.2
+5-180,Flat back,FF,0,"Web Book, log-log linear",12.93,14.5
+5-180,Flat back,FF,1,"Web Book, log-log linear",9.59,10.4
+5-180,Flat back,OTHG,0,"Web Book, log-log linear",28.44,28.4
+5-180,Flat back,OTHG,1,"Web Book, log-log linear",14.98,15.6
+5-180,Flat back,Haltrin,0,"Web Book, log-log linear",98.98,99.8
+5-180,Flat back,Haltrin,1,"Web Book, log-log linear",67.42,67.1
+5-180,Petzold,Flat back,0,"Web Book, log-log cubic",11.25,11.7
+5-180,Petzold,Flat back,1,"Web Book, log-log cubic",8.79,9.4
+5-180,Petzold,FF,0,"Web Book, log-log cubic",11.03,12.0
+5-180,Petzold,FF,1,"Web Book, log-log cubic",6.67,7.0
+5-180,Petzold,OTHG,0,"Web Book, log-log cubic",23.65,23.3
+5-180,Petzold,OTHG,1,"Web Book, log-log cubic",8.29,8.1
+5-180,Petzold,Haltrin,0,"Web Book, log-log cubic",100.68,101.5
+5-180,Petzold,Haltrin,1,"Web Book, log-log cubic",69.16,69.2
+5-180,Flat back,FF,0,"Web Book, log-log cubic",13.00,14.5
+5-180,Flat back,FF,1,"Web Book, log-log cubic",9.60,10.4
+5-180,Flat back,OTHG,0,"Web Book, log-log cubic",28.39,28.4
+5-180,Flat back,OTHG,1,"Web Book, log-log cubic",14.98,15.6
+5-180,Flat back,Haltrin,0,"Web Book, log-log cubic",99.01,99.8
+5-180,Flat back,Haltrin,1,"Web Book, log-log cubic",67.42,67.1

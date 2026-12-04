@@ -3314,6 +3314,16 @@ Eqs. (7)-(8), p. 1042 (DECISIONS.md section 127). No table is shipped.
   ratio of 0.5 at any n; at mu = 3 it is 0/0. On the line, ratios from
   0.0001 to 0.5 (HydroLight's library, HydroLight 5.1 Technical
   Documentation, p. 22) take n from 1.021 to 1.318.
+- **Two readings, and the flat back (1.40.3, DECISIONS.md section 161).**
+  Eq. (5), Haltrin's two-term Henyey-Greenstein, with his relation for g2
+  as printed gives g2 = +0.692 for g1 = 0.9809, though the text says g2 is
+  negative; so written its backscatter fraction is 0.0053, not 0.0183.
+  With the second term at -g2 it is 0.01834 and the function 7.2 times
+  Petzold's at 180 degrees, as the text says. Eq. (6) reproduces Tables 1
+  to 3 with the sine inside the squared brace, as set. The tables' "flat
+  back" differs from Petzold's below 90 degrees (6.2 printed, 0 by the
+  stated definition). `tools/mobley2002_check.py` reproduces 14 of the 18
+  entries between the three analytic functions within 0.3.
 
 ## 53. A misprint in Mobley et al.'s (1993) Table 2, and the canonical problems (confirmed)
 

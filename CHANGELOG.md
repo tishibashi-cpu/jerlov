@@ -4,6 +4,26 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.40.3 — 2026-12-04
+
+Mobley et al.'s (2002) phase functions against one another (DECISIONS.md
+section 161). The package does not change.
+
+**New.** `tools/mobley2002_check.py` and `examples/data/mobley2002/rms.csv`:
+Tables 1 to 3 of Mobley, Sundman & Boss (2002), the rms differences
+between phase functions, from the package's `fournier_forand` (n = 1.10,
+mu = 3.5835), the one-term Henyey-Greenstein (g = 0.9185) and Haltrin's
+two-term (g1 = 0.9809). Their light-field figures rest on HydroLight's own
+sky model and are not used.
+
+**Found.** All three give the printed backscatter fraction 0.0183, Haltrin's
+only with its second term at -g2 (as printed, 0.0053). 14 of the 18
+printed differences between the three are reproduced within 0.3 (all with
+the sine, and all of FF against OTHG); four of Haltrin's without the sine
+are 0.4 to 1.0 off, for a reason not found. Eq. (6) is reproduced with the
+sine inside the squared brace. The tables' flat back is not the one
+described below 90 degrees (DATA.md section 52).
+
 ## 1.40.2 — 2026-12-04
 
 Why the Web Book's K_inf is above jerlov's (DECISIONS.md section 160).
