@@ -12198,7 +12198,7 @@ rule and that this section states the CSV's medians.
 - The shift at which K_inf equals HydroLight's Kd: median 3630 per cm
   (3080 to 3860) against Walrafen's mean 3384. In 7 cells (660 to 670
   nm) HydroLight's Kd is below K_inf at every shift from 2900 to 4000 per
-  cm (by 0.3 to 3 percent), which no light in that band can do.
+  cm (by 0.3 to 3.3 percent), which no light in that band can do.
 - Not settled here: whether HydroLight 5.0 used another distribution of
   the shift (or a wider band), or a source not in the model (Raman light
   scattered again, or excited by light beyond 4000 per cm). jerlov's
