@@ -4,6 +4,27 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.40.4 — 2026-12-04
+
+K_inf against Loisel et al.'s (2023) HydroLight database (DECISIONS.md
+section 162). The package does not change.
+
+**New.** `tools/loisel2023_check.py` and `examples/data/loisel2023/kinf.csv`.
+The database (CC0, 3320 sets of IOPs and HydroLight 5.0's output) is read
+from the user's copy, not shipped; the CSV keeps the IOPs of the 200 cells
+compared, so the tests recompute from it. Published closures with
+measurements (Tzortziou et al. 2006, Tonizzo et al. 2017) print no inputs,
+and their data were not found.
+
+**Found.** From the IOPs the files give and the phase functions the paper
+names, K_inf on HydroLight's quads is within 1 percent of HydroLight's Kd
+at 45-50 m in 181 of 200 waters (median 1.004 times); on 1-degree bands a
+median 1.4 percent lower, the quads' share as in 1.40.2. And the
+database's depth profiles labelled as having no inelastic scattering are
+runs with Raman scattering: two pairs of its files are byte for byte the
+same, and the third matches the Raman surface file (DATA.md section 57, a
+confirmed defect; 57 entries, 16 confirmed).
+
 ## 1.40.3 — 2026-12-04
 
 Mobley et al.'s (2002) phase functions against one another (DECISIONS.md

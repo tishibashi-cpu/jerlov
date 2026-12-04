@@ -12108,3 +12108,26 @@ quads over HydroLight's Kd (45-50 m) has a median 1.0042, 26 of 30 within
 with each cell's IOPs, so the tests recompute K_inf from the CSV without
 the database; DATA.md's new entry; CHANGELOG 1.40.4; NEXT_STEPS. The
 author is the default, T. Ishibashi.
+
+### Result (1.40.4)
+
+`tools/loisel2023_check.py`, `examples/data/loisel2023/kinf.csv` (200 cells,
+395 to 595 nm; 25,369 cells settled with an exciting wavelength in the
+files, drawn until 200 passed the Raman rule).
+
+1. The tool's MD5s pair 130 with 230 and 160 with 260, as Zenodo lists
+   them (DATA.md section 57, confirmed).
+2. K_inf on HydroLight's quads over HydroLight's Kd (45-50 m): median
+   1.0039, 181 of the 200 (90.5 percent) within 1 percent, 195 within 2,
+   all from 1.0006 to 1.0354 (5th to 95th percentile 1.0012 to 1.0146).
+   Both parts of the check hold.
+3. On 1-degree bands: median 0.9898 (5th to 95th percentile 0.9850 to
+   1.0028); the quads raise K_inf by a median factor of 1.0144, as in
+   section 160's two waters (1.0158 and 1.0077).
+
+So in 200 waters of a published HydroLight database, from the IOPs the
+files give and phase functions the paper names, jerlov's K_inf on
+HydroLight's quads is within 1 percent of HydroLight's deep Kd in nine of
+ten; the median 0.4 percent above it is not explained (the sky, which
+does not reach K_inf, cannot be it; HydroLight's own FF tables and its
+pure water phase function are candidates, not checked).
