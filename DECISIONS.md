@@ -11693,3 +11693,151 @@ The independent tool takes about 30 minutes per case in clear water and
 75 in turbid; the package's part of a case holds up to about 6 GB, so the
 tool runs at most two cases at once (`--case` runs one, `--merge` joins
 them).
+
+## 159. The Ocean Optics Web Book's HydroLight runs (1.40.1): the plan
+
+NEXT_STEPS's list of published HydroLight results to check against has
+Mobley et al. (1993) done (section 140) and the Ocean Optics Web Book's
+runs second. The user chose this on 2026-12-04. The package does not
+change: a tool, `tools/webbook_check.py`, and its CSVs in
+`examples/data/webbook/`.
+
+### The source and what in it can be used
+
+C. D. Mobley, Ocean Optics Web Book, https://www.oceanopticsbook.info,
+read 2026-12-04; each page says its contents are under the Creative
+Commons Attribution licence (2.0). Mobley wrote HydroLight. Pages with
+HydroLight runs were read for inputs stated in full and results given as
+numbers:
+
+- "K functions" (inherent-and-apparent-optical-properties/k-functions,
+  updated 2021-04-05): homogeneous, infinitely deep water with a = 0.2,
+  b = 0.8 per metre ("highly scattering") and a = 0.8, b = 0.2 ("highly
+  absorbing"), the "average-particle" (Petzold) phase function, a clear
+  sky, the sun at 40 degrees over a flat surface; K_inf = 0.3082 and
+  0.8681 per metre; "Kd is within 0.2% of K_inf by 30 m depth". K_inf
+  depends only on the IOPs, so the sky model and the wavelength the page
+  does not state do not matter for it. Used.
+- "Energy Conservation" (radiative-transfer-theory/level-2/
+  energy-conservation, 2021-05-05), Table 2: a = 0.1, b = 0, the sun at
+  60 degrees in a black sky, a flat surface, n = 1.34, Ed = 1 in air:
+  Eu in air 0.063209, Eou in air 0.12690, Ed just below 0.93693, Eod
+  just below 1.2277. Used.
+- Not used, and why: the same page's Table 1 and "Gershun's Law" (a =
+  0.1, b = 0.4, the average-particle phase function, sun 60 degrees, wind
+  5 m/s: the irradiances depend on HydroLight's clear-sky model, which
+  the page does not give); its Tables 3 and 4 ("heavily overcast", not
+  given); "The Asymptotic Radiance Distribution" (a and b from the Case 1
+  model, the phase function not named); "The Single-Scattering
+  Approximation" and "The Quasi-Single-Scattering Approximation" (only
+  the albedo given, results as figures); "Reflectances" (the Case 1
+  model, figures).
+
+The average-particle phase function is taken as Mobley et al.'s (1993)
+Table 2, as section 140 read it (`tools/mobley1993_benchmark.py`), for
+all of b, as their problem 2 did; the page does not say whether
+HydroLight's run split b into water and particles. Normalised as section
+140 prescribes, its backscattering fraction is 0.01782; the value usually
+quoted for it is 0.0183.
+
+### Computed while planning
+
+The package's engine (`_simulate`, as section 140's tool calls it), sun
+40 degrees, flat, 10 batches of 500,000 photons: in the highly scattering
+water Kd over each 5 m from 5 to 50 m is 0.3025 to 0.3057 (standard
+errors 0.0001 to 0.0024), flat with depth; 1.0 to 1.8 percent below the
+page's 0.3082, by about 10 standard errors from 20 to 40 m. In the highly
+absorbing water the direct beam still dominates where photons remain
+(Kd 0.93 to 0.96 from 2 to 10 m), and beyond about 12 m too few are left,
+so the Monte Carlo cannot reach K_inf there.
+
+So K_inf was also computed without photons: the asymptotic radiance
+L(mu) e^(-K z) solves (c - b P W) L = K mu L, with P the azimuth-averaged
+phase function on N Gauss points in mu and K_inf the smallest positive
+eigenvalue. The forward peak is too narrow for any N tried (100 to 800
+points: 0.269 to 0.294, not converging), so scattering by less than an
+angle theta_c is taken as going straight on (b reduced by its share):
+theta_c = 10, 5, 3, 2 degrees give 0.3006, 0.3024, 0.3027, 0.3029 (N =
+400) in the scattering water and 0.8573, 0.8607, 0.8613, 0.8616 in the
+absorbing one, rising by less as theta_c falls. Both agree with the Monte
+Carlo's plateau and differ from the page by +1.5 and +0.7 percent. With
+the backscattering fraction raised to 0.0183 (the phase function beyond
+theta_c scaled up, the straight-on part down) they are 0.3048 and 0.8628
+(theta_c = 2): the gap shrinks to 1.1 and 0.6 percent. What is left may
+be HydroLight's quads (10 by 15 degrees by default, the Web Book's
+"HydroLight" page), which average the phase function over each; that is
+not checked here.
+
+The surface: Fresnel's reflectance at 60 degrees for n = 1.34 is
+0.061005, and 1 minus it is 0.938995; HydroLight's Eu in air, 0.063209,
+is 3.6 percent above it. Fresnel's reflectance averaged over solid angle
+from 55 to 65 degrees (the quad around 60 that HydroLight spreads the sun
+over) is 0.063214, within 0.01 percent of it.
+
+### Checks, set now
+
+1. The eigenvalue K_inf (`tools/webbook_check.py`, with the 1993 Table 2
+   phase function as normalised) converges: from theta_c = 3 to 2 degrees
+   and from N = 200 to 400 it changes by less than 0.3 percent; the value
+   reported is theta_c = 2, N = 400.
+2. **The Monte Carlo against it.** In the highly scattering water (sun
+   40, flat, 10 batches of 500,000 photons, seed 159), Kd over 20-25,
+   25-30, 30-35 and 35-40 m: each within 3 standard errors plus 0.5
+   percent of check 1's K_inf (4 entries; all must).
+3. **Against the page.** K_inf for both waters, from check 1, beside
+   0.3082 and 0.8681; and with backscattering 0.0183. Reported as ratios,
+   with no pass mark: the gaps above are the result, recorded in
+   OPEN_QUESTIONS.md if they hold.
+4. **The surface.** The engine with b = 0, a = 0.1, sun 60 degrees, flat,
+   n = 1.34 (2 batches): Ed just below over Ed in air equals Fresnel's
+   0.938995 to 1e-6 (the beam is not scattered, so the Monte Carlo has no
+   noise here) and Eu in air its 0.061005. Fresnel averaged over 55 to 65
+   degrees reproduces the page's Eu in air within 0.1 percent and Ed just
+   below within 0.05 percent.
+
+### Documents
+
+DECISIONS (this section and its result), the tool and CSVs, CHANGELOG
+1.40.1, OPEN_QUESTIONS.md (the K_inf gap, if it holds) and docs, and
+NEXT_STEPS's list (the Web Book: done for what can be used). Tests read
+the CSVs as section 140's do.
+
+This version's author is Claude: the user's standing instruction of
+2026-11-28 that an occasional version be Claude's (the last was 1.35.0).
+
+### Result (1.40.1)
+
+`tools/webbook_check.py`, `examples/data/webbook/` (`kinf.csv`,
+`mc_kd.csv`, `surface.csv`).
+
+1. The eigenvalue converges: from theta_c = 3 to 2 degrees (N = 400) it
+   changes by 0.08 percent in the scattering water and 0.03 in the
+   absorbing one, from N = 200 to 400 (theta_c = 2) by 0.08 and 0.02.
+   Reported (theta_c = 2, N = 400): K_inf = 0.30292 and 0.86155 per metre.
+   The tool integrates Table 2 by the trapezoid rule and gets a
+   backscattering fraction of 0.01784 (0.01782 above was a coarser sum).
+2. The Monte Carlo against it: Kd over 20-25, 25-30, 30-35 and 35-40 m is
+   0.30391, 0.30338, 0.30202 and 0.30426 (standard errors 0.00038 to
+   0.00098), 1.0033, 1.0015, 0.9970 and 1.0044 times K_inf: all 4 within
+   3 standard errors plus 0.5 percent. (Not checked: at 10-15 m, 1.0077,
+   outside it; Kd there is still settling, as the page's own figure
+   shows.)
+3. Against the page: K_inf is 0.9829 and 0.9925 times 0.3082 and 0.8681;
+   with the backscattering fraction 0.0183, 0.30469 and 0.86270, 0.9886
+   and 0.9938 times. The Monte Carlo's Kd from 20 to 40 m is 0.980 to
+   0.987 times 0.3082. So the gap holds: from the same IOPs jerlov's
+   K_inf is 1.7 percent below the page's in the scattering water and 0.8
+   percent in the absorbing one, two independent methods agreeing; the
+   backscattering fraction explains about a third of it. Recorded in
+   OPEN_QUESTIONS.md, question 4.
+4. The surface: the engine's light just below is 0.938995146 of Ed in air
+   and the reflected 0.061004855, Fresnel's at 60 degrees to 1e-9. Fresnel
+   averaged over solid angle from 55 to 65 degrees gives Eu in air
+   0.063214 (1.00008 times the page's) and Ed just below 0.936786
+   (0.99985 times). Seen too, not a check: dividing by the quads' mean
+   cosines (0.49810 for 55 to 65 degrees in air, 0.76313 for 35 to 45 in
+   water, where the refracted 40.26 degrees lies) gives Eou in air
+   0.126912 and Eod just below 1.227558, 1.00009 and 0.99988 times the
+   page's. HydroLight's surface values are Fresnel's averaged over the
+   quad the sun is put in; jerlov's sun is a point, 3.6 percent less
+   reflected at 60 degrees.
