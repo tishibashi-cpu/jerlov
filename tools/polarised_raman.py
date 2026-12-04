@@ -291,9 +291,10 @@ def _write(path: str, rows: list[dict]) -> None:
 
 
 def main(path: str) -> None:
-    """The four cases, each in its own process (the seeds fix them)."""
+    """The four cases, two processes at a time (the seeds fix them; each
+    takes up to about 6 GB, so four at once need more than 16 GB)."""
     cases = [(w, sun) for w in range(len(WATERS)) for sun in SUNS]
-    with multiprocessing.Pool(len(cases)) as pool:
+    with multiprocessing.Pool(2) as pool:
         rows = [r for part in pool.starmap(case, cases) for r in part]
     _write(path, rows)
 
