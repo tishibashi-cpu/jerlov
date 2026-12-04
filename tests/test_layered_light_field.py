@@ -207,3 +207,26 @@ def test_check_3_problem_3_in_layers():
     section = _section()
     assert f"{agree} of Table 5's 9 entries agree" in section
     assert f"largest {max(z):.2f} combined standard errors" in section
+
+
+@source_tree
+def test_check_4_against_the_independent_implementation():
+    rows = _rows("polarised_layers.csv")
+    assert len(rows) == 16
+    vector, scalar = [], []
+    for r in rows:
+        for q in "IQU":
+            t, x = float(r[q]), float(r["pkg_" + q])
+            se = math.hypot(float(r[q + "_se"]), float(r["pkg_" + q + "_se"]))
+            vector.append((abs(x - t) <= 3 * se + 1e-4 * abs(t),
+                           abs(x - t) / se))
+        t, x = float(r["scalar_I"]), float(r["pkg_scalar"])
+        se = math.hypot(float(r["scalar_I_se"]), float(r["pkg_scalar_se"]))
+        scalar.append((abs(x - t) <= 3 * se + 1e-4 * abs(t), abs(x - t) / se))
+    agree_v, agree_s = sum(a for a, _ in vector), sum(a for a, _ in scalar)
+    assert agree_v >= 0.95 * len(vector) and agree_s >= 0.95 * len(scalar)
+    section = _section()
+    assert f"{agree_v} of the {len(vector)} values" in section
+    assert f"{agree_s} of the {len(scalar)}" in section
+    assert f"the largest {max(z for _, z in vector):.2f} standard" in section
+    assert f"the largest {max(z for _, z in scalar):.2f}" in section

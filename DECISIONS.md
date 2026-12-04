@@ -12419,3 +12419,42 @@ The module's docstring and both new names'; `docs/api.rst`,
 `tests/test_public_inputs.py`'s calls; the public names' count (158);
 `.zenodo.json`; CHANGELOG; NEXT_STEPS. A minor release, 1.41.0: two new
 public names, and no existing result changes.
+
+### Result (1.41.0)
+
+Differences from the plan: none in the checks. In the method, check 4's
+tool takes the layers by a new `--layers` and gives its old problems'
+figures bit for bit (a run of four of them compared with the tool as it
+was at 502b583).
+
+1. **Met.** One layer gives `monte_carlo_light_field`'s result field for
+   field, bit for bit, in a clear water with no bottom, a turbid Petzold
+   water over a bottom, under waves with every facet, and with a matrix
+   over a bottom (`tests/test_layered_light_field.py`). And
+   `monte_carlo_light_field` itself, after the engine gained layers,
+   gives 1.40.6's result bit for bit in five problems (the same four and
+   one under waves with a matrix), against the package as it was at
+   502b583.
+2. **Met: 42 of the 42 values** within three combined standard errors,
+   the largest 2.78 (U of `lu` at 1 m with the matrix)
+   (`examples/data/layers/nulls.csv`; two identical layers split at 3
+   m with c_max doubled, against one layer; a = 0.1 and b = 0.5 per
+   metre, a Fournier-Forand with n = 1.10 and mu = 3.8, 450 nm, the sun
+   at 30 degrees, ten batches of 100 000 photons).
+3. **Met: 9 of Table 5's 9 entries agree** (`examples/data/layers/
+   problem3.csv`; 1000 layers 0.1 m thick to 100 m and C0's water
+   below): Ed 1.0078, 1.0579 and 1.0660 of the models' mean at 5, 25 and
+   60 m, Eou 0.9763, 1.0365 and 1.0343, Lu 0.9726, 0.9736 and 1.6098 (Lu
+   at 60 m with a 27 percent standard error, from ten batches). Against
+   section 164's continuous profile every entry is within three combined
+   standard errors, the largest 1.65 combined standard errors.
+4. **Met: 48 of the 48 values** of `lu`'s I, Q and U agree with the
+   independent implementation, the largest 1.81 standard errors, and
+   **16 of the 16** scalar values, the largest 2.23
+   (`examples/data/layers/polarised_layers.csv`; a clear layer, a = 0.05
+   and b = 0.2, a Fournier-Forand with n = 1.10 and mu = 3.8 and Table
+   S1a's ratios, 4 m over a turbid one, a = 0.3 and b = 2, n = 1.05 and
+   mu = 3.5 and Kokhanovsky's 2003 matrix, and the reverse; the sun at
+   30 and 60 degrees; lu at 1, 2, 5 and 10 m).
+5. **Met.** `WaterLayer` and the function refuse each wrong input listed,
+   and the tests of public inputs run the new names (158).

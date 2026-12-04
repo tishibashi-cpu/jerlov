@@ -4,6 +4,35 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.41.0 — 2026-12-05
+
+Water in layers (DECISIONS.md section 165). No existing result changed:
+`monte_carlo_light_field` gives 1.40.6's results bit for bit.
+
+**New.** `monte_carlo_layered_light_field(layers, wavelength_nm, ...)` and
+`WaterLayer`: the Monte Carlo light field in a stack of homogeneous
+layers, each with the depth of its top, its own a, b and pure water's b,
+the particles' phase function (a Petzold station or a Fournier-Forand)
+and, for the vector equation, their own `ScatteringMatrix`. Free paths
+are drawn with the largest c of the layers and a path's end is a
+scattering with probability c / c_max of the layer it ends in (null
+collisions, exact for layers); the radiance looking straight down and
+rrs attenuate through each layer by its own c. Every argument is
+required, `wind` and `surface_facets` too, with no FutureWarning. It
+returns a `MonteCarloLightField`, with the layers in `inputs`. One layer
+gives `monte_carlo_light_field`'s result bit for bit. Raman scattering is
+not offered with layers yet. Public names: 158.
+
+**Tests.** Two identical layers with half the collisions null agree with
+one layer in all 42 values (Ed, Eu, Eo, `lu`, rrs, and Q and U of `lu`).
+Problem 3 of Mobley et al. (1993), stratified water, in 1000 layers 0.1
+m thick, agrees with all 9 of the six models' means and with 1.40.6's
+continuous profile. Against an independent implementation
+(`tools/polarised_underwater.py --layers`), two layers with different
+particles and matrices agree in all 48 values of I, Q and U and all 16
+scalar ones. The runs are in `examples/data/layers/`, made by
+`tools/layered_check.py`.
+
 ## 1.40.6 — 2026-12-05
 
 Stratified water: problem 3 of Mobley et al. (1993) by a Monte Carlo in
