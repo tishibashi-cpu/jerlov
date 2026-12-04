@@ -11666,3 +11666,30 @@ The docstring; CHANGELOG; `docs/topics/depth_and_light.rst`; NEXT_STEPS's
 list for 2.0.0 gains `monte_carlo_raman_light_field`'s `polarisation`;
 `tools/polarised_raman.py` and its CSV in `examples/data/raman_package/`.
 A new argument: 1.40.0.
+
+### Result (1.40.0)
+
+1. `polarisation=None`, and left out (with the FutureWarning), give
+   1.39.1's results bit for bit; only the new keys (all None) are added.
+2. With Table S1a's matrix, `sun` is bit for bit `monte_carlo_light_field`
+   with the same matrix.
+3. Single scattering (`tools/raman_package_check.py`, `single.csv`): the
+   closed form gives Q/I = -0.045028 for the sun at 30 degrees and
+   -0.135502 at 60; the package gives -0.045028 and -0.135501 at both 2
+   and 5 m, and U/I = 0. All 8 entries within 0.002 (within 1e-6).
+4. The independent implementation (`tools/polarised_raman.py`,
+   `polarised.csv`): 48 of the 48 entries agree. The largest gaps are in
+   Q and U where they are near zero (turbid water at 10 m), all inside
+   three standard errors.
+5. Every refusal and the public input tests pass.
+
+What is seen, not a check: the Raman light straight up is less polarised
+than the sun's own light at the same depth, as both papers report. -Q/I
+is 0.034 against 0.079 (clear water, sun 30 degrees, 1 m) and 0.097
+against 0.222 (sun 60 degrees). Both fall with depth, and the Raman
+light's is below the sun's in all 16 rows of `polarised.csv`.
+
+The independent tool takes about 30 minutes per case in clear water and
+75 in turbid; the package's part of a case holds up to about 6 GB, so the
+tool runs at most two cases at once (`--case` runs one, `--merge` joins
+them).
