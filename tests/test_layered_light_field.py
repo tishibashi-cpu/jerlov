@@ -166,3 +166,44 @@ def test_surface_facets_follow_the_wind():
     with pytest.raises(ValueError, match="'one' or"):
         jerlov.monte_carlo_layered_light_field(
             [_layer()], 450.0, **dict(RUN, wind=7.0, surface_facets=None))
+
+
+# -- checks 2 to 4, from the stored runs --------------------------------------
+
+def _rows(name):
+    with open(DATA / name, newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def _z(x, sx, y, sy):
+    return abs(float(x) - float(y)) / math.hypot(float(sx), float(sy))
+
+
+@source_tree
+def test_check_2_the_null_collisions():
+    rows = _rows("nulls.csv")
+    z = [_z(r["one_layer"], r["one_layer_se"], r["two_layers"],
+            r["two_layers_se"]) for r in rows]
+    assert len(z) == 42
+    within = sum(v <= 3 for v in z)
+    assert within >= 0.95 * len(z) and max(z) <= 4
+    section = _section()
+    assert f"{within} of the {len(z)} values" in section
+    assert f"the largest {max(z):.2f}" in section
+
+
+@source_tree
+def test_check_3_problem_3_in_layers():
+    rows = _rows("problem3.csv")
+    assert len(rows) == 9
+    agree = 0
+    for r in rows:
+        x, se = float(r["layers"]), float(r["layers_se"])
+        mean, s = float(r["table5"]), float(r["table5_s_over_x"])
+        agree += abs(x - mean) <= 2 * s * mean + 3 * se + 0.005 * mean
+    z = [_z(r["layers"], r["layers_se"], r["continuous"],
+            r["continuous_se"]) for r in rows]
+    assert agree >= 8 and max(z) <= 4 and sum(v <= 3 for v in z) >= 8
+    section = _section()
+    assert f"{agree} of Table 5's 9 entries agree" in section
+    assert f"largest {max(z):.2f} combined standard errors" in section
