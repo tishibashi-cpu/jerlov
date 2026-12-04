@@ -1719,8 +1719,9 @@ def monte_carlo_raman_light_field(
                   surface_facets=surface_facets)
     waves = (_LEFT_OUT_ALL_FACETS if surface_facets == "all"
              else _LEFT_OUT_WAVES)
-    plain = (LEFT_OUT if slope_variance is None
-             else LEFT_OUT[:1] + (waves,) + LEFT_OUT[2:])
+    plain: tuple[str, ...] = (
+        LEFT_OUT if slope_variance is None
+        else LEFT_OUT[:1] + (waves,) + LEFT_OUT[2:])
     if polarisation is not None:
         plain = tuple(_LEFT_OUT_POLARISED if x == LEFT_OUT[2] else x
                       for x in plain)

@@ -4,6 +4,33 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.40.0 — 2026-12-04
+
+Raman scattering with polarisation (DECISIONS.md section 158). No shipped
+value changed.
+
+**New.** `monte_carlo_raman_light_field(..., polarisation=...)`: None for
+the scalar equation, as 1.39; or the particles' `ScatteringMatrix`
+(used at both wavelengths) for the vector equation at both. The Raman
+scattering matrix is Kattawar & Xu's (1994, Eq. 1; Zhai et al. 2015, Eq.
+21), which is the package's pure water matrix with depolarisation
+2 rho / (1 + rho), rho being the `raman_depolarisation` the function
+already takes, so there is no new choice for it. With a matrix the result
+also carries the Raman light's radiance Q, U and V in the cells
+(`raman_radiance_q`, `_u`, `_v`) and `lu`'s Q and U (`raman_lu_q`,
+`raman_lu_u`, with standard errors and batches); `sun` and `excitation`
+carry theirs as `MonteCarloLightField` does. Checked against a single
+scattering closed form (Q/I straight up within 0.002 at two suns and two
+depths) and against an independent implementation,
+`tools/polarised_raman.py`, whose Raman matrix is written from Kattawar &
+Xu's equation.
+
+**Deprecated.** Leaving out `polarisation` gives None with a
+`FutureWarning`; 2.0.0 will require it.
+
+With `polarisation=None` every value is 1.39.1's bit for bit, and with a
+matrix `sun` is bit for bit `monte_carlo_light_field` with that matrix.
+
 ## 1.39.1 — 2026-12-03
 
 A correction to 1.39.0 (DECISIONS.md section 157).
