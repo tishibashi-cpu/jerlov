@@ -11927,3 +11927,97 @@ T. Ishibashi.
    Monte Carlo and eigenvalue answer the continuous equation; the page's
    figure is HydroLight's answer on its default quads. OPEN_QUESTIONS.md
    question 4 records this.
+
+## 161. Mobley et al.'s (2002) phase functions against one another (1.40.3): the plan
+
+The third item on NEXT_STEPS's list of published HydroLight results:
+Mobley, Sundman & Boss (2002), Appl. Opt. 41, 1035-1050 (DATA.md
+section 52; the user's copy, not shipped). The package does not change;
+`tools/mobley2002_check.py` and `examples/data/mobley2002/`.
+
+### What in it can be used
+
+- Section 3's light fields (Figs. 3 to 6: a/c = 0.8 and 0.1, sun 0 and 60
+  degrees, wind 5 m/s, HydroLight's default clear sky at 550 nm): the
+  sky is HydroLight's own model, not given, and the results are figures;
+  the text gives ratios between phase functions only loosely ("within
+  10%", "up to 19%"). Not used; listed.
+- Section 2's Tables 1 to 3: rms percentage differences, Eq. (6),
+  between six phase functions over 5-90, 90-180 and 5-180 degrees, with
+  and without a sine. Three of the six are given in full by equations
+  and printed parameters: Fournier-Forand (Eq. 1, n = 1.10, mu = 3.5835,
+  the package's `fournier_forand`), one-term Henyey-Greenstein (Eq. 4, g
+  = 0.9185) and Haltrin's two-term (Eq. 5 with g1 = 0.9809). Petzold's
+  average-particle function is a table HydroLight fits with a cubic
+  spline; "flat back" is "almost the same" below 90 degrees; ad hoc is
+  not tabulated. Used: the three pairs of the three analytic functions,
+  18 entries.
+
+### Read while planning
+
+- Eq. (5) with Haltrin's relation as printed gives g2 = +0.692, while the
+  text says g2 "is given a negative value"; so written, the function's
+  backscatter fraction is not 0.0183. With the second term at -g2,
+  alpha HG(g1) + (1 - alpha) HG(-g2), it is 0.01834 and the function is
+  7.3 times the Petzold table's at 180 degrees (the text: "seven
+  times"). That reading is taken.
+- Eq. (6): the tables are reproduced with the sine inside the squared
+  brace, ((beta1 - beta2) / mean * sin psi)^2, as the equation is set,
+  not with sin psi as a weight outside it: for FF against OTHG, 14.3 and
+  13.0 against the printed 14.4 and 12.9 (outside: 18.6 and 17.2).
+- With those readings the three pairs come within 0.2 of every printed
+  value tried (5-90 and 5-180 degrees). Pairs with Petzold's table come
+  within 2.4 (Mobley et al.'s 1993 Table 2 or the Web Book's table,
+  linear or cubic in log-log); flat back against Petzold, identical by
+  the stated definition below 90 degrees, is printed as 6.2 there.
+
+### Checks, set now
+
+1. The parameters give the printed backscatter fraction: FF 0.0183,
+   OTHG by Eq. (4)'s closed form and numerically 0.0183, Haltrin (with -g2)
+   0.0183, each to the printed digits; Haltrin's 180-degree value over
+   the Petzold table's between 6.5 and 7.5.
+2. **Tables 1 to 3**, the three analytic pairs: 18 entries (3 pairs, 3
+   ranges, with and without the sine), each within 0.3 of the printed
+   value (printed to 0.1).
+3. Reported, no pass mark: the pairs with Petzold's table (both tables,
+   linear and cubic in log-log) and flat back, beside the printed values.
+
+### Documents
+
+DATA.md section 52 gains the two readings; CHANGELOG 1.40.3; NEXT_STEPS.
+
+### Result (1.40.3)
+
+`tools/mobley2002_check.py`, `examples/data/mobley2002/rms.csv`.
+
+1. The backscatter fractions: FF 0.018313 (its closed form), OTHG 0.018320
+   (Eq. 4's closed form and numerically), Haltrin with -g2 0.018342: each
+   0.0183 to the printed digits. Haltrin at 180 degrees is 7.22 times the
+   1993 table's value. (As Eq. 5 is printed, with +g2, its fraction would
+   be 0.0053.)
+2. Tables 1 to 3, the three analytic pairs: 14 of the 18 entries are
+   within 0.3 of the printed value; the check as set fails. The four
+   outside are all Haltrin's pairs without the sine where backward angles
+   count: 90-180 degrees, FF 86.98 against 87.9 and OTHG 101.33 against
+   102.3; 5-180 degrees, 95.47 against 95.9 and 111.33 against 111.7 (all
+   within 1.0, about 1 percent). Evaluating Eq. (6) on Petzold's 55 angles,
+   or every 1 or 5 degrees, moves none by more than 0.3, so the grid is not
+   the cause; what is (a rounded g2 or alpha, or another form of the
+   function near 180 degrees) is not known. With the sine, all 9 are
+   within 0.3; FF against OTHG, all 6. The planning note above that every
+   value tried came within 0.2 was wrong: the two 5-180 degree entries
+   were 0.4 off then too.
+3. The pairs with Petzold's table (42 entries per version): the median
+   difference is 0.68 with the 1993 Table 2 and 0.44 with the Web Book's
+   table (log-log linear or cubic alike); 29 to 33 of the 42 are within 1.
+   Flat back against Petzold matches over 90-180 degrees (15.54 and 12.16
+   against 15.5 and 12.1) but is printed as 6.2 over 5-90 degrees, where
+   by the stated definition the two are the same (0.00). The printed
+   tables are consistent with themselves if flat back differs by about 6
+   percent there: combining 6.2 over 5-90 and 15.5 over 90-180 by their
+   widths gives 11.9 for 5-180, printed 11.7. So the flat back of the
+   tables is not quite the one described.
+
+DATA.md section 52 records the two readings of Eqs. (5) and (6) and the
+flat back.
