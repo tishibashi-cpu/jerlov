@@ -287,15 +287,17 @@ any run (DECISIONS.md section 94).
   each other (DECISIONS.md section 159). The backscattering fraction the
   phase function is usually quoted with, 0.0183 rather than the 0.0178
   Mobley et al.'s (1993) table gives, closes about a third of the gap.
+  The rest is HydroLight's quads: with the radiance taken as uniform over
+  its default bands of zenith angle (10 degrees, 5 at the cap), and its
+  own average-particle function, the same equation gives 0.30849 and
+  0.86832, the page's figures within 0.1 percent; on 1-degree bands, 1.6
+  and 0.8 percent less (DECISIONS.md section 160). At the surface, too,
+  its values are Fresnel's averaged over the quad the sun is put in.
 
 **What is not known.** Which of the remaining differences are HydroLight's
 average-particle phase function, its sun and its depth, and which the
 codes: the paper prints none of the three, and the stations alone move Kd
-more than the whole difference. Whether the rest of the Web Book's gap
-is HydroLight's quads (10 by 15 degrees by default, over which it
-averages the phase function; at the surface its values are Fresnel's
-averaged over the quad the sun is put in) or its version of the
-phase function: the page gives neither in full. Why II comes out up to 1.16 times K_d^H
+more than the whole difference. Why II comes out up to 1.16 times K_d^H
 at 425 to 500 nm, and III, the type HydroLight was run to 6 scattering
 lengths instead of 10, at 0.88 to 0.96. 29 cells cannot be run in OSOAA,
 whose own pure water exceeds Solonenko & Mobley's a or b there.

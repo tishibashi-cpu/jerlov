@@ -11905,3 +11905,25 @@ page's 0.3082 and 0.8681; on 1-degree bands, 0.30374 and 0.86168.
 If 3 holds, OPEN_QUESTIONS.md question 4 records the Web Book's gap as
 explained, CHANGELOG 1.40.2, and NEXT_STEPS. The author is the default,
 T. Ishibashi.
+
+### Result (1.40.2)
+
+`examples/data/webbook/bands.csv`.
+
+1. On 1-degree bands with Table 2 the band method gives 0.30295 and
+   0.86171, 1.0001 and 1.0002 times section 159's eigenvalue: within 0.1
+   percent.
+2. Doubling the Gauss points (60 to 120 on HydroLight's quads, 12 to 24 on
+   1-degree bands) changes no K_inf in its fifth decimal.
+3. The average-particle function on HydroLight's quads gives 0.30849 and
+   0.86832, 1.0009 and 1.0003 times the page's 0.3082 and 0.8681: within
+   0.3 percent. The page's K_inf is reproduced.
+4. HydroLight's quads raise K_inf over 1-degree bands by a factor of
+   1.0158 and 1.0077 with Table 2, 1.0156 and 1.0077 with the
+   average-particle function; that function raises it over Table 2 by
+   1.0026 and 1.0000 on 1-degree bands. So of section 159's gap (jerlov's
+   K_inf 1.7 and 0.8 percent below the page's), the quads make 1.6 and 0.8
+   percent and the phase function's version 0.26 and 0.00. jerlov's
+   Monte Carlo and eigenvalue answer the continuous equation; the page's
+   figure is HydroLight's answer on its default quads. OPEN_QUESTIONS.md
+   question 4 records this.

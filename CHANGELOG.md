@@ -4,6 +4,24 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.40.2 — 2026-12-04
+
+Why the Web Book's K_inf is above jerlov's (DECISIONS.md section 160).
+The package does not change.
+
+**New.** `tools/webbook_check.py bands` and `examples/data/webbook/bands.csv`:
+K_inf with the radiance uniform over bands of zenith angle, the share of
+light passing between bands exact in azimuth. On 1-degree bands it gives
+1.40.1's eigenvalue within 0.02 percent.
+
+**Found.** On HydroLight's default quads (10 degrees, 5 at the cap) and
+with the Web Book's own average-particle phase function, rebuilt from the
+package's three NUC stations as in 1.32.4, it gives 0.30849 and 0.86832
+per metre, the page's 0.3082 and 0.8681 within 0.1 percent. So 1.40.1's
+gap is HydroLight's quads (1.6 and 0.8 percent) and, in the scattering
+water, the phase function's version (0.26 percent); jerlov answers the
+continuous equation (OPEN_QUESTIONS.md, question 4).
+
 ## 1.40.1 — 2026-12-04
 
 The Ocean Optics Web Book's HydroLight runs beside jerlov (DECISIONS.md
