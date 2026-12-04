@@ -46,9 +46,10 @@ line each:
    question.
    Where all of HydroLight's inputs are stated (two waters of the Ocean
    Optics Web Book), its K_inf is 1.7 and 0.8 percent above what jerlov
-   makes of them, by Monte Carlo and by an eigenvalue alike; the
-   backscattering fraction the phase function is usually quoted with
-   closes about a third of it.
+   makes of them, by Monte Carlo and by an eigenvalue alike. Solved on
+   HydroLight's own 10-degree quads with its own phase function, the same
+   equation gives the page's figures within 0.1 percent: the gap is the
+   quads.
 5. **Why does the shallow-water reflectance model miss two groups of
    runs?** Where pure water carries most of the backscattering, the
    model, a function of u alone in deep water, comes out low, and the

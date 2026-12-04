@@ -1,0 +1,13 @@
+phase,layout,n_mu,water,k_inf,page,ratio
+table2,hydrolight,60,scattering,0.30773,0.3082,0.9985
+table2,hydrolight,60,absorbing,0.86832,0.8681,1.0003
+table2,hydrolight,120,scattering,0.30773,0.3082,0.9985
+table2,hydrolight,120,absorbing,0.86832,0.8681,1.0003
+table2,1deg,12,scattering,0.30295,0.3082,0.9830
+table2,1deg,12,absorbing,0.86171,0.8681,0.9926
+table2,1deg,24,scattering,0.30295,0.3082,0.9830
+table2,1deg,24,absorbing,0.86171,0.8681,0.9926
+average_particle,hydrolight,60,scattering,0.30849,0.3082,1.0009
+average_particle,hydrolight,60,absorbing,0.86832,0.8681,1.0003
+average_particle,1deg,12,scattering,0.30374,0.3082,0.9855
+average_particle,1deg,12,absorbing,0.86168,0.8681,0.9926

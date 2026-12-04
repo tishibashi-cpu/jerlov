@@ -11841,3 +11841,89 @@ This version's author is Claude: the user's standing instruction of
    page's. HydroLight's surface values are Fresnel's averaged over the
    quad the sun is put in; jerlov's sun is a point, 3.6 percent less
    reflected at 60 degrees.
+
+## 160. The Web Book's K_inf on HydroLight's own quads (1.40.2): the plan
+
+Section 159 left open why the Web Book's K_inf is 1.7 and 0.8 percent
+above what jerlov makes of the same IOPs: HydroLight's quads, or its
+version of the average-particle phase function. Both can be posed
+without HydroLight, so this version poses them. The package does not
+change; `tools/webbook_check.py` gains a part.
+
+### The method
+
+The asymptotic radiance is taken as uniform within each band of zenith
+angle (the azimuth does not matter for it), as HydroLight takes the
+radiance uniform within each quad. Integrating the transfer equation over
+band u gives (c - b P) L = K mu_u L, with mu_u the band's mean cosine
+(over solid angle) and P[u, v] the share of light scattered from band v,
+uniform over it, that goes into band u. P is computed without a grid in
+azimuth: for an incoming mu' and a scattering angle Theta the outgoing mu
+is mu' cos Theta + sin' sin Theta cos phi with phi uniform, so the share
+with mu above t is arccos((t - mu' cos Theta) / (sin' sin Theta)) / pi,
+exactly; it is summed over Theta with the phase function's weights and
+over mu' within band v by Gauss-Legendre. The forward peak needs no
+theta_c: scattering by a small angle simply stays in the band.
+
+HydroLight's quads: the Web Book's "HydroLight" page gives M = 20, N =
+24, "about 10 degrees in theta and 15 in phi"; the bands are taken as 0
+to 5 (the cap), 5 to 15, ..., 75 to 85 and 85 to 90 degrees in each
+hemisphere. Section 159 found the page's surface values to be Fresnel's
+averaged over 55 to 65 degrees in air and 35 to 45 in water, which these
+bands contain.
+
+The phase functions: Mobley et al.'s (1993) Table 2 as in section 159;
+and the Web Book's average-particle function, as section 136 rebuilt it
+from the package's three NUC stations (`tools/shallow_rrs_mc.py`,
+`average_particle_table`; within 0.43 percent of the Web Book's file),
+log-log between its angles and its power law below 0.1 degree, its
+backscattering fraction 0.0182.
+
+### Computed while planning
+
+Table 2, 1-degree bands: 0.30295 and 0.86171 per metre (the scattering and
+absorbing waters), section 159's eigenvalue 0.30292 and 0.86155. On
+HydroLight's quads: 0.30773 and 0.86832. The average-particle function on
+HydroLight's quads: 0.30849 and 0.86832, 1.0009 and 1.0003 times the
+page's 0.3082 and 0.8681; on 1-degree bands, 0.30374 and 0.86168.
+
+### Checks, set now
+
+1. The band method on 1-degree bands, with Table 2, gives section 159's
+   K_inf (`kinf.csv`, theta_c = 2, N = 400) within 0.1 percent, in both
+   waters: two discretisations of the same equation agree.
+2. It converges in its own Gauss points: doubling them changes K_inf by
+   less than 0.05 percent on HydroLight's quads and on 1-degree bands.
+3. **The page.** With the average-particle function on HydroLight's
+   quads, K_inf within 0.3 percent of 0.3082 and of 0.8681.
+4. Reported, not a check: the ratio of K_inf on HydroLight's quads to
+   that on 1-degree bands, for both phase functions, as the share of
+   section 159's gap that is the quads; and the average-particle function
+   against Table 2 on 1-degree bands, as the share that is the phase
+   function.
+
+If 3 holds, OPEN_QUESTIONS.md question 4 records the Web Book's gap as
+explained, CHANGELOG 1.40.2, and NEXT_STEPS. The author is the default,
+T. Ishibashi.
+
+### Result (1.40.2)
+
+`examples/data/webbook/bands.csv`.
+
+1. On 1-degree bands with Table 2 the band method gives 0.30295 and
+   0.86171, 1.0001 and 1.0002 times section 159's eigenvalue: within 0.1
+   percent.
+2. Doubling the Gauss points (60 to 120 on HydroLight's quads, 12 to 24 on
+   1-degree bands) changes no K_inf in its fifth decimal.
+3. The average-particle function on HydroLight's quads gives 0.30849 and
+   0.86832, 1.0009 and 1.0003 times the page's 0.3082 and 0.8681: within
+   0.3 percent. The page's K_inf is reproduced.
+4. HydroLight's quads raise K_inf over 1-degree bands by a factor of
+   1.0158 and 1.0077 with Table 2, 1.0156 and 1.0077 with the
+   average-particle function; that function raises it over Table 2 by
+   1.0026 and 1.0000 on 1-degree bands. So of section 159's gap (jerlov's
+   K_inf 1.7 and 0.8 percent below the page's), the quads make 1.6 and 0.8
+   percent and the phase function's version 0.26 and 0.00. jerlov's
+   Monte Carlo and eigenvalue answer the continuous equation; the page's
+   figure is HydroLight's answer on its default quads. OPEN_QUESTIONS.md
+   question 4 records this.
