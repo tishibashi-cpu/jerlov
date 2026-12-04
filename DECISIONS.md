@@ -12293,3 +12293,28 @@ every entry within 1.5 combined standard errors but Eou at 25 m
 CHANGELOG; `tools/mobley1993_benchmark.py`'s note on problem 3;
 DATA.md section 53 gains a sentence (problem 3 now posed); NEXT_STEPS
 (outside the repository). No shipped value changes: 1.40.6.
+
+### Result (1.40.6)
+
+1. Met. Check 1 (`examples/data/mobley1993/stratified_check.csv`): all
+   9 entries within three combined standard errors, the largest 1.95
+   (Eou at 60 m); the tool over the engine 0.9688 to 1.0820, the widest
+   being Lu, whose standard errors are 3 to 10 percent.
+2. Met: **all 9 entries of problem 3 agree**
+   (`examples/data/mobley1993/stratified.csv`). Over Table 5's means, Ed
+   is 1.0069, 1.0500 and 1.0632 at 5, 25 and 60 m, Eou 0.9784, 1.0260
+   and 1.0390, and Lu 0.8956, 0.8292 and 1.1839. Ed at 25 and 60 m is
+   above the models' mean by 1.8 and 0.9 times its s; Lu at 5 and 25 m
+   below it by 1.9 and 2.8 times its s: at 5 m within the doubled s, at
+   25 m only with the tool's three standard errors (5.8 percent each)
+   added. Lu at 60 m, s/x 0.434, decides nothing.
+3. Report: Ed falls to 1 percent of Ed just below the surface at 20.61
+   m, beside the paper's "approximately z = 21 m".
+
+So a Monte Carlo with water that varies continuously with depth,
+drawing free paths with the largest c and rejecting the excess
+(null collisions), reproduces the 1993 models' solution of problem 3 by
+the measure section 140 set; the package's engine is unchanged.
+Whether the package should take layers, and how (an argument of
+`monte_carlo_light_field`, or a function of its own), is left to a later
+section; this tool and its two CSVs are what to check it against.
