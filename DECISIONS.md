@@ -12318,3 +12318,104 @@ the measure section 140 set; the package's engine is unchanged.
 Whether the package should take layers, and how (an argument of
 `monte_carlo_light_field`, or a function of its own), is left to a later
 section; this tool and its two CSVs are what to check it against.
+
+## 165. Layers in the package: `monte_carlo_layered_light_field` and `WaterLayer` (1.41.0): the plan
+
+Section 164 checked a Monte Carlo for water that varies with depth in
+`tools/` against problem 3 of Mobley et al. (1993). Shown three ways of
+taking layers into the package (a new function; an argument of
+`monte_carlo_light_field`; not yet), the user chose on 2026-12-05 a new
+function, with the particles' scattering matrix given layer by layer,
+and Raman scattering in layered water left for the next release.
+
+This widens section 138, which let the package's Monte Carlo solve one
+homogeneous water: it may now solve a stack of homogeneous layers. Its
+condition stands: every choice that sets the result is a required
+argument, layer by layer, with no default. No water type fixes a
+profile; the caller states each layer.
+
+### The public names (156 to 158)
+
+- `WaterLayer(top_m, a, b, pure_water_b, phase_function,
+  station_salinity_psu, polarisation)`, a frozen value type, every field
+  required: the depth of the layer's top in metres; a, b (b includes
+  pure water's) and pure water's b in 1/m at the run's wavelength; the
+  particles' phase function (a Petzold `ScatteringFunction` or a
+  `FournierForand`, as in `monte_carlo_light_field`); the station's
+  salinity for a Petzold station, None for a Fournier-Forand; and None or
+  the particles' `ScatteringMatrix`. It refuses what
+  `monte_carlo_light_field` refuses for the same quantities, and a bool
+  or text where a number is meant.
+- `monte_carlo_layered_light_field(layers, wavelength_nm, /, *,
+  salinity_psu, cut_deg, refractive_index, sun_zenith_deg, depth_m,
+  bottom_albedo, depths_m, slab_m, zenith_step_deg, azimuth_step_deg,
+  photons, batches, seed, wind, surface_facets)`. The layers' tops start
+  at 0 and increase; the last reaches the bottom (`depth_m`, or no
+  bottom). Either every layer has a matrix or none does. Wavelength,
+  salinity (pure water's phase function and matrix), `cut_deg` and the
+  rest are the run's. Every argument is required: there is no
+  FutureWarning to carry, `wind` and `surface_facets` included
+  (`surface_facets` None with `wind="flat"`). It returns a
+  `MonteCarloLightField`, the same fields as `monte_carlo_light_field`;
+  `inputs["layers"]` holds each layer's values, and `left_out` says the
+  water is homogeneous within each layer.
+
+### The method
+
+One layer is the existing engine: the function passes it to the engine
+as `monte_carlo_light_field` does, so that the two give the same result
+bit for bit. With more than one layer, free paths are drawn with the
+largest c of the layers, and a path's end is a real collision with
+probability c / c_max of the layer it ends in, else the photon goes on
+unchanged (null collisions, section 164; exact for layers). At a real
+collision the weight is multiplied by b / c, and the scatterer, the
+angle and (with polarisation) the matrix are those of that layer. The
+collision estimators (`lu`, rrs) attenuate by exp(-(tau'(z) - tau'(z_k)))
+with tau' the piecewise-linear optical depth of each layer's c' (c less
+the particles' scattering that goes straight on). The surface, the
+bottom, the slabs and the roulette are unchanged. Raman scattering is not
+offered with layers (the next release).
+
+### Checks, set now
+
+1. One layer: the result equals `monte_carlo_light_field`'s field for
+   field, bit for bit, in a clear water with no bottom, a turbid one over
+   a bottom, under waves, and with a matrix (the only difference being
+   `inputs` and `left_out`).
+2. The null collisions: two identical layers, run by the engine with
+   c_max doubled (a private argument for the test), against one layer:
+   Ed, Eu, Eo and `lu` at four depths and rrs, with the scalar equation
+   and with a matrix (Q and U of `lu` too), agree within three combined
+   standard errors in at least 95 percent of the values and within four
+   in all.
+3. Problem 3 (section 164) on the engine in layers 0.1 m thick to 100 m
+   (each with the profile's mean a and b over it and Table 2's phase
+   function, through the engine as section 140 runs it) and C0's water
+   below: at least 8 of Table 5's 9 entries agree by section 140's
+   measure, and every entry is within four combined standard errors of
+   `tools/mobley1993_stratified.py`'s continuous profile
+   (`examples/data/mobley1993/stratified.csv`), at least 8 within three.
+4. Against an independent implementation: `tools/polarised_underwater.py`
+   gains layers, transporting in optical depth, in which free paths do
+   not depend on the layer (its own code). Two waters of two layers each
+   (a clear layer of 4 m over a turbid one, and the reverse), each
+   layer with its own Fournier-Forand and its own matrix (Table S1a's
+   ratios, and Kokhanovsky's 2003 matrix), the sun at 30 and 60 degrees:
+   the package's `lu` I, Q and U at 1, 2, 5 and 10 m agree within |x -
+   t| <= 3 SE (combined) + 1e-4 t in at least 95 percent of the values,
+   and the scalar `lu` (both run with no matrix) in at least 95 percent
+   too.
+5. The inputs: `WaterLayer` and the function refuse each wrong input
+   (a missing field, negative a, b not above pure water's b, tops not
+   starting at 0 or not increasing, a top below the bottom, matrices in
+   some layers only, a Petzold station without its salinity, a bool or
+   text for a number), and the existing tests of public inputs run the
+   new names.
+
+### Documents
+
+The module's docstring and both new names'; `docs/api.rst`,
+`docs/choosing.rst` (the map), `docs/topics/depth_and_light.rst`;
+`tests/test_public_inputs.py`'s calls; the public names' count (158);
+`.zenodo.json`; CHANGELOG; NEXT_STEPS. A minor release, 1.41.0: two new
+public names, and no existing result changes.
