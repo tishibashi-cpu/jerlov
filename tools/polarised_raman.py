@@ -25,6 +25,11 @@ straight up at each depth, I, Q and U, Q and U referred to the plane of
 azimuth 0.
 
     python tools/polarised_raman.py OUT.csv
+
+or one case at a time (WATER_INDEX 0 or 1, SUN 30 or 60), then joined:
+
+    python tools/polarised_raman.py --case WATER_INDEX SUN PART.csv
+    python tools/polarised_raman.py --merge OUT.csv PART.csv ...
 """
 
 from __future__ import annotations
@@ -277,11 +282,7 @@ def case(w: int, sun: float) -> list[dict]:
     return rows
 
 
-def main(path: str) -> None:
-    """The four cases, each in its own process (the seeds fix them)."""
-    cases = [(w, sun) for w in range(len(WATERS)) for sun in SUNS]
-    with multiprocessing.Pool(len(cases)) as pool:
-        rows = [r for part in pool.starmap(case, cases) for r in part]
+def _write(path: str, rows: list[dict]) -> None:
     with open(path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]),
                                 lineterminator="\n")
@@ -289,7 +290,35 @@ def main(path: str) -> None:
         writer.writerows(rows)
 
 
+def main(path: str) -> None:
+    """The four cases, each in its own process (the seeds fix them)."""
+    cases = [(w, sun) for w in range(len(WATERS)) for sun in SUNS]
+    with multiprocessing.Pool(len(cases)) as pool:
+        rows = [r for part in pool.starmap(case, cases) for r in part]
+    _write(path, rows)
+
+
+def merge(path: str, parts: list[str]) -> None:
+    """Join files written by ``--case`` in the order of ``main``."""
+    rows = []
+    for part in parts:
+        with open(part, newline="") as f:
+            rows.extend(csv.DictReader(f))
+    order = {(w[0], s): i for i, (w, s) in enumerate(
+        (w, s) for w in WATERS for s in SUNS)}
+    rows.sort(key=lambda r: (order[(r["water"], float(r["sun"]))],
+                             float(r["depth"])))
+    _write(path, rows)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    if len(args) == 4 and args[0] == "--case":
+        # One case alone: --case WATER_INDEX SUN PART.csv.
+        _write(args[3], case(int(args[1]), float(args[2])))
+    elif len(args) >= 3 and args[0] == "--merge":
+        merge(args[1], args[2:])
+    elif len(args) == 1:
+        main(args[0])
+    else:
         sys.exit(__doc__)
-    main(sys.argv[1])
