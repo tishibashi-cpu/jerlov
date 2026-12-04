@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import csv
 import math
+import multiprocessing
 import os
 import sys
 
@@ -243,36 +244,44 @@ def package(water, sun, seed, matrix):
         wind="flat", surface_facets=None, polarisation=matrix)
 
 
-def main(path: str) -> None:
+def case(w: int, sun: float) -> list[dict]:
+    """One water and one sun: the rows for its four depths."""
     angle, f12, f22, f33, f34, f44 = table_s1a()
     matrix = jerlov.ScatteringMatrix(
         angles_deg=angle, f12=f12, f22=f22, f33=f33, f34=f34, f44=f44,
         source="Chowdhary et al. (2020), Table S1a")
+    water = WATERS[w]
+    base = SEED + 1000 * w + int(sun)
+    runs = np.array([run(water, sun, base + 100 * k, PHOTONS)
+                     for k in range(BATCHES)])
+    m = runs.mean(0)
+    se = runs.std(0, ddof=1) / math.sqrt(BATCHES)
+    pkg = package(water, sun, base, matrix)
     rows = []
-    for w, water in enumerate(WATERS):
-        for sun in SUNS:
-            base = SEED + 1000 * w + int(sun)
-            runs = np.array([run(water, sun, base + 100 * k, PHOTONS)
-                             for k in range(BATCHES)])
-            m = runs.mean(0)
-            se = runs.std(0, ddof=1) / math.sqrt(BATCHES)
-            pkg = package(water, sun, base, matrix)
-            for k, depth in enumerate(DEPTHS):
-                rows.append(dict(
-                    water=water[0], sun=sun, depth=depth,
-                    I=f"{m[0, k]:.8e}", I_se=f"{se[0, k]:.2e}",
-                    Q=f"{m[1, k]:.8e}", Q_se=f"{se[1, k]:.2e}",
-                    U=f"{m[2, k]:.8e}", U_se=f"{se[2, k]:.2e}",
-                    pkg_I=f"{pkg.raman_lu[k]:.8e}",
-                    pkg_I_se=f"{pkg.raman_lu_se[k]:.2e}",
-                    pkg_Q=f"{pkg.raman_lu_q[k]:.8e}",
-                    pkg_Q_se=f"{pkg.raman_lu_q_se[k]:.2e}",
-                    pkg_U=f"{pkg.raman_lu_u[k]:.8e}",
-                    pkg_U_se=f"{pkg.raman_lu_u_se[k]:.2e}",
-                    sun_I=f"{pkg.sun.lu[k]:.8e}",
-                    sun_Q=f"{pkg.sun.lu_q[k]:.8e}",
-                    sun_U=f"{pkg.sun.lu_u[k]:.8e}"))
-            print(water[0], sun, flush=True)
+    for k, depth in enumerate(DEPTHS):
+        rows.append(dict(
+            water=water[0], sun=sun, depth=depth,
+            I=f"{m[0, k]:.8e}", I_se=f"{se[0, k]:.2e}",
+            Q=f"{m[1, k]:.8e}", Q_se=f"{se[1, k]:.2e}",
+            U=f"{m[2, k]:.8e}", U_se=f"{se[2, k]:.2e}",
+            pkg_I=f"{pkg.raman_lu[k]:.8e}",
+            pkg_I_se=f"{pkg.raman_lu_se[k]:.2e}",
+            pkg_Q=f"{pkg.raman_lu_q[k]:.8e}",
+            pkg_Q_se=f"{pkg.raman_lu_q_se[k]:.2e}",
+            pkg_U=f"{pkg.raman_lu_u[k]:.8e}",
+            pkg_U_se=f"{pkg.raman_lu_u_se[k]:.2e}",
+            sun_I=f"{pkg.sun.lu[k]:.8e}",
+            sun_Q=f"{pkg.sun.lu_q[k]:.8e}",
+            sun_U=f"{pkg.sun.lu_u[k]:.8e}"))
+    print(water[0], sun, flush=True)
+    return rows
+
+
+def main(path: str) -> None:
+    """The four cases, each in its own process (the seeds fix them)."""
+    cases = [(w, sun) for w in range(len(WATERS)) for sun in SUNS]
+    with multiprocessing.Pool(len(cases)) as pool:
+        rows = [r for part in pool.starmap(case, cases) for r in part]
     with open(path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]),
                                 lineterminator="\n")
