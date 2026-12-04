@@ -293,6 +293,12 @@ any run (DECISIONS.md section 94).
   0.86832, the page's figures within 0.1 percent; on 1-degree bands, 1.6
   and 0.8 percent less (DECISIONS.md section 160). At the surface, too,
   its values are Fresnel's averaged over the quad the sun is put in.
+- In 200 waters of Loisel et al.'s (2023) published HydroLight database,
+  from the IOPs its files give, K_inf solved on HydroLight's quads is
+  within 1 percent of HydroLight's deep Kd in 181 (median 1.004 times);
+  on 1-degree bands it is a median 1.4 percent lower (DECISIONS.md
+  section 162). The database's depth profiles said to have no inelastic
+  scattering turned out to include Raman scattering (DATA.md section 57).
 
 **What is not known.** Which of the remaining differences are HydroLight's
 average-particle phase function, its sun and its depth, and which the
@@ -306,7 +312,9 @@ whose own pure water exceeds Solonenko & Mobley's a or b there.
 `examples/closure_with_jerlov_kd.py`, parts 5 and 6; `tools/sm_closure.py`
 and `examples/data/sm_closure/`; `tools/osoaa_sm_closure.py` and
 `examples/data/osoaa_sm_closure/`; for the Web Book, DECISIONS.md section
-159, `tools/webbook_check.py` and `examples/data/webbook/`.
+159, `tools/webbook_check.py` and `examples/data/webbook/`; for Loisel et
+al.'s database, section 162, `tools/loisel2023_check.py` and
+`examples/data/loisel2023/`.
 
 ## 5. Why does the shallow-water reflectance model miss two groups of runs?
 
