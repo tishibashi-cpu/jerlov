@@ -112,3 +112,48 @@ def test_the_surface(tool):
     assert abs(float(ed["fresnel_55_65"]) / float(ed["page"]) - 1) < 5e-4
     assert math.isclose(float(ed["engine"]),
                         1 - float(eu["engine"]), abs_tol=1e-8)
+
+
+def _bands():
+    return {(r["phase"], r["layout"], int(r["n_mu"]), r["water"]):
+            float(r["k_inf"]) for r in _rows("bands.csv")}
+
+
+@source_tree
+def test_bands_agree_with_the_eigenvalue():
+    # section 160, check 1
+    bands = _bands()
+    kinf = _rows("kinf.csv")
+    bb = float(kinf[0]["backscattering"])
+    for water in ("scattering", "absorbing"):
+        k = _k(kinf, water, 2.0, 400, bb)
+        assert abs(bands[("table2", "1deg", 12, water)] / k - 1) < 0.001
+
+
+@source_tree
+def test_bands_converge():
+    # section 160, check 2
+    bands = _bands()
+    for layout, n in (("hydrolight", 60), ("1deg", 12)):
+        for water in ("scattering", "absorbing"):
+            k1 = bands[("table2", layout, n, water)]
+            k2 = bands[("table2", layout, 2 * n, water)]
+            assert abs(k2 / k1 - 1) < 0.0005
+
+
+@source_tree
+def test_hydrolight_quads_give_the_page():
+    # section 160, check 3
+    bands = _bands()
+    for water, page in (("scattering", 0.3082), ("absorbing", 0.8681)):
+        k = bands[("average_particle", "hydrolight", 60, water)]
+        assert abs(k / page - 1) < 0.003
+
+
+@source_tree
+def test_bands_are_reproduced(tool):
+    # one entry rerun
+    theta, per_sr = tool.table2_phase()
+    k = tool.band_k_inf(0.2, 0.8, tool.HYDROLIGHT_EDGES, theta, per_sr, 60)
+    assert k == pytest.approx(
+        _bands()[("table2", "hydrolight", 60, "scattering")], abs=1e-5)

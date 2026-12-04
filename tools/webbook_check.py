@@ -16,6 +16,13 @@ Three parts, each written to its own CSV in OUT_DIR:
     Kd from the package's engine over 5 m steps in the scattering water
     (sun 40 degrees, flat surface, n = 1.34), and over 2 m steps in the
     absorbing one, for comparison with K_inf.
+``bands.csv``
+    K_inf again, with the radiance uniform within bands of zenith angle
+    (DECISIONS.md section 160): HydroLight's quads (0-5, 5-15, ..., 75-85,
+    85-90 degrees in each hemisphere) and 1-degree bands, for Table 2 and
+    for the Web Book's average-particle function (as section 136 rebuilt
+    it, ``shallow_rrs_mc.average_particle_table``). The share of light
+    going from one band to another is exact in azimuth, so no theta_c.
 ``surface.csv``
     The "Energy Conservation" page's Table 2 (b = 0, sun 60 degrees, black
     sky, flat, n = 1.34): the engine's light just below and reflected,
@@ -23,7 +30,7 @@ Three parts, each written to its own CSV in OUT_DIR:
     to 65 degrees (the quad HydroLight spreads the sun over), Eo from it by
     the quads' mean cosines.
 
-    python tools/webbook_check.py OUT_DIR [kinf|mc_kd|surface ...]
+    python tools/webbook_check.py OUT_DIR [kinf|mc_kd|bands|surface ...]
 """
 
 from __future__ import annotations
@@ -193,7 +200,96 @@ def surface_rows() -> list[dict]:
     return rows
 
 
-PARTS = {"kinf": kinf_rows, "mc_kd": mc_kd_rows, "surface": surface_rows}
+#: HydroLight's bands of zenith angle, degrees, over the whole sphere.
+_HALF = [0.0, 5.0] + [float(e) for e in range(15, 90, 10)] + [90.0]
+HYDROLIGHT_EDGES = _HALF + [180.0 - e for e in reversed(_HALF[:-1])]
+FINE_EDGES = [float(e) for e in range(181)]
+#: (layout, edges, Gauss points per band); the doubled ones are check 2.
+LAYOUTS = (("hydrolight", HYDROLIGHT_EDGES, 60),
+           ("hydrolight", HYDROLIGHT_EDGES, 120),
+           ("1deg", FINE_EDGES, 12), ("1deg", FINE_EDGES, 24))
+
+
+def table2_phase():
+    """Table 2 on its own grid (degrees, per sr), as section 140 builds it."""
+    p = table2()
+    return np.degrees(np.asarray(p["angles"])), np.asarray(p["per_sr"])
+
+
+def average_particle_phase():
+    """The average-particle function of section 136 (degrees, per sr):
+    log-log between Petzold's angles, the power law of the two smallest
+    below 0.1 degree, from 1e-4 degree; every fourth of 6400 log-spaced
+    angles, which moves K_inf by less than 1e-4 against Table 2's grid."""
+    from shallow_rrs_mc import average_particle_table
+    angles, pf = average_particle_table()
+    slope = ((math.log(pf[1]) - math.log(pf[0]))
+             / (math.log(angles[1]) - math.log(angles[0])))
+    theta = np.concatenate([
+        np.logspace(-4.0, math.log10(angles[0]), 400, endpoint=False),
+        np.logspace(math.log10(angles[0]), math.log10(180.0), 6000)])
+    log_p = np.where(
+        theta < angles[0],
+        math.log(pf[0]) + slope * (np.log(theta) - math.log(angles[0])),
+        np.interp(np.log(theta), np.log(angles), np.log(pf)))
+    return theta[::4], np.exp(log_p)[::4]
+
+
+def band_transfer(edges_deg, theta_deg, per_sr, n_mu):
+    """P[u, v], the share of light scattered from band v (uniform over
+    it) into band u, and each band's mean cosine over solid angle."""
+    th = np.radians(theta_deg)
+    f = per_sr * 2 * math.pi * np.sin(th)
+    weight = np.concatenate([[0.0], (f[1:] + f[:-1]) / 2 * np.diff(th)])
+    weight /= weight.sum()
+    cos_t, sin_t = np.cos(th), np.sin(th)
+    mu_edges = np.cos(np.radians(np.asarray(edges_deg)))[:, None]
+    n_band = len(edges_deg) - 1
+    x, wx = np.polynomial.legendre.leggauss(n_mu)
+    p = np.zeros((n_band, n_band))
+    mean_mu = np.zeros(n_band)
+    for v in range(n_band):
+        hi, lo = mu_edges[v, 0], mu_edges[v + 1, 0]
+        mus = (hi + lo) / 2 + (hi - lo) / 2 * x
+        mean_mu[v] = float((mus * wx / 2).sum())
+        for mu, w in zip(mus, wx / 2):
+            den = math.sqrt(max(0.0, 1 - mu * mu)) * sin_t
+            with np.errstate(divide="ignore", invalid="ignore"):
+                cos_phi = (mu_edges - mu * cos_t) / den
+            # the share with outgoing mu above each edge, per Theta
+            above = np.where(den > 0,
+                             np.arccos(np.clip(cos_phi, -1, 1)) / math.pi,
+                             (mu * cos_t >= mu_edges).astype(float))
+            p[:, v] += w * ((above[1:] - above[:-1]) @ weight)
+    return p / p.sum(axis=0)[None, :], mean_mu
+
+
+def band_k_inf(a, b, edges_deg, theta_deg, per_sr, n_mu) -> float:
+    p, mean_mu = band_transfer(edges_deg, theta_deg, per_sr, n_mu)
+    matrix = (a + b) * np.eye(len(mean_mu)) - b * p
+    values = np.linalg.eigvals(matrix / mean_mu[:, None])
+    real = values.real[(np.abs(values.imag) < 1e-9) & (values.real > 0)]
+    return float(real.min())
+
+
+def bands_rows() -> list[dict]:
+    rows = []
+    phases = (("table2", table2_phase(), LAYOUTS),
+              ("average_particle", average_particle_phase(),
+               (LAYOUTS[0], LAYOUTS[2])))
+    for phase, (theta, per_sr), layouts in phases:
+        for layout, edges, n_mu in layouts:
+            for name, a, b, page in WATERS:
+                k = band_k_inf(a, b, edges, theta, per_sr, n_mu)
+                rows.append(dict(phase=phase, layout=layout, n_mu=n_mu,
+                                 water=name, k_inf=f"{k:.5f}", page=page,
+                                 ratio=f"{k / page:.4f}"))
+                print(rows[-1], flush=True)
+    return rows
+
+
+PARTS = {"kinf": kinf_rows, "mc_kd": mc_kd_rows, "bands": bands_rows,
+         "surface": surface_rows}
 
 
 def main(out_dir: str, parts: list[str]) -> None:
