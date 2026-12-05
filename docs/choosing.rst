@@ -302,6 +302,11 @@ For other software
        shorter one, with the Raman coefficient you choose
      - :func:`~jerlov.monte_carlo_raman_light_field`
      -
+   * - The same with the Raman light, for water in layers
+     - :func:`~jerlov.monte_carlo_layered_raman_light_field`, with the
+       water at both wavelengths as two lists of
+       :class:`~jerlov.WaterLayer`
+     -
    * - A scattering matrix of sea water for the light field's polarisation
      - :func:`~jerlov.kokhanovsky2003_scattering_matrix` (the whole
        water's, from 0 to 180 degrees); the measurements themselves,

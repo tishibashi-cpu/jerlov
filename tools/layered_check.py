@@ -3,6 +3,7 @@ water in layers.
 
     python tools/layered_check.py nulls OUT.csv      # check 2
     python tools/layered_check.py problem3 OUT.csv   # check 3
+    python tools/layered_check.py raman_nulls OUT.csv   # section 166, 2
 
 Check 2 runs two identical layers with the largest c doubled (the
 engine's private ``majorant``), so that about half the collisions drawn
@@ -12,6 +13,12 @@ al. (1993) (``tools/mobley1993_stratified.py``) on the engine in layers
 LAYER_M thick to DEEP_M, each with the profile's mean a and b over it,
 and C0's water below, with Table 2's phase function as section 140 runs
 it.
+
+Section 166's check 2 does for Raman scattering what check 2 does: two
+identical layers at both wavelengths, c_max doubled at each, against one
+layer, the Raman light's Ed, Eu, Eo and lu at DEPTHS and its Ed just
+below the surface, with the scalar equation and with Kokhanovsky's
+matrix.
 
 This is a tool for the checks, not part of the package.
 """
@@ -150,8 +157,82 @@ def problem3():
     return rows
 
 
+#: Section 166's water: tools/polarised_raman.py's clear water.
+R_EMITTED = 600.0
+R_EXCITING = 1.0 / (1.0 / R_EMITTED + 3.4e-4)
+R_WATER = dict(a=0.25, b=0.2, excitation_a=0.03, excitation_b=0.25)
+R_RHO, R_RAMAN_B, SEED_RAMAN = 0.17, 2.6e-4, 1660
+
+
+def raman_nulls():
+    """Section 166, check 2: rows of (case, quantity, depth, one layer,
+    its SE, two layers with null collisions, their SE)."""
+    ff = jerlov.fournier_forand(**FF)
+    bw = float(jerlov.pure_water_scattering(R_EMITTED,
+                                            salinity_psu=SALINITY))
+    bx = float(jerlov.pure_water_scattering(R_EXCITING,
+                                            salinity_psu=SALINITY))
+    particles = mc._particle_phase(ff, CUT, None)
+    water = mc._water_phase(R_EMITTED, SALINITY)
+    ex_water = mc._water_phase(R_EXCITING, SALINITY)
+    a, b = R_WATER["a"], R_WATER["b"]
+    ax, bxx = R_WATER["excitation_a"], R_WATER["excitation_b"]
+    common = dict(water=water, excitation_water=ex_water, ratio=1.0,
+                  emit_b=R_RAMAN_B, gamma=(1 - R_RHO) / (1 + 3 * R_RHO),
+                  sun_zenith=SUN, photons=PHOTONS, depths=np.array(DEPTHS),
+                  half_slab=0.1, n_water=N_WATER, d_zenith=10.0,
+                  d_azimuth=45.0, depth=math.inf, albedo=None,
+                  slope_variance=None, surface_facets="one",
+                  delta=2 * R_RHO / (1 + R_RHO))
+    rows = []
+    for case, matrix in (("scalar", None),
+                         ("kokhanovsky2003",
+                          jerlov.kokhanovsky2003_scattering_matrix())):
+        one = [mc._raman_batch(
+            SEED_RAMAN + k, a=a, b=b, bw=bw, particles=particles,
+            excitation_a=ax, excitation_b=bxx, excitation_bw=bx,
+            matrix=matrix, **common)[2] for k in range(BATCHES)]
+        kinds = [(particles, matrix)]
+        stacks = (mc._layered([0.0, SPLIT_M], [a, a], [b, b], [bw, bw],
+                              [0, 0], kinds, majorant=MAJORANT),
+                  mc._layered([0.0, SPLIT_M], [ax, ax], [bxx, bxx],
+                              [bx, bx], [0, 0], kinds, majorant=MAJORANT))
+        two = [mc._raman_batch(
+            SEED_RAMAN + 100 + k, a=None, b=None, bw=None, particles=None,
+            excitation_a=None, excitation_b=None, excitation_bw=None,
+            matrix=matrix, stacks=stacks, **common)[2]
+            for k in range(BATCHES)]
+        series = [(n, k, d) for n in ("ed", "eu", "e0", "lu")
+                  for k, d in enumerate(DEPTHS)]
+        if matrix is not None:
+            series += [(n, k, d) for n in ("lu_q", "lu_u")
+                       for k, d in enumerate(DEPTHS)]
+        series.append(("ed_surface", None, ""))
+        for name, k, depth in series:
+            rows.append(_raman_row(case, name, k, depth, one, two))
+    return rows
+
+
+def _raman_value(run, name, k):
+    if name == "ed_surface":
+        return float(run["ed_surface"])
+    if name in ("lu_q", "lu_u"):
+        return float(np.asarray(run["lu_qu"])[int(name == "lu_u"), k])
+    return float(np.asarray(run[name])[k])
+
+
+def _raman_row(case, name, k, depth, one, two):
+    out = {"case": case, "quantity": name, "depth_m": depth}
+    for label, runs in (("one_layer", one), ("two_layers", two)):
+        v = np.array([_raman_value(r, name, k) for r in runs])
+        out[label] = f"{v.mean():.6e}"
+        out[label + "_se"] = f"{v.std(ddof=1) / math.sqrt(v.size):.2e}"
+    return out
+
+
 def main(part: str, path: str) -> None:
-    rows = {"nulls": nulls, "problem3": problem3}[part]()
+    rows = {"nulls": nulls, "problem3": problem3,
+            "raman_nulls": raman_nulls}[part]()
     for r in rows:
         print(r, flush=True)
     with open(path, "w", newline="") as f:
