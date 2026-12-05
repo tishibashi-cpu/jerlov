@@ -12892,3 +12892,96 @@ products built into one array without `numpy.stack`.
 
 So 1.42.2 is not released. The changes stay on dev, whose results are
 those of 1.42.1 bit for bit, for a later release to carry.
+
+## 169. Mie scattering in the package: `mie_junge`, `mie_lognormal` and `MieScattering` (1.43.0): the plan
+
+Section 167 put Mie theory in `tools/mie.py` and checked it against
+Wiscombe (1979) and OSOAA. NEXT_STEPS.md section 7 had kept Mie theory
+out of the package ("an example, with the particles' distribution given
+by the user, no guessed default"). Shown two forms, the user chose on
+2026-12-05 to put it in the package so that its result goes straight
+into the Monte Carlo functions, as their phase function and as their
+matrix, for Junge's law and the log-normal law. Section 7's line
+becomes: Mie theory is in the package with the distribution, its
+parameters and the refractive indices always given by the caller,
+none of them defaulted.
+
+### The public names (159 to 162)
+
+- `mie_junge(wavelength_nm, /, *, slope, r_min_um, r_max_um,
+  refractive_index, medium_refractive_index)`: Junge's law, the number
+  of particles per radius r^-slope from r_min to r_max and none outside
+  (OSOAA's hydrosols, its Eq. 11).
+- `mie_lognormal(wavelength_nm, /, *, r_mode_um, sigma,
+  refractive_index, medium_refractive_index)`: the log-normal law (its
+  Eq. 12), summed over r_mode exp(+-6 sigma).
+- `wavelength_nm` in vacuum; `medium_refractive_index` the water's, so
+  that the size parameter is 2 pi r n_medium / lambda;
+  `refractive_index` the particles' relative to the water, a complex
+  number whose imaginary part, zero or positive, absorbs (n + ik; the
+  engine uses Wiscombe's m = n - ik). Every argument is required and
+  checked; none has a default.
+- Both return a `MieScattering`, frozen: the cross sections per
+  particle (extinction, scattering, absorption, in square
+  micrometres), the single scattering albedo, the asymmetry factor, the
+  backscatter ratio, the phase function on its table of angles (0 and
+  600 angles from 0.001 to 180 degrees, spaced evenly in their
+  logarithm), the matrix as a `ScatteringMatrix`, and `inputs`; and the
+  methods `phase_function(angle_deg)` (per steradian, log-linear
+  between the table's angles), `cumulative(angle_deg)` (the share
+  scattered within the angle) and `mean_cosine()`, which the Monte
+  Carlo functions use as they use a `FournierForand`'s.
+
+### The method
+
+`tools/mie.py`'s sphere (Lentz's A_N, psi by downward recurrence) moves
+into a private module. A distribution is summed by Gauss-Legendre
+quadrature in ln r, 200 nodes per factor e of radius (at least 64),
+each sphere weighted by its number and, for the phase function and the
+matrix, by its scattering cross section. The table's phase function is
+normalised so that the trapezoid in angle of 2 pi p sin(theta) over
+the table is one, and `cumulative` uses the same rule. The Monte Carlo
+functions accept a `MieScattering` wherever they accept a
+`FournierForand` (`phase_function`, `WaterLayer`), and its
+`matrix` as `polarisation`; their engine does not change.
+
+### Checks, set now
+
+1. **One sphere**: the package's private sphere gives section 167's
+   checks 1 and 1b again with the same criteria (Wiscombe's Appendix
+   III and MVTstNew, from the stored transcriptions), and equals
+   `tools/mie.py` to 1e-12 relative on them.
+2. **Distributions**: summed on OSOAA's grid by OSOAA's rule, the
+   package gives section 167's check 3 again with its criteria; its own
+   quadrature agrees with one of twice as many nodes within 1e-4
+   relative in the cross sections and the asymmetry factor and within
+   1e-3 in the phase function at its table's angles above 0.1 degree,
+   for the four distributions of that check and an absorbing one (m =
+   1.20 + 0.01i).
+3. **The table**: `cumulative(180)` is 1 and `mean_cosine()` is the
+   series' asymmetry factor within 1e-3; the backscatter ratio from the
+   table and the series' agree within 1e-3 relative; the ratios satisfy
+   the `ScatteringMatrix`'s own checks.
+4. **In the Monte Carlo, against an independent implementation**:
+   `tools/polarised_underwater.py` given the same `MieScattering` (its
+   `CutParticles` takes any object with `phase_function` and
+   `cumulative`, and the matrix's table) and `monte_carlo_light_field`
+   given it as `phase_function` and its matrix as `polarisation`, in a
+   clear water and a turbid one, the sun at 30 and 60 degrees: `lu`'s
+   I, Q and U at 1, 2, 5 and 10 m within 3 SE (combined) + 1e-4 of the
+   value in at least 95 percent of the 48 values, and the scalar `lu`
+   in at least 95 percent of the 16.
+5. **The inputs**: each argument missing, of the wrong type or out of
+   range (a slope that is not finite and positive; radii not positive,
+   or r_min not below r_max; sigma not positive; the real part of the
+   relative index not positive or its imaginary part negative; the
+   medium's below 1) is refused; the tests of public inputs run the new names;
+   the Monte Carlo functions refuse other objects as before.
+
+### Documents
+
+The module's docstring and the functions'; `docs/api.rst`,
+`docs/choosing.rst`, the topic on phase functions; the public inputs'
+calls; the public names' count (162); `.zenodo.json` (the new module
+named); CHANGELOG (with section 168's change, which dev carries);
+NEXT_STEPS (section 7's line). A minor release, 1.43.0.
