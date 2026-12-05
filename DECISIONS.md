@@ -12690,3 +12690,28 @@ in DATA.md; tests in `tests/test_mie_tool.py` recomputing checks 1 to 3
 from the stored values and running check 4; CHANGELOG; NEXT_STEPS. A
 patch release, 1.42.1: tools and data only, no public name, and no
 shipped value changes.
+
+### Addendum to the plan (2026-12-05, before any result)
+
+The user found Wiscombe's codes in a public repository,
+github.com/cfinch/Mie_scattering (commit c1c5413, 2013; no licence file),
+which holds his `MVTstNew.f`, the test program of the MIEV package
+(whose `MIEV.doc` dates the revised report to August 1996; the report
+itself is not there). Its BLOCK DATA `CHEKMI` holds the "correct
+answers" of 19 test cases, obtained on a Cray with 14-digit precision
+and written to seven significant digits. Only those numbers are used,
+read into `examples/data/mie/wiscombe_mvtstnew.csv` by a small reader in
+the tool; no code is copied or shipped. A check is added:
+
+1b. **Wiscombe's MVTstNew.** The fifteen cases that are not perfectly
+    conducting (cases 5 to 19: m = 0.75, 1.33 - 1e-5 i, 1.5 - 1.0 i and
+    10 - 10 i, x from 0.055 to 10 000): Q_ext, Q_sca, g Q_sca, S(0) and
+    S(180 degrees), and S1 and S2 at 0, 30, ..., 180 degrees, each
+    real and imaginary part: within 1e-6 of the value plus 1e-7 of
+    |S(0)| (for the amplitudes) in at least 99 percent of the values,
+    and within 1e-4 relative in all. Its small sizes (x = 0.099, 0.055)
+    were computed by Wiscombe's small-particle formulas, the tool sums
+    the series; differences there are reported as such. The four
+    perfectly conducting cases, the Legendre moments and the
+    quantities TFORW and TBACK are not posed (the tool does not
+    compute them).
