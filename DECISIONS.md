@@ -12816,3 +12816,49 @@ except where said:
    distribution is accepted by the package (`tests/test_mie_tool.py`).
    The sign of F34 is the tool's (Im(S2 S1*)), not checked against the
    package's measured matrices.
+
+## 168. The Monte Carlo engine made faster, with the same results bit for bit (1.42.2): the plan
+
+The checks of sections 165 and 166 took hours, and NEXT_STEPS.md kept a
+note to make the checking tools faster. Measured on section 166's
+layered Raman problem with the matrix (2026-12-05), the package's own
+runs are about nine tenths of a check's time (about 3.2 ms a photon,
+against 1.45 ms for `tools/polarised_raman.py`'s), and within them the
+engine's own array work (`_simulate`, 15.5 of 35 s), table interpolation
+(`numpy.interp`, 5.8 s) and cross products (3 s) lead. Shown that a
+faster tool would save about 5 percent, the user chose on 2026-12-05 to
+make the package's engine faster without changing its results, in numpy
+(no new dependency).
+
+### What may change
+
+Only how `jerlov/monte_carlo.py` and `jerlov/polarisation.py` compute:
+arrays not built twice, work not repeated for photons or quantities
+that do not need it, the same values reused. No random draw is added,
+removed or reordered, and no floating-point operation that sets a
+result is reordered or replaced by another formula, so that every
+result is the same to the last bit. No public name, argument, default
+or document of behaviour changes.
+
+### Checks, set now
+
+1. **The same results.** For each of the four public Monte Carlo
+   functions, problems covering their paths (the scalar equation and a
+   matrix; a flat surface, waves with one facet and with all; a bottom
+   and none; a Petzold station and a Fournier-Forand; one layer and
+   several; Raman light homogeneous and in layers): every field of the
+   result, `inputs` and `left_out` included, is equal bit for bit
+   (`numpy.array_equal`, NaN equal to NaN) to the package's at b012b2d
+   (1.42.1). Eleven problems at least.
+2. **The tests.** The whole test suite and every example pass with no
+   test or stored value changed.
+3. **Faster.** Reported: the wall time of section 166's layered Raman
+   problem with the matrix (5000 photons, two batches), of the scalar
+   `monte_carlo_light_field` (one water, a flat surface) and of one with
+   waves and all facets, before and after, on this machine. The release
+   is made only if the first is at least 20 percent faster; otherwise
+   the work is recorded here and not released.
+
+### Documents
+
+CHANGELOG; NEXT_STEPS. A patch release, 1.42.2: no result changes.
