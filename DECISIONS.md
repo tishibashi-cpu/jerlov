@@ -12715,3 +12715,26 @@ the tool; no code is copied or shipped. A check is added:
     perfectly conducting cases, the Legendre moments and the
     quantities TFORW and TBACK are not posed (the tool does not
     compute them).
+
+### Second addendum to the plan (2026-12-05, before any result)
+
+Reading OSOAA's code and a first run's outputs (formats only, no
+comparison) shows that check 3 as written leans on the wrong file:
+`PM_PHYTO.txt` prints the cross sections to five digits, and its
+"asymmetry factor (no truncation)" is rebuilt from the truncated
+Legendre expansion on the Gauss angles (`OSOAA_PARTICLES_RAD.F`, line
+1672), not summed from each sphere's g. OSOAA's hydrosol trace
+(`-HYD.Log`) prints, at full double precision, the summed extinction and
+scattering, the number of particles and the cross sections per particle,
+and to four digits the summed P11, P12 and P33 at the Gauss angles.
+Check 3 therefore becomes:
+
+3. **OSOAA, a size distribution.** From `-HYD.Log`, for the same Junge
+   laws and a log-normal law (OSOAA's secondary mode alone, if it runs
+   so): the tool, summing on OSOAA's grid by OSOAA's rule, gives the
+   number of particles and the extinction and scattering cross sections
+   per particle within 1e-4 relative, and P11, P12 and P33 at the Gauss
+   angles within one unit of their fourth printed digit in at least 99
+   percent of the values and within ten units in all. The asymmetry
+   factor of `PM_PHYTO.txt` and the tool's fine-quadrature values are
+   reported, with no criterion.
