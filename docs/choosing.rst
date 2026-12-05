@@ -281,6 +281,12 @@ For other software
      - :func:`~jerlov.fournier_forand`,
        :func:`~jerlov.mobley2002_fournier_forand`
      - Mobley et al. (2002), after Fournier & Jonasz (1999)
+   * - A particle phase function and scattering matrix by Mie theory,
+       for Junge's law or a log-normal law and refractive indices you
+       give, to pass to the Monte Carlo functions
+     - :func:`~jerlov.mie_junge`, :func:`~jerlov.mie_lognormal`,
+       returning a :class:`~jerlov.MieScattering`
+     - Wiscombe (1979)
    * - A Henyey-Greenstein g, for a measured water or for particles
        of a backscatter ratio you choose
      - :func:`~jerlov.henyey_greenstein_fit`, from a Petzold station or

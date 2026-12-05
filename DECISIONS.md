@@ -12985,3 +12985,75 @@ The module's docstring and the functions'; `docs/api.rst`,
 calls; the public names' count (162); `.zenodo.json` (the new module
 named); CHANGELOG (with section 168's change, which dev carries);
 NEXT_STEPS (section 7's line). A minor release, 1.43.0.
+
+### Result (1.43.0)
+
+Differences from the plan, each found by a first run of checks 2 to 4
+and the method changed before those checks were run again; the plan's
+criteria stand:
+
+- **The quadrature.** With 200 nodes per factor e of radius alone, the
+  phase function of Junge's laws to 200 micrometres (x to 3800) moved
+  by up to 7 percent above 0.1 degree when the nodes were doubled, and
+  the table's backscatter ratio was 3.5 percent from the series': large
+  spheres' side and back scattering oscillates with x and the nodes were
+  about 19 apart in x. Above x = 100 the radii are now taken in x,
+  Gauss-Legendre on panels of 2.5 with 10 nodes (about 0.25 apart), as
+  OSOAA takes large spheres in x; below it as planned. Shown that
+  accuracy and time could not both be had, the user chose accuracy
+  (2026-12-05).
+- **The table's angles.** Spaced evenly in their logarithm, they lay
+  about 3 degrees apart near 150 degrees, and the backscatter ratio
+  from the table was 0.3 percent below the series'. The table is now 0,
+  300 angles from 0.001 to 10 degrees evenly in their logarithm, and
+  every 0.5 degree from 10.5 to 180 (641 angles).
+- **The series' backscatter ratio**, check 3's reference, divides the
+  backward half (Gauss-Legendre, 400 nodes) by each sphere's exact
+  total, x^2 Q_sca / 2: with Gauss-Legendre on the forward half too,
+  the largest spheres' diffraction peak (some 0.015 degree wide) was
+  missed and the reference itself was off (2.748e-3 against 2.6614e-3
+  for Junge 3.5, which 1600 nodes moved to 2.674e-3).
+- **Speed.** The sphere's recurrences run on Python floats and its sums
+  over angles as real products of one stack: the same formulas, the
+  package's values within 2.2e-15 of `tools/mie.py`'s (complex division
+  rounds differently in Python and numpy). A call for Junge 4.0 to 200
+  micrometres takes 34 s (16 162 spheres) where the first quadrature
+  took 10 s and the finer one, before this, 3 minutes.
+- At the user's request a step of 0.125 in x was tried for Junge 3.5:
+  the largest change on halving it fell to 1.04e-3 at 164.5 degrees,
+  7.6e-4 at 178.5 and 8.3e-3 at 180, for 81 s a call. Not met either,
+  so the step stays 0.25 and the limit is stated (the user's choice:
+  publish with the limit recorded).
+
+1. **Met: 1794 of the 1796 values** of Wiscombe's Appendix III and
+   **524 of the 525 values** of MVTstNew, as in section 167 (the same
+   misprint and the same small-particle value apart); the package's
+   sphere is within 2.2e-15 of `tools/mie.py`'s, far inside 1e-12.
+2. **Partly met.** On OSOAA's grid by OSOAA's rule the package gives
+   the number exactly, the cross sections within 1.2e-9 and all 984
+   phase matrix values within half a unit of the fourth digit
+   (`examples/data/mie/package_granu_*.csv`). Doubling the nodes
+   (`package_sums.csv`) moves the cross sections and the asymmetry
+   factor by at most 9.5e-7 in all five distributions, and the phase
+   function above 0.1 degree by at most 7.0e-4 (Junge 4.5), 8.2e-7
+   (log-normal) and 1.3e-7 (absorbing), but by 1.4e-02 for Junge 3.5
+   and 7.4e-03 for Junge 4.0: **not met** for those two. For Junge 3.5
+   the change is at most 1.4e-5 below 10 degrees, 1.94e-3 from 10 to
+   170 (at 165.5), 2.5e-3 from 170 to 179 and 1.37e-2 at 180 itself,
+   the glory of the largest spheres. `mie_junge`'s docstring says so.
+3. **Met.** `cumulative(180)` is 1 exactly; the table's mean cosine is
+   within 1.0e-5 of the series' asymmetry factor, and its backscatter
+   ratio within 3.0e-4 of the series' (Junge 3.5; 1.4e-4, 9.6e-5,
+   1.1e-4 and 2.3e-6 for the others); the matrix is a
+   `ScatteringMatrix`, which checks itself.
+4. **Met: 47 of the 48 values** of `lu`'s I, Q and U agree with
+   `tools/polarised_underwater.py` given the same `MieScattering`, the
+   largest 3.44 standard errors (I at 10 m, the clear water, the sun at
+   60 degrees), and **16 of the 16** scalar values, the largest 2.19
+   (`examples/data/mie/package_layers.csv`; Junge 4.0 from 0.05 to 20
+   micrometres, m = 1.05 + 0.0005i, 450 nm; the tool's clear and turbid
+   waters, the sun at 30 and 60 degrees). A run with the first
+   quadrature had given 46 of 48 and 16 of 16.
+5. **Met.** Each wrong input listed is refused (`tests/test_mie.py`),
+   the public inputs' tests run the new names (162), and the Monte Carlo
+   functions name a Mie result in `inputs`.

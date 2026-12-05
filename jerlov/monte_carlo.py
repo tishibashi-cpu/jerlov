@@ -70,6 +70,7 @@ import numpy as np
 
 from . import _data
 from .fournier_forand import FournierForand
+from .mie import MieScattering
 from .petzold import ScatteringFunction
 from . import polarisation as _pol
 from .polarisation import ScatteringMatrix
@@ -117,6 +118,22 @@ def _inverse_cdf(angles_deg, vsf):
     cdf = np.concatenate([[0.0], np.cumsum(0.5 * (f[1:] + f[:-1])
                                            * np.diff(th))])
     return cdf / cdf[-1], np.cos(th), cdf[-1]
+
+
+#: The particles' phase functions the Monte Carlo functions take: a
+#: Petzold station (water and particles), a Fournier-Forand, or a Mie
+#: result (the particles' alone; DECISIONS.md section 169).
+_PHASES = (ScatteringFunction, FournierForand, MieScattering)
+
+
+def _phase_name(p):
+    """How ``inputs`` names the particles' phase function."""
+    if isinstance(p, ScatteringFunction):
+        return p.station
+    if isinstance(p, MieScattering):
+        return f"Mie, {p.inputs['law']}"
+    return (f"Fournier-Forand, n = {p.refractive_index:g}, mu = "
+            f"{p.junge_slope:g}")
 
 
 def _particle_phase(phase_function, cut_deg, salinity_psu):
@@ -1192,10 +1209,11 @@ def _checked(a, b, wavelength_nm, pure_water_b, salinity_psu,
                          f"({b:g}); it must be the pure water b includes")
     salinity_psu = _number("salinity_psu", salinity_psu, low=0.0, high=45.0)
     phase_function = _required("phase_function", phase_function)
-    if not isinstance(phase_function, (ScatteringFunction, FournierForand)):
+    if not isinstance(phase_function, _PHASES):
         raise TypeError(
             "phase_function must be a ScatteringFunction, from "
-            "petzold_scattering(), or a FournierForand, not "
+            "petzold_scattering(), a FournierForand or a MieScattering, "
+            "not "
             f"{type(phase_function).__name__}")
     cut_deg = _number("cut_deg", cut_deg, low=0.0, low_open=True, high=10.0)
     if isinstance(phase_function, ScatteringFunction):
@@ -1217,7 +1235,8 @@ def _checked(a, b, wavelength_nm, pure_water_b, salinity_psu,
                 "report's extension")
     elif station_salinity_psu is not None:
         raise ValueError("station_salinity_psu is for a Petzold station; a "
-                         "Fournier-Forand is the particles' alone")
+                         "Fournier-Forand or a Mie result is the particles' "
+                         "alone")
     refractive_index = _number("refractive_index", refractive_index,
                                low=1.0, high=1.5)
     if sun_zenith_deg is ...:
@@ -1324,7 +1343,9 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
         The particles': a :class:`ScatteringFunction` from
         :func:`petzold_scattering`, which is water and particles, whose
         vsf less :func:`pure_water_vsf` at its own wavelength is taken as
-        the particles'; or a :class:`FournierForand`, the particles' alone.
+        the particles'; or a :class:`FournierForand` or a
+        :class:`MieScattering` (from :func:`mie_junge` or
+        :func:`mie_lognormal`), the particles' alone.
     station_salinity_psu:
         For a Petzold station only: the salinity of the pure sea water
         taken out of its vsf, which is the station's water, not
@@ -1463,10 +1484,7 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
                       matrix=polarisation)
             for k in range(batches)]
 
-    name = (phase_function.station
-            if isinstance(phase_function, ScatteringFunction)
-            else f"Fournier-Forand, n = {phase_function.refractive_index:g},"
-                 f" mu = {phase_function.junge_slope:g}")
+    name = _phase_name(phase_function)
     inputs = dict(a=a, b=b, wavelength_nm=wavelength_nm,
                   pure_water_b=pure_water_b, salinity_psu=salinity_psu,
                   phase_function=name,
@@ -1517,11 +1535,11 @@ class WaterLayer:
         particles'.
     phase_function:
         The particles': a :class:`ScatteringFunction` from
-        :func:`petzold_scattering` or a :class:`FournierForand`, as in
-        :func:`monte_carlo_light_field`.
+        :func:`petzold_scattering`, a :class:`FournierForand` or a
+        :class:`MieScattering`, as in :func:`monte_carlo_light_field`.
     station_salinity_psu:
         For a Petzold station, the salinity of the sea water taken out of
-        its vsf; None for a Fournier-Forand.
+        its vsf; None for a Fournier-Forand or a Mie result.
     polarisation:
         None for the scalar equation, or the particles'
         :class:`ScatteringMatrix` in this layer; either every layer of a
@@ -1548,10 +1566,11 @@ class WaterLayer:
             raise ValueError(f"pure_water_b ({bw:g}) exceeds b ({b:g}); it "
                              "must be the pure water b includes")
         p = _required("phase_function", self.phase_function)
-        if not isinstance(p, (ScatteringFunction, FournierForand)):
+        if not isinstance(p, _PHASES):
             raise TypeError(
                 "phase_function must be a ScatteringFunction, from "
-                "petzold_scattering(), or a FournierForand, not "
+                "petzold_scattering(), a FournierForand or a "
+                "MieScattering, not "
                 f"{type(p).__name__}")
         salinity = self.station_salinity_psu
         if isinstance(p, ScatteringFunction):
@@ -1564,7 +1583,8 @@ class WaterLayer:
                                high=45.0)
         elif salinity is not None:
             raise ValueError("station_salinity_psu is for a Petzold station;"
-                             " a Fournier-Forand is the particles' alone")
+                             " a Fournier-Forand or a Mie result is the "
+                             "particles' alone")
         m = self.polarisation
         if m is not None and not isinstance(m, ScatteringMatrix):
             raise TypeError("polarisation must be None or a ScatteringMatrix"
@@ -1575,10 +1595,7 @@ class WaterLayer:
             object.__setattr__(self, name, value)
 
     def _name(self) -> str:
-        p = self.phase_function
-        return (p.station if isinstance(p, ScatteringFunction)
-                else f"Fournier-Forand, n = {p.refractive_index:g}, mu = "
-                     f"{p.junge_slope:g}")
+        return _phase_name(self.phase_function)
 
 
 def _layered(tops, a, b, bw, kind, kinds, majorant=1.0):
@@ -2193,10 +2210,7 @@ def monte_carlo_raman_light_field(
         delta=2 * raman_depolarisation / (1 + raman_depolarisation))
         for k in range(batches)]
 
-    name = (phase_function.station
-            if isinstance(phase_function, ScatteringFunction)
-            else f"Fournier-Forand, n = {phase_function.refractive_index:g},"
-                 f" mu = {phase_function.junge_slope:g}")
+    name = _phase_name(phase_function)
     shared = dict(phase_function=name,
                   station_salinity_psu=station_salinity_psu, cut_deg=cut_deg,
                   straight_share=float(particles["straight"]),

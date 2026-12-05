@@ -145,6 +145,7 @@ from .fournier_forand import (
     mobley2002_fournier_forand,
 )
 from .fq_tables import Morel2002FQTables, morel2002_fq_tables
+from .mie import MieScattering, mie_junge, mie_lognormal
 from .monte_carlo import (MonteCarloLightField, MonteCarloRamanLightField,
                           WaterLayer, monte_carlo_layered_light_field,
                           monte_carlo_layered_raman_light_field,
@@ -251,6 +252,9 @@ __all__ = [
     "fournier_forand",
     "mobley2002_fournier_forand",
     "FournierForand",
+    "mie_junge",
+    "mie_lognormal",
+    "MieScattering",
     "monte_carlo_light_field",
     "MonteCarloLightField",
     "monte_carlo_raman_light_field",
@@ -351,4 +355,4 @@ __all__ = [
 # number is meant (DECISIONS.md section 126).
 _data.check_public(globals(), __all__)
 
-__version__ = "1.42.1"
+__version__ = "1.43.0"

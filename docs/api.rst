@@ -163,6 +163,13 @@ Scattering and backscattering
 .. autoclass:: FournierForand
    :members:
 
+.. autofunction:: mie_junge
+
+.. autofunction:: mie_lognormal
+
+.. autoclass:: MieScattering
+   :members:
+
 Light field by Monte Carlo
 --------------------------
 
