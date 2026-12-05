@@ -171,6 +171,11 @@ Light field by Monte Carlo
 .. autoclass:: MonteCarloLightField
    :members:
 
+.. autofunction:: monte_carlo_layered_light_field
+
+.. autoclass:: WaterLayer
+   :members:
+
 .. autofunction:: monte_carlo_raman_light_field
 
 .. autoclass:: MonteCarloRamanLightField

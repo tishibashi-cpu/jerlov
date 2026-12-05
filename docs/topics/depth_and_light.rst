@@ -156,6 +156,19 @@ and Q and U of ``lu``. In the waters it was checked on, the scalar equation
 misses the radiance straight up by up to 7 percent (DECISIONS.md section
 149).
 
+Since 1.41.0, :func:`~jerlov.monte_carlo_layered_light_field` takes water
+in layers: a list of :class:`~jerlov.WaterLayer`, each with the depth of
+its top, its own a, b and pure water's b, the particles' phase function
+and, for the vector equation, their scattering matrix. Free paths are
+drawn with the largest c of the layers, and a path's end is a scattering
+with the probability c / c_max of the layer it ends in (null collisions,
+exact for layers). One layer gives :func:`~jerlov.monte_carlo_light_field`'s
+result bit for bit; every argument is required, ``wind`` and
+``surface_facets`` too. It was checked against problem 3 of Mobley et al.
+(1993), stratified water, and against an independent implementation with
+two layers of different particles and matrices (DECISIONS.md sections 164
+and 165). Raman scattering is not yet offered with layers.
+
 Since 1.39.0, :func:`~jerlov.monte_carlo_raman_light_field` adds the light
 that Raman scattering by water shifts into the wavelength from a shorter
 one, by the same method: the water at both wavelengths, the irradiance at

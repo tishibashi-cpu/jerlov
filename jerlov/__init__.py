@@ -146,6 +146,7 @@ from .fournier_forand import (
 )
 from .fq_tables import Morel2002FQTables, morel2002_fq_tables
 from .monte_carlo import (MonteCarloLightField, MonteCarloRamanLightField,
+                          WaterLayer, monte_carlo_layered_light_field,
                           monte_carlo_light_field,
                           monte_carlo_raman_light_field)
 from .polarisation import (
@@ -253,6 +254,8 @@ __all__ = [
     "MonteCarloLightField",
     "monte_carlo_raman_light_field",
     "MonteCarloRamanLightField",
+    "monte_carlo_layered_light_field",
+    "WaterLayer",
     "ScatteringMatrix",
     "MeasuredScatteringMatrix",
     "kokhanovsky2003_scattering_matrix",
@@ -346,4 +349,4 @@ __all__ = [
 # number is meant (DECISIONS.md section 126).
 _data.check_public(globals(), __all__)
 
-__version__ = "1.40.6"
+__version__ = "1.41.0"

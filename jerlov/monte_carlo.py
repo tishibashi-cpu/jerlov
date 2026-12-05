@@ -46,8 +46,11 @@ sections 145 to 148 checked against published tables.
 Every choice that sets the result is a required argument; nothing is
 defaulted (DECISIONS.md section 138, which amends section 12). Since
 1.39.0 :func:`monte_carlo_raman_light_field` adds Raman scattering from one
-exciting wavelength (section 156). Left out: an atmosphere, the sky's
-polarisation, fluorescence, water that varies with depth, and of the
+exciting wavelength (section 156). Since 1.41.0
+:func:`monte_carlo_layered_light_field` takes water in homogeneous layers,
+drawing free paths with the largest c and rejecting the excess (null
+collisions, section 165). Left out: an atmosphere, the sky's
+polarisation, fluorescence, water that varies within a layer, and of the
 waves the wind's direction, whitecaps, and either light meeting a second
 facet or the surface's shape between one facet and the next.
 """
@@ -158,6 +161,17 @@ def _per_sr(table, angle):
     angles, values = table["angles"], table["per_sr"]
     out = np.interp(angle, angles, np.log(np.maximum(values, 1e-300)))
     return np.where(angle < angles[0], 0.0, np.exp(out))
+
+
+def _kind_per_sr(kinds, kind, angle):
+    """The particles' phase function per steradian at ``angle``, each
+    photon by its layer's table (DECISIONS.md section 165)."""
+    out = np.empty(angle.size)
+    for k, (table, _) in enumerate(kinds):
+        sel = kind == k
+        if np.any(sel):
+            out[sel] = _per_sr(table, angle[sel])
+    return out
 
 
 # -- the photons -------------------------------------------------------------
@@ -408,7 +422,8 @@ def _follow_surface_vector(d, from_air, state, slope_variance, n_water,
 def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
               depths, half_slab, n_water, d_zenith, d_azimuth,
               depth=math.inf, albedo=None, slope_variance=None,
-              surface_facets="one", matrix=None, start=None, emit=None):
+              surface_facets="one", matrix=None, start=None, emit=None,
+              layers=None):
     """One batch. ``sun_zenith`` in degrees, or None for an overcast sky of
     uniform radiance. z is positive downwards; the sun's light travels
     towards +x, so azimuth 0 is the direction away from the sun.
@@ -430,9 +445,47 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
     photon's weight before scattering, returned as ``raman_births``.
     With neither, nothing of this is done and no random number more is
     drawn from ``rng``.
+
+    ``layers`` (DECISIONS.md section 165), from :func:`_layered`, stands
+    in for ``a``, ``b``, ``bw``, ``particles`` and ``matrix`` with a stack
+    of homogeneous layers: free paths are drawn with the largest c (times
+    ``majorant``, above 1 only in a test) and a path's end is a real
+    collision with probability c / c_max of the layer it ends in. With
+    None nothing of this is done and no random number more is drawn.
     """
     rng = np.random.default_rng(seed)
-    c = a + b
+    if layers is None:
+        c = a + b
+    else:
+        if emit is not None or start is not None:
+            raise ValueError("layers take no Raman photons")
+        c = layers["c_max"]
+        tops, lay_c = layers["tops"], layers["c"]
+        lay_b, lay_bw = layers["b"], layers["bw"]
+        lay_kind, kinds = layers["kind"], layers["kinds"]
+        lay_straight = np.array([kinds[k][0]["straight"] for k in lay_kind])
+        lay_sight = lay_c - (lay_b - lay_bw) * lay_straight
+        # the optical depth by c' at each layer's top
+        tau_top = np.concatenate([[0.0], np.cumsum(lay_sight[:-1]
+                                                   * np.diff(tops))])
+
+        def layer_of(zs):
+            return np.searchsorted(tops, zs, side="right") - 1
+
+        def tau_sight(zs):
+            k = layer_of(zs)
+            return tau_top[k] + lay_sight[k] * (zs - tops[k])
+
+        def kind_ratios(angle, kind):
+            """The particles' (F12, F22, F33, F34, F44) over F11, each
+            photon by its layer's matrix."""
+            out = tuple(np.empty(angle.size) for _ in range(5))
+            for k, (_, m) in enumerate(kinds):
+                sel = kind == k
+                if np.any(sel):
+                    for o, r in zip(out, m.ratios(angle[sel])):
+                        o[sel] = r
+            return out
     if sun_zenith is None:
         mu_air = np.sqrt(rng.random(photons))     # cosine-weighted
         azimuth = np.pi * rng.random(photons)     # symmetric: fold to 0-180
@@ -540,7 +593,8 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
     # Scattering by less than the cut goes straight on and so does not turn
     # light out of the line of sight: towards the surface it attenuates by
     # c less that share (DECISIONS.md section 138).
-    c_sight = c - (b - bw) * particles["straight"]
+    if layers is None:
+        c_sight = c - (b - bw) * particles["straight"]
 
     alive = np.arange(photons)
     while alive.size:
@@ -663,10 +717,17 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
         if bottom:
             down = i[floored]
             ed_bottom += float(np.sum(weight[down]))
-            lu += float(np.sum(weight[down])) * albedo / math.pi \
-                * math.exp(-c_sight * depth)
-            lu_depth += float(np.sum(weight[down])) * albedo / math.pi \
-                * np.exp(-c_sight * (depth - depths))
+            if layers is None:
+                lu += float(np.sum(weight[down])) * albedo / math.pi \
+                    * math.exp(-c_sight * depth)
+                lu_depth += float(np.sum(weight[down])) * albedo / math.pi \
+                    * np.exp(-c_sight * (depth - depths))
+            else:
+                tau_b = float(tau_sight(np.array([depth]))[0])
+                lu += float(np.sum(weight[down])) * albedo / math.pi \
+                    * math.exp(-tau_b)
+                lu_depth += float(np.sum(weight[down])) * albedo / math.pi \
+                    * np.exp(-(tau_b - tau_sight(depths)))
             weight[down] *= albedo
             mu_b = np.sqrt(rng.random(down.size))
             phi_b = 2 * np.pi * rng.random(down.size)
@@ -680,6 +741,14 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                     np.array([ux[down], uy[down], uz[down]]))
 
         hit = i[~surfaced & ~floored]
+        if layers is not None:
+            # a real collision with probability c / c_max (section 165)
+            k_hit = layer_of(z[hit])
+            real = rng.random(hit.size) * c < lay_c[k_hit]
+            hit, k_hit = hit[real], k_hit[real]
+            b, bw = lay_b[k_hit], lay_bw[k_hit]
+            kind = lay_kind[k_hit]
+            hit_c = lay_c[k_hit]
         if emit is not None and hit.size:
             g = emit["gamma"]
             cos_r = np.empty(hit.size)
@@ -744,7 +813,7 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                 below = z[hit] > zk
                 birth_lu_depth[k] += float(np.sum(
                     sent[below] * np.exp(-cs * (z[hit][below] - zk))))
-        weight[hit] *= b / c
+        weight[hit] *= b / (c if layers is None else hit_c)
         # rrs: what this scattering sends straight up, to the surface
         angle = np.arccos(np.clip(-uz[hit], -1.0, 1.0))
         if vector:
@@ -757,28 +826,43 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
             qs, us = _pol.turn_to(q[hit], u[hit], e1[:, hit], dh,
                                   _pol.cross(nrm, dh))
             stokes_up = np.zeros((3, hit.size))
+            if layers is None:
+                part_sr, part_ratios = (_per_sr(particles, angle),
+                                        matrix.ratios(angle))
+            else:
+                part_sr = _kind_per_sr(kinds, kind, angle)
+                part_ratios = kind_ratios(angle, kind)
             for share, per_sr, ratios in (
                     (bw, _per_sr(water, angle), _pol.water_ratios(angle)),
-                    (b - bw, _per_sr(particles, angle),
-                     matrix.ratios(angle))):
+                    (b - bw, part_sr, part_ratios)):
                 f, qn, un, _ = _pol.apply_ratios(qs, us, v[hit], ratios)
                 stokes_up += share * per_sr * f * np.array([np.ones_like(f),
                                                             qn, un]) / b
             qr, ur = _pol.turn_to(stokes_up[1], stokes_up[2],
                                   _pol.cross(nrm, up_axis), up_axis, lu_ref)
             p_up = stokes_up[0]
-        else:
+        elif layers is None:
             p_up = (bw * _per_sr(water, angle)
                     + (b - bw) * _per_sr(particles, angle)) / b
-        lu += float(np.sum(weight[hit] * p_up * np.exp(-c_sight * z[hit])))
+        else:
+            p_up = (bw * _per_sr(water, angle)
+                    + (b - bw) * _kind_per_sr(kinds, kind, angle)) / b
+        if layers is None:
+            lu += float(np.sum(weight[hit] * p_up
+                               * np.exp(-c_sight * z[hit])))
+        else:
+            tau_hit = tau_sight(z[hit])
+            tau_k = tau_sight(depths)
+            lu += float(np.sum(weight[hit] * p_up * np.exp(-tau_hit)))
         for k, zk in enumerate(depths):
             below = z[hit] > zk
-            lu_depth[k] += float(np.sum(
-                (weight[hit] * p_up)[below]
-                * np.exp(-c_sight * (z[hit][below] - zk))))
+            if layers is None:
+                att = np.exp(-c_sight * (z[hit][below] - zk))
+            else:
+                att = np.exp(-(tau_hit[below] - tau_k[k]))
+            lu_depth[k] += float(np.sum((weight[hit] * p_up)[below] * att))
             if vector:
-                att = weight[hit][below] * np.exp(-c_sight
-                                                  * (z[hit][below] - zk))
+                att = weight[hit][below] * att
                 lu_qu[0, k] += float(np.sum(att * qr[below]))
                 lu_qu[1, k] += float(np.sum(att * ur[below]))
         by_water = rng.random(hit.size) < bw / b
@@ -786,10 +870,21 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
         cos_t[by_water] = np.interp(rng.random(by_water.sum()),
                                     water["cdf"], water["cos"])
         n_part = int((~by_water).sum())
-        straight = rng.random(n_part) < particles["straight"]
-        cos_t[~by_water] = np.where(
-            straight, 1.0,
-            np.interp(rng.random(n_part), particles["cdf"], particles["cos"]))
+        if layers is None:
+            straight = rng.random(n_part) < particles["straight"]
+            cos_t[~by_water] = np.where(
+                straight, 1.0,
+                np.interp(rng.random(n_part), particles["cdf"],
+                          particles["cos"]))
+        else:
+            part_kind = kind[~by_water]
+            straight = rng.random(n_part) < lay_straight[k_hit[~by_water]]
+            draw = rng.random(n_part)
+            drawn = np.empty(n_part)
+            for k, (table, _) in enumerate(kinds):
+                sel = part_kind == k
+                drawn[sel] = np.interp(draw[sel], table["cdf"], table["cos"])
+            cos_t[~by_water] = np.where(straight, 1.0, drawn)
         if vector:
             d_old = np.array([ux[hit], uy[hit], uz[hit]])
         ux[hit], uy[hit], uz[hit] = _turn(ux[hit], uy[hit], uz[hit], cos_t,
@@ -805,7 +900,8 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                                   _pol.cross(nrm, d_old))
             theta = np.arccos(np.clip(cos_t, -1.0, 1.0))
             wr = _pol.water_ratios(theta)
-            pr = matrix.ratios(theta)
+            pr = (matrix.ratios(theta) if layers is None
+                  else kind_ratios(theta, kind))
             ratios = tuple(np.where(by_water, w_, p_) for w_, p_ in
                            zip(wr, pr))
             f, qn, un, vn = _pol.apply_ratios(qs, us, v[hit], ratios)
@@ -1173,8 +1269,9 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
     surface, each with its
     standard error over the batches. The method is in the module's
     docstring; what it leaves out is in ``left_out`` of the result. For
-    more (an atmosphere, layers), use a radiative transfer code such as
-    OSOAA or HydroLight (see :func:`osoaa_user_profile`); for Raman
+    more (an atmosphere), use a radiative transfer code such as OSOAA or
+    HydroLight (see :func:`osoaa_user_profile`); for water in layers,
+    :func:`monte_carlo_layered_light_field` (since 1.41.0); for Raman
     scattering, :func:`monte_carlo_raman_light_field` (since 1.39.0).
 
     Every argument is required; nothing is defaulted, because each sets
@@ -1362,6 +1459,288 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
         left_out = tuple(_LEFT_OUT_POLARISED if x == LEFT_OUT[2] else x
                          for x in left_out)
     return _assemble(runs, depths, steps, inputs, left_out, polarisation)
+
+
+# -- water in layers (DECISIONS.md section 165) ------------------------------
+
+_LEFT_OUT_LAYERS = ("water that varies with depth: homogeneous within each "
+                    "layer")
+
+
+@_data.compared_by_value
+@dataclass(frozen=True, eq=False)
+class WaterLayer:
+    """One homogeneous layer of water for
+    :func:`monte_carlo_layered_light_field` (DECISIONS.md section 165).
+
+    Every field is required; none is fixed by a water type.
+
+    Attributes
+    ----------
+    top_m:
+        The depth of the layer's top, metres; the first layer's is 0, and
+        each layer reaches the next one's top (the last, the bottom).
+    a, b:
+        Absorption and scattering coefficients, 1/m, at the run's
+        wavelength; ``b`` includes ``pure_water_b``.
+    pure_water_b:
+        The pure water scattering inside ``b``, 1/m; the rest is the
+        particles'.
+    phase_function:
+        The particles': a :class:`ScatteringFunction` from
+        :func:`petzold_scattering` or a :class:`FournierForand`, as in
+        :func:`monte_carlo_light_field`.
+    station_salinity_psu:
+        For a Petzold station, the salinity of the sea water taken out of
+        its vsf; None for a Fournier-Forand.
+    polarisation:
+        None for the scalar equation, or the particles'
+        :class:`ScatteringMatrix` in this layer; either every layer of a
+        run has one or none does.
+    """
+
+    top_m: float
+    a: float
+    b: float
+    pure_water_b: float
+    phase_function: Any
+    station_salinity_psu: float | None
+    polarisation: ScatteringMatrix | None
+
+    def __post_init__(self) -> None:
+        for name in ("top_m", "a", "b", "pure_water_b",
+                     "station_salinity_psu"):
+            _data._refuse(getattr(self, name), name, False, False)
+        top = _number("top_m", self.top_m, low=0.0)
+        a = _number("a", self.a, low=0.0)
+        b = _number("b", self.b, low=0.0, low_open=True)
+        bw = _number("pure_water_b", self.pure_water_b, low=0.0)
+        if bw > b:
+            raise ValueError(f"pure_water_b ({bw:g}) exceeds b ({b:g}); it "
+                             "must be the pure water b includes")
+        p = _required("phase_function", self.phase_function)
+        if not isinstance(p, (ScatteringFunction, FournierForand)):
+            raise TypeError(
+                "phase_function must be a ScatteringFunction, from "
+                "petzold_scattering(), or a FournierForand, not "
+                f"{type(p).__name__}")
+        salinity = self.station_salinity_psu
+        if isinstance(p, ScatteringFunction):
+            if salinity is None:
+                raise MissingQuantityError(
+                    "a Petzold station is water and particles: "
+                    "station_salinity_psu, of the sea water taken out of "
+                    "its vsf, is required; there is no default")
+            salinity = _number("station_salinity_psu", salinity, low=0.0,
+                               high=45.0)
+        elif salinity is not None:
+            raise ValueError("station_salinity_psu is for a Petzold station;"
+                             " a Fournier-Forand is the particles' alone")
+        m = self.polarisation
+        if m is not None and not isinstance(m, ScatteringMatrix):
+            raise TypeError("polarisation must be None or a ScatteringMatrix"
+                            f", not {type(m).__name__}")
+        for name, value in (("top_m", top), ("a", a), ("b", b),
+                            ("pure_water_b", bw),
+                            ("station_salinity_psu", salinity)):
+            object.__setattr__(self, name, value)
+
+    def _name(self) -> str:
+        p = self.phase_function
+        return (p.station if isinstance(p, ScatteringFunction)
+                else f"Fournier-Forand, n = {p.refractive_index:g}, mu = "
+                     f"{p.junge_slope:g}")
+
+
+def _layered(tops, a, b, bw, kind, kinds, majorant=1.0):
+    """The engine's ``layers`` (DECISIONS.md section 165): each layer's top,
+    a, b and pure water's b, the index of its (particles' table, matrix)
+    in ``kinds``; ``majorant`` above 1 only in a test of the null
+    collisions."""
+    tops, a, b, bw = (np.asarray(x, dtype=float) for x in (tops, a, b, bw))
+    c = a + b
+    return dict(tops=tops, c=c, b=b, bw=bw,
+                kind=np.asarray(kind, dtype=int), kinds=list(kinds),
+                c_max=float(c.max()) * majorant)
+
+
+def monte_carlo_layered_light_field(layers, wavelength_nm, /, *,
+                                    salinity_psu=None, cut_deg=None,
+                                    refractive_index=None,
+                                    sun_zenith_deg=..., depth_m=None,
+                                    bottom_albedo=..., depths_m=None,
+                                    slab_m=None, zenith_step_deg=None,
+                                    azimuth_step_deg=None, photons=None,
+                                    batches=None, seed=None, wind=...,
+                                    surface_facets=...):
+    """The light field in water of homogeneous layers by Monte Carlo
+    (DECISIONS.md section 165, since 1.41.0).
+
+    As :func:`monte_carlo_light_field`, but the water is a stack of
+    :class:`WaterLayer`, each with its own a, b, pure water's b, the
+    particles' phase function and (or None) their scattering matrix.
+    Free paths are drawn with the largest c of the layers, and a path's
+    end is a scattering with probability c / c_max of the layer it ends
+    in, else the light goes on unchanged (null collisions, exact for
+    layers); a scattering is by that layer's pure water or particles. The
+    radiance looking straight down (``lu``) and rrs attenuate through each
+    layer by its own c less the particles' scattering that goes straight
+    on. One layer gives :func:`monte_carlo_light_field`'s result bit for
+    bit. Raman scattering is not offered with layers.
+
+    Every argument is required; nothing is defaulted, and there is no
+    FutureWarning: ``wind`` and ``surface_facets`` must be given
+    (``surface_facets`` None with ``wind="flat"``). A missing one raises
+    :class:`MissingQuantityError`.
+
+    Parameters
+    ----------
+    layers:
+        The :class:`WaterLayer` from the top down: the first's ``top_m``
+        is 0 and the tops increase; the last reaches ``depth_m``. Either
+        every layer has a ``polarisation`` matrix (the vector equation)
+        or none does.
+    wavelength_nm, salinity_psu:
+        The run's; they set pure water's phase function (and its matrix)
+        in every layer.
+    cut_deg, refractive_index, sun_zenith_deg, depth_m, bottom_albedo, \
+depths_m, slab_m, zenith_step_deg, azimuth_step_deg, photons, batches, \
+seed, wind, surface_facets:
+        As in :func:`monte_carlo_light_field`; ``cut_deg`` holds in every
+        layer, and with a Petzold station may not be below its first
+        measured angle.
+
+    Returns
+    -------
+    :class:`MonteCarloLightField`, with ``inputs["layers"]`` the layers'
+    values.
+    """
+    if layers is None:
+        raise MissingQuantityError("layers is required; there is no default")
+    if isinstance(layers, WaterLayer) or not isinstance(layers,
+                                                        (list, tuple)):
+        raise TypeError("layers must be a list or tuple of WaterLayer")
+    layers = tuple(layers)
+    if not layers:
+        raise ValueError("layers must hold at least one WaterLayer")
+    for k, layer in enumerate(layers):
+        if not isinstance(layer, WaterLayer):
+            raise TypeError(f"layers[{k}] must be a WaterLayer, not "
+                            f"{type(layer).__name__}")
+    first = layers[0]
+    (_, _, wavelength_nm, _, salinity_psu, _, _, cut_deg, refractive_index,
+     sun_zenith_deg, depth_m, bottom_albedo, depths, slab_m, steps, photons,
+     batches, seed) = _checked(
+        first.a, first.b, wavelength_nm, first.pure_water_b, salinity_psu,
+        first.phase_function, first.station_salinity_psu, cut_deg,
+        refractive_index, sun_zenith_deg, depth_m, bottom_albedo, depths_m,
+        slab_m, zenith_step_deg, azimuth_step_deg, photons, batches, seed)
+    tops = np.array([layer.top_m for layer in layers])
+    if tops[0] != 0.0:
+        raise ValueError(f"the first layer's top_m must be 0, not "
+                         f"{tops[0]:g}")
+    if np.any(np.diff(tops) <= 0):
+        raise ValueError("the layers' top_m must increase")
+    if tops[-1] >= depth_m:
+        raise ValueError(f"the last layer's top ({tops[-1]:g} m) must be "
+                         f"above the bottom ({depth_m:g} m)")
+    polarised = [layer.polarisation is not None for layer in layers]
+    if any(polarised) and not all(polarised):
+        raise ValueError("either every layer has a polarisation matrix or "
+                         "none does")
+    for k, layer in enumerate(layers):
+        p = layer.phase_function
+        if isinstance(p, ScatteringFunction):
+            angle = float(np.asarray(p.angles_deg)[
+                [s == "ok" for s in p.statuses]][0])
+            if cut_deg < angle:
+                raise ValueError(
+                    f"cut_deg ({cut_deg:g}) is below {angle:g} degree, the "
+                    f"first angle measured at {p.station} (layers[{k}]); "
+                    "below it lies the report's extension")
+    if wind is ...:
+        raise MissingQuantityError("wind is required ('flat' or a speed in "
+                                   "m/s at 12.5 m); there is no default")
+    if surface_facets is ...:
+        raise MissingQuantityError("surface_facets is required ('one' or "
+                                   "'all' with a wind, None with "
+                                   "wind='flat'); there is no default")
+    if isinstance(wind, str):
+        if wind != "flat":
+            raise ValueError(f"wind must be 'flat' or a speed in m/s, not "
+                             f"{wind!r}")
+        slope_variance = None
+        if surface_facets is not None:
+            raise ValueError("surface_facets is for a wavy surface; with "
+                             "wind='flat' it must be None")
+    else:
+        wind = _number("wind", wind, low=0.0)
+        slope_variance = (COX_MUNK_MEAN_SQUARE_SLOPE[0]
+                          + COX_MUNK_MEAN_SQUARE_SLOPE[1] * wind)
+        if surface_facets not in ("one", "all"):
+            raise ValueError("with a wind, surface_facets must be 'one' or "
+                             f"'all', not {surface_facets!r}")
+    matrix = first.polarisation
+
+    water = _water_phase(wavelength_nm, salinity_psu)
+    tables: dict = {}
+    kinds: list = []
+    kind = []
+    for layer in layers:
+        key = (id(layer.phase_function), layer.station_salinity_psu)
+        if key not in tables:
+            tables[key] = _particle_phase(layer.phase_function, cut_deg,
+                                          layer.station_salinity_psu)
+        pair = (tables[key], layer.polarisation)
+        for k, (tab, m) in enumerate(kinds):
+            if tab is pair[0] and m is pair[1]:
+                kind.append(k)
+                break
+        else:
+            kinds.append(pair)
+            kind.append(len(kinds) - 1)
+    common = dict(photons=photons, depths=depths, half_slab=slab_m / 2,
+                  n_water=refractive_index, d_zenith=steps[0],
+                  d_azimuth=steps[1], depth=depth_m, albedo=bottom_albedo,
+                  slope_variance=slope_variance,
+                  surface_facets=surface_facets or "one", matrix=matrix)
+    if len(layers) == 1:
+        particles = kinds[0][0]
+        runs = [_simulate(first.a, first.b, first.pure_water_b, particles,
+                          water, sun_zenith_deg, seed + k, **common)
+                for k in range(batches)]
+    else:
+        stack = _layered(tops, [x.a for x in layers], [x.b for x in layers],
+                         [x.pure_water_b for x in layers], kind, kinds)
+        runs = [_simulate(None, None, None, None, water, sun_zenith_deg,
+                          seed + k, layers=stack, **common)
+                for k in range(batches)]
+
+    inputs = dict(
+        layers=[dict(top_m=x.top_m, a=x.a, b=x.b,
+                     pure_water_b=x.pure_water_b, phase_function=x._name(),
+                     station_salinity_psu=x.station_salinity_psu,
+                     straight_share=float(kinds[k][0]["straight"]),
+                     polarisation=(None if x.polarisation is None
+                                   else x.polarisation.source))
+                for x, k in zip(layers, kind)],
+        wavelength_nm=wavelength_nm, salinity_psu=salinity_psu,
+        cut_deg=cut_deg, refractive_index=refractive_index,
+        sun_zenith_deg=sun_zenith_deg, depth_m=depth_m,
+        bottom_albedo=bottom_albedo, slab_m=slab_m,
+        zenith_step_deg=steps[0], azimuth_step_deg=steps[1],
+        photons=photons, batches=batches, seed=seed, wind=wind,
+        surface_facets=surface_facets)
+    waves = (_LEFT_OUT_ALL_FACETS if surface_facets == "all"
+             else _LEFT_OUT_WAVES)
+    left_out = (LEFT_OUT if slope_variance is None
+                else LEFT_OUT[:1] + (waves,) + LEFT_OUT[2:])
+    if matrix is not None:
+        left_out = tuple(_LEFT_OUT_POLARISED if x == LEFT_OUT[2] else x
+                         for x in left_out)
+    left_out = tuple(_LEFT_OUT_LAYERS if x == LEFT_OUT[4] else x
+                     for x in left_out)
+    return _assemble(runs, depths, steps, inputs, left_out, matrix)
 
 
 # -- Raman scattering (DECISIONS.md section 156) -----------------------------

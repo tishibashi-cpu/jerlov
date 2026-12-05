@@ -20,6 +20,7 @@ package's.
 
     python tools/polarised_underwater.py OUT.csv
     python tools/polarised_underwater.py --waves OUT.csv   (section 150)
+    python tools/polarised_underwater.py --layers OUT.csv  (section 165)
 
 The CSV holds this module's I, Q and U (looking straight down, per unit
 planar irradiance above the surface) beside the package's, and the
@@ -78,7 +79,7 @@ class CutParticles:
     S1a's ratios (F12, F22, F33, F34, F44 over F11) interpolated linearly
     in the angle; drawn from a grid of 400 001 angles."""
 
-    def __init__(self, ff, cut_deg):
+    def __init__(self, ff, cut_deg, table=None):
         self.straight = float(ff.cumulative(cut_deg))
         grid = np.linspace(math.radians(cut_deg), math.pi, 400_001)
         f = np.asarray(ff.phase_function(np.degrees(grid)), dtype=float)
@@ -88,7 +89,7 @@ class CutParticles:
         self.grid, self.cdf = grid, cdf / cdf[-1]
         self.norm = float(cdf[-1])        # ~ 1 - straight
         self.ff, self.cut = ff, math.radians(cut_deg)
-        self.table = table_s1a()
+        self.table = table_s1a() if table is None else table
 
     def phase(self, cos_t):
         t = np.arccos(np.clip(cos_t, -1.0, 1.0))
@@ -119,12 +120,14 @@ class CutParticles:
         return np.cos(np.interp(rng.random(n), self.cdf, self.grid))
 
 
-def medium(a, b):
+def medium(a, b, ff=None, table=None):
     """(c' in 1/m, the Medium): pure water and the particles above the cut,
-    each with its share of the scattering that turns light."""
+    each with its share of the scattering that turns light; ``ff`` the
+    Fournier-Forand's parameters (FF if None), ``table`` its ratios
+    (Table S1a's if None)."""
     bw = float(jerlov.pure_water_scattering(WAVELENGTH,
                                             salinity_psu=SALINITY))
-    parts = CutParticles(jerlov.fournier_forand(**FF), CUT)
+    parts = CutParticles(jerlov.fournier_forand(**(ff or FF)), CUT, table)
     bp = (b - bw) * (1 - parts.straight)
     c = a + bw + bp
     return c, Medium((bw + bp) / c, [(bw / (bw + bp), Rayleigh(0.09)),
@@ -274,12 +277,30 @@ def _wavy(d, e1, S, from_air, mode, rng, polarised):
     return d, e1, S
 
 
-def run(a, b, sun, seed, photons, polarised=True, surface="flat"):
+def run(a, b, sun, seed, photons, polarised=True, surface="flat",
+        layers=None):
     """One batch: (3, depths) I, Q and U of the light travelling straight
-    up at each depth, per unit planar irradiance above the surface."""
+    up at each depth, per unit planar irradiance above the surface.
+
+    ``layers`` (DECISIONS.md section 165), in place of ``a`` and ``b``: a
+    list of (top in metres, a, b, the Fournier-Forand's parameters, the
+    ratios' table), the first top 0. The photons travel in optical depth
+    (by c'), in which a free path does not depend on the layer; a
+    scattering is by the medium of the layer its optical depth lies in."""
     rng = np.random.default_rng(seed)
-    c, water = medium(a, b)
-    tau_k = c * np.array(DEPTHS)
+    if layers is None:
+        c, water = medium(a, b)
+        media, tau_tops = [water], np.array([0.0])
+        tau_k = c * np.array(DEPTHS)
+    else:
+        built = [medium(la, lb, ff, table) for _, la, lb, ff, table in layers]
+        media = [m for _, m in built]
+        tops = np.array([x[0] for x in layers], dtype=float)
+        cs = np.array([cc for cc, _ in built])
+        tau_tops = np.concatenate([[0.0], np.cumsum(cs[:-1] * np.diff(tops))])
+        depth = np.array(DEPTHS)
+        k = np.searchsorted(tops, depth, side="right") - 1
+        tau_k = tau_tops[k] + cs[k] * (depth - tops[k])
     mu0 = math.cos(math.radians(sun))
     d = np.tile([[math.sqrt(1 - mu0 * mu0)], [0.0], [mu0]], photons)
     e1 = _meridian_e1(d)
@@ -308,7 +329,9 @@ def run(a, b, sun, seed, photons, polarised=True, surface="flat"):
             z[i] = 0.0
         c_ = np.flatnonzero(~at)
         if c_.size:
-            S[:, c_] *= water.omega
+            which = np.searchsorted(tau_tops, z[c_], side="right") - 1
+            for m, water in enumerate(media):
+                S[:, c_[which == m]] *= water.omega
             cd, ce, cS = d[:, c_], e1[:, c_], S[:, c_]
             u = np.repeat(up, c_.size, axis=1)
             cos_t = np.clip(np.sum(cd * u, axis=0), -1.0, 1.0)
@@ -319,7 +342,10 @@ def run(a, b, sun, seed, photons, polarised=True, surface="flat"):
                 e1s = _cross(nrm, cd)
                 Sr = _rotate(cS, np.sum(e1s * ce, axis=0),
                              np.sum(e1s * e2, axis=0))
-            Su = water.per_sr(Sr, cos_t, polarised)
+            Su = np.empty_like(Sr)
+            for m, water in enumerate(media):
+                sel = which == m
+                Su[:, sel] = water.per_sr(Sr[:, sel], cos_t[sel], polarised)
             if polarised:
                 e1o = _cross(nrm, u)
                 Su = _rotate(Su, np.sum(ref * e1o, axis=0),
@@ -328,7 +354,19 @@ def run(a, b, sun, seed, photons, polarised=True, surface="flat"):
                 below = z[c_] > tk
                 att = np.exp(-(z[c_][below] - tk))
                 total[:, k] += np.sum(Su[:3][:, below] * att, axis=1)
-            cos_s, reduce = water.scatter(cS, rng, polarised)
+            cos_s = np.empty(c_.size)
+            reducers = []
+            for m, water in enumerate(media):
+                sel = which == m
+                cos_m, reduce_m = water.scatter(cS[:, sel], rng, polarised)
+                cos_s[sel] = cos_m
+                reducers.append((sel, reduce_m))
+
+            def reduce(Sp):
+                out = np.empty_like(Sp)
+                for sel, reduce_m in reducers:
+                    out[:, sel] = reduce_m(Sp[:, sel])
+                return out
             sin_s = np.sqrt(np.maximum(0.0, 1 - cos_s * cos_s))
             psi = 2 * math.pi * rng.random(c_.size)
             nrm2 = np.cos(psi) * e2 + np.sin(psi) * ce
@@ -408,8 +446,89 @@ def main(path: str, surfaces=("flat",)) -> None:
         writer.writerows(rows)
 
 
+#: Section 165, check 4: two layers, the top one SPLIT_M thick, each with
+#: its own Fournier-Forand and matrix (Table S1a's ratios, Kokhanovsky's).
+SPLIT_M = 4.0
+FF_TURBID = dict(refractive_index=1.05, junge_slope=3.5)
+SEED_LAYERS = 165
+
+
+def kokhanovsky_table():
+    m = jerlov.kokhanovsky2003_scattering_matrix()
+    return tuple(np.asarray(x, dtype=float) for x in
+                 (m.angles_deg, m.f12, m.f22, m.f33, m.f34, m.f44))
+
+
+def layered_package(stack, sun, polarised, seed):
+    """The package's monte_carlo_layered_light_field on the same layers."""
+    bw = float(jerlov.pure_water_scattering(WAVELENGTH,
+                                            salinity_psu=SALINITY))
+    layers = []
+    for top, a, b, ff, table in stack:
+        matrix = None
+        if polarised:
+            angle, f12, f22, f33, f34, f44 = table
+            matrix = jerlov.ScatteringMatrix(
+                angles_deg=angle, f12=f12, f22=f22, f33=f33, f34=f34,
+                f44=f44, source="the tool's table")
+        layers.append(jerlov.WaterLayer(top, a, b, bw,
+                                        jerlov.fournier_forand(**ff), None,
+                                        matrix))
+    return jerlov.monte_carlo_layered_light_field(
+        layers, WAVELENGTH, salinity_psu=SALINITY, cut_deg=CUT,
+        refractive_index=N_WATER, sun_zenith_deg=sun, depth_m=math.inf,
+        bottom_albedo=None, depths_m=list(DEPTHS), slab_m=0.1,
+        zenith_step_deg=90.0, azimuth_step_deg=180.0, photons=PHOTONS,
+        batches=BATCHES, seed=seed, wind="flat", surface_facets=None)
+
+
+def layered_main(path: str) -> None:
+    """Check 4 of section 165: the tool's I, Q, U and scalar I of lu beside
+    the package's, for a clear layer over a turbid one and the reverse."""
+    clear = (WATERS[0][1], WATERS[0][2], FF, table_s1a())
+    turbid = (WATERS[1][1], WATERS[1][2], FF_TURBID, kokhanovsky_table())
+    rows = []
+    for name, upper, lower in (("clear_over_turbid", clear, turbid),
+                               ("turbid_over_clear", turbid, clear)):
+        stack = [(0.0, *upper), (SPLIT_M, *lower)]
+        for sun in SUNS:
+            base = SEED_LAYERS * 1000 + int(sun) + (
+                0 if name == "clear_over_turbid" else 500)
+            out = {}
+            for polarised in (True, False):
+                runs = np.array([run(None, None, sun, base + 100 * k + (
+                    0 if polarised else 50), PHOTONS, polarised=polarised,
+                    layers=stack) for k in range(BATCHES)])
+                out[polarised] = (runs.mean(0), runs.std(0, ddof=1)
+                                  / math.sqrt(BATCHES))
+            vec = layered_package(stack, sun, True, base)
+            sca = layered_package(stack, sun, False, base + 50)
+            (m, se), (ms, ses) = out[True], out[False]
+            for k, depth in enumerate(DEPTHS):
+                rows.append(dict(
+                    water=name, sun=sun, depth=depth,
+                    I=f"{m[0, k]:.8e}", I_se=f"{se[0, k]:.2e}",
+                    Q=f"{m[1, k]:.8e}", Q_se=f"{se[1, k]:.2e}",
+                    U=f"{m[2, k]:.8e}", U_se=f"{se[2, k]:.2e}",
+                    pkg_I=f"{vec.lu[k]:.8e}", pkg_I_se=f"{vec.lu_se[k]:.2e}",
+                    pkg_Q=f"{vec.lu_q[k]:.8e}",
+                    pkg_Q_se=f"{vec.lu_q_se[k]:.2e}",
+                    pkg_U=f"{vec.lu_u[k]:.8e}",
+                    pkg_U_se=f"{vec.lu_u_se[k]:.2e}",
+                    scalar_I=f"{ms[0, k]:.8e}", scalar_I_se=f"{ses[0, k]:.2e}",
+                    pkg_scalar=f"{sca.lu[k]:.8e}",
+                    pkg_scalar_se=f"{sca.lu_se[k]:.2e}"))
+            print(name, sun, flush=True)
+    with open(path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) == 2:
+    if len(sys.argv) == 3 and sys.argv[1] == "--layers":
+        layered_main(sys.argv[2])
+    elif len(sys.argv) == 2:
         main(sys.argv[1])
     elif len(sys.argv) == 3 and sys.argv[1] == "--waves":
         main(sys.argv[2], ("one", "all"))
