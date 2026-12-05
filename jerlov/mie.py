@@ -324,8 +324,10 @@ def mie_junge(wavelength_nm, /, *, slope=None, r_min_um=None, r_max_um=None,
     function beyond about 160 degrees is good to a few tenths of a
     percent, and at 180 degrees itself, the glory, to about 1.5 percent;
     the cross sections, the asymmetry factor and the backscatter ratio
-    are good to 1e-3 or better (DECISIONS.md section 169). A call for
-    such a law takes some tens of seconds.
+    are good to 1e-3 or better (DECISIONS.md section 169). The cause is
+    the narrow resonances and glory of large spheres with no absorption;
+    an imaginary index of 1e-4 is enough for 1e-3 at every angle. A call
+    for such a law takes some tens of seconds.
     """
     lam, m, n_med = _common(wavelength_nm, refractive_index,
                             medium_refractive_index)

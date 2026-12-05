@@ -13057,3 +13057,28 @@ criteria stand:
 5. **Met.** Each wrong input listed is refused (`tests/test_mie.py`),
    the public inputs' tests run the new names (162), and the Monte Carlo
    functions name a Mie result in `inputs`.
+
+### Why the back of the wide Junge laws does not converge (two probes, not checks)
+
+Asked by the user what physics might be missing, two probes were run
+after the result; neither is a check of the plan.
+
+- One sphere of m = 1.05, its F11 over x^2 Q_sca every 0.001 in x over
+  five units: near x = 3000 its value at 180 degrees peaks at 24 times
+  its median and half its sum lies in 13 percent of the samples (at 165
+  degrees, 7.8 times and 25 percent); near x = 300, 2.3 times and 29
+  percent. Large non-absorbing spheres' backscattering sits in narrow
+  peaks in x (resonances, and the glory's interference), which a sum
+  0.25 or 0.125 apart in x samples by chance.
+- The same Junge law (slope 3.5, to 200 micrometres) with m = 1.05 +
+  1e-4 i: doubling the nodes moves the phase function by at most
+  2.4e-6 below 10 degrees, 7.8e-4 from 10 to 160, 7.7e-4 from 160 to
+  179 and 5.7e-4 at 180, all within the plan's 1e-3, against 1.37e-2
+  at 180 with no absorption. A little absorption damps the peaks.
+
+Mie theory is exact for the spheres it describes; what fails to
+converge is the sum over a law of ideal, non-absorbing spheres in the
+very direction where their resonances and glory concentrate. Real
+particles are neither spheres nor without absorption; their departure
+from spheres is a candidate in NEXT_STEPS.md (the user added it on
+2026-12-05).
