@@ -146,7 +146,8 @@ def _particle_phase(phase_function, cut_deg, salinity_psu):
         # the table's integral is 1 - straight, to the trapezoid's error;
         # its shape is what is drawn from, the share below is exact
     return dict(cdf=cdf, cos=cos_angle, straight=straight,
-                angles=np.radians(grid), per_sr=per_sr)
+                angles=np.radians(grid), per_sr=per_sr,
+                log_per_sr=_log_table(per_sr))
 
 
 def _water_phase(wavelength_nm, salinity_psu):
@@ -154,21 +155,33 @@ def _water_phase(wavelength_nm, salinity_psu):
     vsf = np.asarray(pure_water_vsf(grid, wavelength_nm,
                                     salinity_psu=salinity_psu))
     cdf, cos_angle, total = _inverse_cdf(grid, vsf)
+    per_sr = vsf / total
     return dict(cdf=cdf, cos=cos_angle, angles=np.radians(grid),
-                per_sr=vsf / total)
+                per_sr=per_sr, log_per_sr=_log_table(per_sr))
+
+
+def _log_table(values):
+    """The logarithm :func:`_per_sr` interpolates in, taken once with the
+    table rather than at every call (DECISIONS.md section 168)."""
+    return np.log(np.maximum(values, 1e-300))
 
 
 def _per_sr(table, angle):
     """A phase function per steradian at ``angle`` (radians), from its
     table, log-linear between the table's angles; 0 below the table."""
-    angles, values = table["angles"], table["per_sr"]
-    out = np.interp(angle, angles, np.log(np.maximum(values, 1e-300)))
+    angles = table["angles"]
+    logs = table.get("log_per_sr")
+    if logs is None:            # a table built elsewhere (the tools')
+        logs = _log_table(table["per_sr"])
+    out = np.interp(angle, angles, logs)
     return np.where(angle < angles[0], 0.0, np.exp(out))
 
 
 def _kind_per_sr(kinds, kind, angle):
     """The particles' phase function per steradian at ``angle``, each
     photon by its layer's table (DECISIONS.md section 165)."""
+    if len(kinds) == 1:
+        return _per_sr(kinds[0][0], angle)
     out = np.empty(angle.size)
     for k, (table, _) in enumerate(kinds):
         sel = kind == k
@@ -468,6 +481,8 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
         def kind_ratios(angle, kind):
             """The particles' (F12, F22, F33, F34, F44) over F11, each
             photon by its layer's matrix."""
+            if len(kinds) == 1:
+                return kinds[0][1].ratios(angle)
             out = tuple(np.empty(angle.size) for _ in range(5))
             for k, (_, m) in enumerate(kinds):
                 sel = kind == k
@@ -616,25 +631,34 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                                   _pol.meridian_e1(di))
             mirror = np.where(uy[i] < 0, -1.0, 1.0)
             stokes = (qm, um * mirror, v[i] * mirror)
+        # the same values as before, each taken once (section 168)
+        w_i = weight[i]
+        abs_mu = np.abs(mu)
+        steep = abs_mu > 1e-9
+        dz_den = np.maximum(abs_mu, 1e-9)
+        going_up, going_down = mu < 0, mu > 0
+        scat_i = scattered[i]
         for k, zk in enumerate(depths):
             dz = np.clip(np.minimum(hi, zk + half_slab)
                          - np.maximum(lo, zk - half_slab), 0.0, None)
-            path = np.minimum(np.where(np.abs(mu) > 1e-9,
-                                       dz / np.maximum(np.abs(mu), 1e-9),
+            path = np.minimum(np.where(steep, dz / dz_den,
                                        step * (dz > 0)), step)
-            e0[k] += np.sum(weight[i] * path) / (2 * half_slab)
-            e0u[k] += np.sum((weight[i] * path)[mu < 0]) / (2 * half_slab)
-            seen = (path > 0) & scattered[i]
-            np.add.at(radiance[k], (th[seen], ph[seen]),
-                      weight[i][seen] * path[seen] / (2 * half_slab))
-            if vector:
-                for m in range(3):
-                    np.add.at(radiance_qu[m, k], (th[seen], ph[seen]),
-                              (weight[i] * path * stokes[m])[seen]
-                              / (2 * half_slab))
+            w_path = w_i * path
+            e0[k] += np.sum(w_path) / (2 * half_slab)
+            e0u[k] += np.sum(w_path[going_up]) / (2 * half_slab)
+            seen = (path > 0) & scat_i
+            if seen.any():
+                cells = (th[seen], ph[seen])
+                np.add.at(radiance[k], cells,
+                          w_i[seen] * path[seen] / (2 * half_slab))
+                if vector:
+                    for m in range(3):
+                        np.add.at(radiance_qu[m, k], cells,
+                                  (w_path * stokes[m])[seen]
+                                  / (2 * half_slab))
             cross = (z0 - zk) * (z1 - zk) < 0
-            ed[k] += np.sum(weight[i][cross & (mu > 0)])
-            eu[k] += np.sum(weight[i][cross & (mu < 0)])
+            ed[k] += np.sum(w_i[cross & going_down])
+            eu[k] += np.sum(w_i[cross & going_up])
         z[i] = z1
 
         up = i[surfaced]

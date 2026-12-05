@@ -12862,3 +12862,33 @@ or document of behaviour changes.
 ### Documents
 
 CHANGELOG; NEXT_STEPS. A patch release, 1.42.2: no result changes.
+
+### Result (not released)
+
+The changes: each phase function's logarithm taken once with its table
+(`_log_table`; `_per_sr` still takes it itself for a table built
+elsewhere); one water's or particles' table and matrix used directly
+when there is one kind; in the loop over depths the photons' weights,
+`abs(mu)`, the masks of up and down and each weight times path taken
+once, and the radiance cells skipped when no photon is in them; cross
+products built into one array without `numpy.stack`.
+
+1. **Met.** All 883 fields of 13 problems (the scalar equation and the
+   matrix; a flat surface, waves with one facet and with all; a bottom
+   and none; a Petzold station and Fournier-Forands; an overcast sky;
+   two and three layers; Raman light homogeneous and in two layers) are
+   equal bit for bit to the package's at b012b2d.
+2. Not run: the work is not released (below).
+3. **Not met.** Section 166's layered Raman problem with the matrix took
+   29.3, 29.2 and 27.9 s against 30.2 and 31.3 s before, about 7 percent
+   faster, short of the 20 percent set; the two scalar problems moved
+   within the scatter of repeated runs (2.3 to 2.7 s before and after).
+   What is left of the time is in work the condition of bit-for-bit
+   results leaves as it is: interpolating the matrices' tables (17
+   percent), turning Stokes vectors from one plane to another, and
+   drawing directions. Rewriting the interpolation with the same formula
+   as `numpy.interp` was left out, as its rounding is numpy's own and the
+   tests run on numpy from 1.24 on.
+
+So 1.42.2 is not released. The changes stay on dev, whose results are
+those of 1.42.1 bit for bit, for a later release to carry.
