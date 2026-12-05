@@ -162,6 +162,10 @@ R_EMITTED = 600.0
 R_EXCITING = 1.0 / (1.0 / R_EMITTED + 3.4e-4)
 R_WATER = dict(a=0.25, b=0.2, excitation_a=0.03, excitation_b=0.25)
 R_RHO, R_RAMAN_B, SEED_RAMAN = 0.17, 2.6e-4, 1660
+#: Half the photons per batch and twice the batches: the Raman births of
+#: a batch of 100 000 took more memory than this machine had beside
+#: another run.
+R_PHOTONS, R_BATCHES = 50_000, 20
 
 
 def raman_nulls():
@@ -179,7 +183,8 @@ def raman_nulls():
     ax, bxx = R_WATER["excitation_a"], R_WATER["excitation_b"]
     common = dict(water=water, excitation_water=ex_water, ratio=1.0,
                   emit_b=R_RAMAN_B, gamma=(1 - R_RHO) / (1 + 3 * R_RHO),
-                  sun_zenith=SUN, photons=PHOTONS, depths=np.array(DEPTHS),
+                  sun_zenith=SUN, photons=R_PHOTONS,
+                  depths=np.array(DEPTHS),
                   half_slab=0.1, n_water=N_WATER, d_zenith=10.0,
                   d_azimuth=45.0, depth=math.inf, albedo=None,
                   slope_variance=None, surface_facets="one",
@@ -191,7 +196,7 @@ def raman_nulls():
         one = [mc._raman_batch(
             SEED_RAMAN + k, a=a, b=b, bw=bw, particles=particles,
             excitation_a=ax, excitation_b=bxx, excitation_bw=bx,
-            matrix=matrix, **common)[2] for k in range(BATCHES)]
+            matrix=matrix, **common)[2] for k in range(R_BATCHES)]
         kinds = [(particles, matrix)]
         stacks = (mc._layered([0.0, SPLIT_M], [a, a], [b, b], [bw, bw],
                               [0, 0], kinds, majorant=MAJORANT),
@@ -201,7 +206,7 @@ def raman_nulls():
             SEED_RAMAN + 100 + k, a=None, b=None, bw=None, particles=None,
             excitation_a=None, excitation_b=None, excitation_bw=None,
             matrix=matrix, stacks=stacks, **common)[2]
-            for k in range(BATCHES)]
+            for k in range(R_BATCHES)]
         series = [(n, k, d) for n in ("ed", "eu", "e0", "lu")
                   for k, d in enumerate(DEPTHS)]
         if matrix is not None:
