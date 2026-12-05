@@ -12552,3 +12552,44 @@ The module's docstring and the function's; `docs/api.rst`,
 inputs' calls; the public names' count (159); `.zenodo.json`; CHANGELOG;
 NEXT_STEPS. A minor release, 1.42.0: one new public name, and no
 existing result changes.
+
+### Result (1.42.0)
+
+Differences from the plan: none in the checks. In the method, check 2's
+runs are twenty batches of 50 000 photons rather than ten of 100 000:
+the Raman births of a batch of 100 000 took more memory than the machine
+had beside another run. Check 3's tool takes the layers by new
+`--layers-case` and `--layers-merge` options and runs its old problems as
+before.
+
+1. **Met.** One layer gives `monte_carlo_raman_light_field`'s result
+   field for field, bit for bit, its `sun` and `excitation` too, with the
+   scalar equation and with a matrix, a Petzold water over a bottom, and
+   under waves with every facet (`tests/test_layered_raman.py`). And
+   `monte_carlo_light_field`, `monte_carlo_raman_light_field` and
+   `monte_carlo_layered_light_field` give 1.41.0's results bit for bit in
+   three problems each, against the package as it was at 733de4f.
+2. **Met: 42 of the 42 values** within three combined standard errors,
+   the largest 1.90 (U of the Raman `lu` at 10 m with the matrix)
+   (`examples/data/layers/raman_nulls.csv`; two identical layers split
+   at 3 m with c_max doubled at both wavelengths, against one layer; a =
+   0.25 and b = 0.2 per metre at 600 nm, a = 0.03 and b = 0.25 at the
+   exciting wavelength, a Fournier-Forand with n = 1.10 and mu = 3.8, the
+   sun at 30 degrees; the Raman light's Ed, Eu, Eo and `lu` at 1, 2, 5
+   and 10 m and its Ed just below the surface, and Q and U of `lu` with
+   Kokhanovsky's 2003 matrix).
+3. **Met: 48 of the 48 values** of the Raman `lu`'s I, Q and U agree with
+   the independent implementation, the largest 2.86 standard errors (Q
+   at 1 m in the clear layer over the turbid one, the sun at 30 degrees),
+   and **16 of the 16** scalar values, the largest 2.89 (10 m in the
+   turbid layer over the clear one, the sun at 60 degrees)
+   (`examples/data/layers/raman_layers.csv`; a clear layer, a = 0.25 and
+   b = 0.2 at 600 nm, a = 0.03 and b = 0.25 at the exciting wavelength,
+   a Fournier-Forand with n = 1.10 and mu = 3.8 and Table S1a's ratios,
+   3 m over a turbid one, a = 0.5 and b = 2 at 600 nm, a = 0.3 and b =
+   2.2 at the exciting wavelength, n = 1.05 and mu = 3.5 and Kokhanovsky's
+   2003 matrix, and the reverse; the sun at 30 and 60 degrees; `lu` at 1,
+   2, 5 and 10 m; the tool's ten batches of 20 000 photons and the
+   package's ten of 100 000).
+4. **Met.** The function refuses each wrong input listed, and the tests
+   of public inputs run the new name (159).

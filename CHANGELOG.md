@@ -4,6 +4,36 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.42.0 — 2026-12-05
+
+Raman scattering in water in layers (DECISIONS.md section 166). No
+existing result changed: `monte_carlo_light_field`,
+`monte_carlo_raman_light_field` and `monte_carlo_layered_light_field`
+give 1.41.0's results bit for bit.
+
+**New.** `monte_carlo_layered_raman_light_field(layers, excitation_layers,
+wavelength_nm, ...)`: the Monte Carlo light field with Raman scattering
+in a stack of homogeneous layers. `layers` is the water at the emitted
+wavelength and `excitation_layers` the same water at the exciting one,
+each a list of `WaterLayer` with the same tops, phase functions, station
+salinities and matrices; with a matrix in every layer it solves the
+vector equation. Raman photons are born at the exciting light's real
+collisions, weighted by the c of the layer they are born in, and run in
+the layers at the emitted wavelength. The Raman arguments are the run's.
+Every argument is required, with no FutureWarning. It returns a
+`MonteCarloRamanLightField`, with both lists of layers in `inputs`. One
+layer gives `monte_carlo_raman_light_field`'s result bit for bit. Public
+names: 159.
+
+**Tests.** Two identical layers with half the collisions null agree with
+one layer in all 42 values of the Raman light (Ed, Eu, Eo, `lu`, Ed
+below the surface, and Q and U of `lu`). Against an independent
+implementation (`tools/polarised_raman.py --layers-case`), two layers
+with different particles and matrices agree in all 48 values of the
+Raman `lu`'s I, Q and U and all 16 scalar ones. The runs are in
+`examples/data/layers/`, made by `tools/layered_check.py raman_nulls`
+and the tool.
+
 ## 1.41.0 — 2026-12-05
 
 Water in layers (DECISIONS.md section 165). No existing result changed:
