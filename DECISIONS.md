@@ -12593,3 +12593,100 @@ before.
    package's ten of 100 000).
 4. **Met.** The function refuses each wrong input listed, and the tests
    of public inputs run the new name (159).
+
+## 167. Mie scattering in tools: `tools/mie.py` (1.42.1): the plan
+
+NEXT_STEPS.md keeps an order for what HydroLight and OSOAA do and jerlov
+does not: layers (sections 164 to 166), then Mie theory, then the top of
+the atmosphere, then a deterministic solver. Section 151 ships two
+measured matrices and section 127 the Fournier-Forand function from
+anomalous diffraction; nothing in the repository computes the scattering
+of spheres from their sizes and refractive index. Shown three ways (a
+tool first, a public function at once, an example only, which is what
+NEXT_STEPS.md section 7 had kept), the user chose on 2026-12-05 the tool
+first, as with layers (1.40.6) and Raman scattering (1.38.2). The
+package does not change; whether and how it takes Mie theory is decided
+later, in a section of its own, and would revisit section 7's line.
+
+### The tool
+
+`tools/mie.py`, written from the formulas of Wiscombe (1979, below), not
+from any code:
+
+- One sphere of size parameter x = 2 pi r / lambda and relative
+  refractive index m = m' - i m'' (the sign of Wiscombe and OSOAA): the
+  coefficients a_n and b_n through the logarithmic derivative A_n(mx)
+  by downward recurrence, the number of terms by his Eq. (50) (x +
+  4 x^(1/3) + 1 up to x = 8, x + 4.05 x^(1/3) + 2 up to 4200, x + 4
+  x^(1/3) + 2 above), Q_ext, Q_sca, Q_abs = Q_ext - Q_sca, the
+  asymmetry factor g, and S1 and S2 at any angles.
+- The Mueller elements, F11 = (|S2|^2 +
+  |S1|^2) / 2, F12 = (|S2|^2 - |S1|^2) / 2, F33 = Re(S2 S1*), F34 =
+  Im(S2 S1*), F22 = F11 and F44 = F33.
+- Integration over a size distribution given by the caller: Junge's
+  law (zero below r_min, r^-nu from r_min to r_max, as OSOAA's Eq. 11
+  for hydrosols) and the log-normal law (OSOAA's Eq. 12), weighting each
+  sphere's F by its scattering cross section, and the cross sections
+  per particle.
+- A `jerlov.ScatteringMatrix` from the result, the way
+  `tools/polarised_raman.py` builds one from a table, so that the
+  package's Monte Carlo can take a Mie matrix; and the normalised phase
+  function as a table.
+
+### Checks, set now
+
+1. **Wiscombe (1979).** W. J. Wiscombe, "Mie Scattering Calculations:
+   Advances in Technique and Fast, Vector-Speed Computer Codes", NCAR
+   Technical Note NCAR/TN-140+STR, June 1979, doi:10.5065/D6ZP4414
+   (given by the user, not shipped), Appendix III, pp. A22 to A29: eight
+   cases, x = 10, 100, 1000 and 5000 with m = 1.5 and 1.5 - 0.1i; for
+   each, Q_ext, Q_sca, Q_abs and g, and at 0 to 180 degrees every 5
+   degrees Re and Im of S1 and S2, the intensity (|S1|^2 + |S2|^2) / 2
+   and the degree of polarisation (|S2|^2 - |S1|^2) / (|S2|^2 +
+   |S1|^2), printed to six significant digits (four decimals for the
+   degree of polarisation). Read from the page images into
+   `examples/data/mie/wiscombe1979.csv`; before any use, each row's
+   printed intensity and degree of polarisation are recomputed from
+   its transcribed S1 and S2 (within one unit of their last printed
+   digit plus the rounding of S1 and S2), and every row that fails is
+   read again from the image. The tool agrees with each printed value
+   within one unit of its last printed digit in at least 99 percent of
+   the values, and within ten units in all, apart from misprints, which
+   are listed. The user also gave Wiscombe's (1980) paper, Appl. Opt.
+   19, 1505-1509, doi:10.1364/AO.19.001505, which prints no values; the
+   report's revision of August 1996 could not be had, so the values are
+   the 1979 edition's.
+2. **OSOAA, one sphere.** OSOAA (section 86's build, commit 8e4914f,
+   rebuilt here with gfortran 13.3) writes, for each size parameter of
+   its grid (steps of 0.0001 up to 0.1, rising to 1 above 100), Q_ext,
+   Q_sca, g and its phase functions I, Q and U (the formulas of its
+   `SOS_MIE`, stored in single precision) at its Gauss angles. Two
+   refractive indices, 1.05 (its phytoplankton) and 1.20 - 0.01i, to
+   x = 1000 at least, with 40 Gauss angles and with 150: Q_ext, Q_sca
+   and g within 1e-5 relative, and I, Q and U within 1e-5 of the value
+   plus 1e-7 of the largest I at that x, in at least 99.9 percent of the
+   values and within 1e-3 relative in all.
+3. **OSOAA, a size distribution.** OSOAA's hydrosol cross sections per
+   particle and asymmetry factor (its `PM_PHYTO.txt`) for Junge's law
+   with nu = 3.5, 4.0 and 4.5 (r_min 0.01 and r_max 200 micrometres, m
+   = 1.05, 0.44 micrometre) and a log-normal law: the tool, summing on
+   OSOAA's grid by OSOAA's rectangle rule (as its
+   `OSOAA_PARTICLES_RAD.F` sums, read for this), agrees within 1e-4
+   relative; the difference between that rule and the tool's own fine
+   quadrature is reported, with no criterion.
+4. **Limits and identities.** With no absorption Q_ext = Q_sca within
+   1e-12 relative; S1(0) = S2(0); the phase function integrates to one
+   within 1e-6 and its mean cosine is g within 1e-6; for x = 0.001
+   Q_sca is (8/3) x^4 |(m^2 - 1)/(m^2 + 2)|^2 and F12/F11 is -sin^2 /
+   (1 + cos^2) within 1e-5; for x = 5000 and m = 1.5, Q_ext is within
+   0.5 percent of 2; F12^2 + F33^2 + F34^2 = F11^2 within 1e-10 for a
+   sphere; and the `ScatteringMatrix` built from a distribution passes
+   the package's own checks.
+
+### Documents
+
+The tool's docstring; the data in `examples/data/mie/` and a paragraph
+in DATA.md; tests in `tests/test_mie_tool.py` recomputing checks 1 to 3
+from the stored values and running check 4; CHANGELOG; NEXT_STEPS. A
+patch release, 1.42.1: tools and data only, no public name, and no
+shipped value changes.
