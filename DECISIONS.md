@@ -12593,3 +12593,226 @@ before.
    package's ten of 100 000).
 4. **Met.** The function refuses each wrong input listed, and the tests
    of public inputs run the new name (159).
+
+## 167. Mie scattering in tools: `tools/mie.py` (1.42.1): the plan
+
+NEXT_STEPS.md keeps an order for what HydroLight and OSOAA do and jerlov
+does not: layers (sections 164 to 166), then Mie theory, then the top of
+the atmosphere, then a deterministic solver. Section 151 ships two
+measured matrices and section 127 the Fournier-Forand function from
+anomalous diffraction; nothing in the repository computes the scattering
+of spheres from their sizes and refractive index. Shown three ways (a
+tool first, a public function at once, an example only, which is what
+NEXT_STEPS.md section 7 had kept), the user chose on 2026-12-05 the tool
+first, as with layers (1.40.6) and Raman scattering (1.38.2). The
+package does not change; whether and how it takes Mie theory is decided
+later, in a section of its own, and would revisit section 7's line.
+
+### The tool
+
+`tools/mie.py`, written from the formulas of Wiscombe (1979, below), not
+from any code:
+
+- One sphere of size parameter x = 2 pi r / lambda and relative
+  refractive index m = m' - i m'' (the sign of Wiscombe and OSOAA): the
+  coefficients a_n and b_n through the logarithmic derivative A_n(mx)
+  by downward recurrence, the number of terms by his Eq. (50) (x +
+  4 x^(1/3) + 1 up to x = 8, x + 4.05 x^(1/3) + 2 up to 4200, x + 4
+  x^(1/3) + 2 above), Q_ext, Q_sca, Q_abs = Q_ext - Q_sca, the
+  asymmetry factor g, and S1 and S2 at any angles.
+- The Mueller elements, F11 = (|S2|^2 +
+  |S1|^2) / 2, F12 = (|S2|^2 - |S1|^2) / 2, F33 = Re(S2 S1*), F34 =
+  Im(S2 S1*), F22 = F11 and F44 = F33.
+- Integration over a size distribution given by the caller: Junge's
+  law (zero below r_min, r^-nu from r_min to r_max, as OSOAA's Eq. 11
+  for hydrosols) and the log-normal law (OSOAA's Eq. 12), weighting each
+  sphere's F by its scattering cross section, and the cross sections
+  per particle.
+- A `jerlov.ScatteringMatrix` from the result, the way
+  `tools/polarised_raman.py` builds one from a table, so that the
+  package's Monte Carlo can take a Mie matrix; and the normalised phase
+  function as a table.
+
+### Checks, set now
+
+1. **Wiscombe (1979).** W. J. Wiscombe, "Mie Scattering Calculations:
+   Advances in Technique and Fast, Vector-Speed Computer Codes", NCAR
+   Technical Note NCAR/TN-140+STR, June 1979, doi:10.5065/D6ZP4414
+   (given by the user, not shipped), Appendix III, pp. A22 to A29: eight
+   cases, x = 10, 100, 1000 and 5000 with m = 1.5 and 1.5 - 0.1i; for
+   each, Q_ext, Q_sca, Q_abs and g, and at 0 to 180 degrees every 5
+   degrees Re and Im of S1 and S2, the intensity (|S1|^2 + |S2|^2) / 2
+   and the degree of polarisation (|S2|^2 - |S1|^2) / (|S2|^2 +
+   |S1|^2), printed to six significant digits (four decimals for the
+   degree of polarisation). Read from the page images into
+   `examples/data/mie/wiscombe1979.csv`; before any use, each row's
+   printed intensity and degree of polarisation are recomputed from
+   its transcribed S1 and S2 (within one unit of their last printed
+   digit plus the rounding of S1 and S2), and every row that fails is
+   read again from the image. The tool agrees with each printed value
+   within one unit of its last printed digit in at least 99 percent of
+   the values, and within ten units in all, apart from misprints, which
+   are listed. The user also gave Wiscombe's (1980) paper, Appl. Opt.
+   19, 1505-1509, doi:10.1364/AO.19.001505, which prints no values; the
+   report's revision of August 1996 could not be had, so the values are
+   the 1979 edition's.
+2. **OSOAA, one sphere.** OSOAA (section 86's build, commit 8e4914f,
+   rebuilt here with gfortran 13.3) writes, for each size parameter of
+   its grid (steps of 0.0001 up to 0.1, rising to 1 above 100), Q_ext,
+   Q_sca, g and its phase functions I, Q and U (the formulas of its
+   `SOS_MIE`, stored in single precision) at its Gauss angles. Two
+   refractive indices, 1.05 (its phytoplankton) and 1.20 - 0.01i, to
+   x = 1000 at least, with 40 Gauss angles and with 150: Q_ext, Q_sca
+   and g within 1e-5 relative, and I, Q and U within 1e-5 of the value
+   plus 1e-7 of the largest I at that x, in at least 99.9 percent of the
+   values and within 1e-3 relative in all.
+3. **OSOAA, a size distribution.** OSOAA's hydrosol cross sections per
+   particle and asymmetry factor (its `PM_PHYTO.txt`) for Junge's law
+   with nu = 3.5, 4.0 and 4.5 (r_min 0.01 and r_max 200 micrometres, m
+   = 1.05, 0.44 micrometre) and a log-normal law: the tool, summing on
+   OSOAA's grid by OSOAA's rectangle rule (as its
+   `OSOAA_PARTICLES_RAD.F` sums, read for this), agrees within 1e-4
+   relative; the difference between that rule and the tool's own fine
+   quadrature is reported, with no criterion.
+4. **Limits and identities.** With no absorption Q_ext = Q_sca within
+   1e-12 relative; S1(0) = S2(0); the phase function integrates to one
+   within 1e-6 and its mean cosine is g within 1e-6; for x = 0.001
+   Q_sca is (8/3) x^4 |(m^2 - 1)/(m^2 + 2)|^2 and F12/F11 is -sin^2 /
+   (1 + cos^2) within 1e-5; for x = 5000 and m = 1.5, Q_ext is within
+   0.5 percent of 2; F12^2 + F33^2 + F34^2 = F11^2 within 1e-10 for a
+   sphere; and the `ScatteringMatrix` built from a distribution passes
+   the package's own checks.
+
+### Documents
+
+The tool's docstring; the data in `examples/data/mie/` and a paragraph
+in DATA.md; tests in `tests/test_mie_tool.py` recomputing checks 1 to 3
+from the stored values and running check 4; CHANGELOG; NEXT_STEPS. A
+patch release, 1.42.1: tools and data only, no public name, and no
+shipped value changes.
+
+### Addendum to the plan (2026-12-05, before any result)
+
+The user found Wiscombe's codes in a public repository,
+github.com/cfinch/Mie_scattering (commit c1c5413, 2013; no licence file),
+which holds his `MVTstNew.f`, the test program of the MIEV package
+(whose `MIEV.doc` dates the revised report to August 1996; the report
+itself is not there). Its BLOCK DATA `CHEKMI` holds the "correct
+answers" of 19 test cases, obtained on a Cray with 14-digit precision
+and written to seven significant digits. Only those numbers are used,
+read into `examples/data/mie/wiscombe_mvtstnew.csv` by a small reader in
+the tool; no code is copied or shipped. A check is added:
+
+1b. **Wiscombe's MVTstNew.** The fifteen cases that are not perfectly
+    conducting (cases 5 to 19: m = 0.75, 1.33 - 1e-5 i, 1.5 - 1.0 i and
+    10 - 10 i, x from 0.055 to 10 000): Q_ext, Q_sca, g Q_sca, S(0) and
+    S(180 degrees), and S1 and S2 at 0, 30, ..., 180 degrees, each
+    real and imaginary part: within 1e-6 of the value plus 1e-7 of
+    |S(0)| (for the amplitudes) in at least 99 percent of the values,
+    and within 1e-4 relative in all. Its small sizes (x = 0.099, 0.055)
+    were computed by Wiscombe's small-particle formulas, the tool sums
+    the series; differences there are reported as such. The four
+    perfectly conducting cases, the Legendre moments and the
+    quantities TFORW and TBACK are not posed (the tool does not
+    compute them).
+
+### Second addendum to the plan (2026-12-05, before any result)
+
+Reading OSOAA's code and a first run's outputs (formats only, no
+comparison) shows that check 3 as written leans on the wrong file:
+`PM_PHYTO.txt` prints the cross sections to five digits, and its
+"asymmetry factor (no truncation)" is rebuilt from the truncated
+Legendre expansion on the Gauss angles (`OSOAA_PARTICLES_RAD.F`, line
+1672), not summed from each sphere's g. OSOAA's hydrosol trace
+(`-HYD.Log`) prints, at full double precision, the summed extinction and
+scattering, the number of particles and the cross sections per particle,
+and to four digits the summed P11, P12 and P33 at the Gauss angles.
+Check 3 therefore becomes:
+
+3. **OSOAA, a size distribution.** From `-HYD.Log`, for the same Junge
+   laws and a log-normal law (OSOAA's secondary mode alone, if it runs
+   so): the tool, summing on OSOAA's grid by OSOAA's rule, gives the
+   number of particles and the extinction and scattering cross sections
+   per particle within 1e-4 relative, and P11, P12 and P33 at the Gauss
+   angles within one unit of their fourth printed digit in at least 99
+   percent of the values and within ten units in all. The asymmetry
+   factor of `PM_PHYTO.txt` and the tool's fine-quadrature values are
+   reported, with no criterion.
+
+### Result (1.42.1)
+
+Differences from the plan, all found before the checks were judged
+except where said:
+
+- The tool takes psi_n by downward recurrence (Wiscombe's scheme (c),
+  p. 13), not upward: upward, psi_1 = sin x / x - cos x loses its digits
+  for small x and the asymmetry factor below x = 0.006 was wrong (first
+  runs of check 2). A_N starts from Lentz's continued fraction (his Eqs.
+  23 to 35) rather than from zero above |mx|: started at |mx| + 16, case
+  11 of check 1b (x = 10 000, m = 1.33 - 1e-5 i) was off by 2 percent.
+- OSOAA's conventions, read from its code and fixed by its output: the
+  value at angle index j lies at the scattering cosine RMU(j) (the
+  forward peak is at index +N), U is 2 Re(S1 S2*), and index 0 is
+  undefined for hydrosols (`OSOAA_HYDROSOLS.F` sets the cosines at +-1 ..
+  N only) and is left out. Its file keeps the size parameter in single
+  precision; the double-precision grid it computed at (steps written as
+  single-precision literals) is reproduced exactly, every one of the
+  13 000 stored values matching, and used. With the single-precision x,
+  17 spheres of m = 1.05 near narrow resonances (x = 1447.0001 among
+  them) differed by up to 8e-4; with OSOAA's own x none does.
+- Check 1's transcription: 296 rows of S1, S2, intensity and degree of
+  polarisation and eight rows of efficiencies. Every row's printed
+  intensity and polarisation were recomputed from its S1 and S2; where a
+  row failed, every single-digit reading of the row was tried, and a
+  reading was taken only when it was the one that fits and the printed
+  glyph allows it (a broken 0, 0 and 8, 3 and 9, 5 and 6); where several
+  fit, the cells were left empty. Nineteen readings were taken that way
+  (and, through broken glyphs, two efficiencies, each equal to what the
+  other two give, and A29's asymmetry factor, read 0.950650), and twelve
+  cells left empty (DATA.md section 58). One of those empty rows, A29
+  at 40 degrees, was first left with only S1 empty and S2 as read; check
+  1's first run disagreed with its S2 real part, and the rule, applied
+  to the row as it should have been, emptied S2 too. That is the only
+  change made after a check was run.
+
+1. **Met: 1794 of the 1796 values** printed in Wiscombe's Appendix III
+   agree with the tool within one unit of their last printed digit,
+   and all but one within ten (`examples/data/mie/wiscombe1979.csv`,
+   the transcription, and `wiscombe1979_check.csv`, the tool beside
+   it). The other is 1.05 units (A27, Re S1 at 30 degrees). The one
+   beyond ten is a misprint: A22 (x = 10, m = 1.5) prints Re S2 at 10
+   degrees as 0.455224E+02, where its own intensity and degree of
+   polarisation need 0.456224E+02 and the tool gives 45.62235.
+1b. **Met: 524 of the 525 values** of Wiscombe's MVTstNew within 1e-6
+   of the value plus 1e-7 of |S(0)|, and all within 1e-4 of the value
+   plus the same (`examples/data/mie/mvtstnew.csv`). The one is g Q_sca
+   for x = 0.099 and m = 0.75, 1.7e-6 relative, a size his code takes by
+   its small-particle formulas.
+2. **Met: 14 976 000 of the 14 976 000 values** of I, Q and U within
+   1e-5 of the value plus 1e-7 of the largest I, the largest 0.31 of
+   that, and Q_ext, Q_sca and g within 1e-5 relative in all 26 000
+   spheres, the largest 9.3e-7 (`examples/data/mie/osoaa_sphere_*.csv`:
+   m = 1.20 - 0.01 i to x = 1099 and m = 1.05 to x = 4299, 4900 and
+   8100 spheres each, with 40 and with 150 Gauss angles).
+3. **Met.** For Junge's law with nu = 3.5, 4.0 and 4.5 and a log-normal
+   law (r_m 1 micrometre, sigma 0.5), m = 1.05, 0.44 micrometre in water
+   of index 1.34: the number of particles agrees exactly, the cross
+   sections per particle within 1.2e-9 relative, and P11, P12 and P33 at
+   the Gauss angles in all 984 values within half a unit of the fourth
+   printed digit (`examples/data/mie/osoaa_granu_*.csv`). Reported, with
+   no criterion (`osoaa_granu_report.csv`): the tool's own quadrature
+   gives cross sections 0.45, 0.52 and 0.58 percent below OSOAA's sum
+   for the three Junge laws (its rectangle rule over r^-nu just above
+   r_min) and 0.016 percent above for the log-normal; OSOAA's printed
+   asymmetry factors (0.98346, 0.96487, 0.91320, 0.99383), rebuilt from
+   its truncated expansion, lie 0.0033 to 0.0039 above the tool's
+   (0.97998, 0.96099, 0.90951, 0.99057).
+4. **Met.** Q_ext = Q_sca within 3.1e-16 relative with no absorption;
+   S1(0) = S2(0) exactly; the phase function integrates to one within
+   3e-11 and its mean cosine is g within 1.3e-12; at x = 0.001, Q_sca is
+   Rayleigh's within 3.5e-7 and F12/F11 within 4.4e-8; at x = 5000 and m
+   = 1.5, Q_ext is 2.0086, 0.43 percent above 2; F12^2 + F33^2 + F34^2
+   = F11^2 within 8.8e-16; a `ScatteringMatrix` built from a Junge
+   distribution is accepted by the package (`tests/test_mie_tool.py`).
+   The sign of F34 is the tool's (Im(S2 S1*)), not checked against the
+   package's measured matrices.

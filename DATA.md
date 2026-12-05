@@ -3,7 +3,7 @@
 What every shipped table is, where it came from, what was verified, and what
 is known to be wrong with it.
 
-Fifty-seven entries are recorded below. Sixteen are confirmed defects, three were
+Fifty-eight entries are recorded below. Seventeen are confirmed defects, three were
 open questions that the first edition of Jerlov settled, and the rest are
 notes rather than defects. None of them is repaired silently: values that
 could be recovered carry `status = reconstructed` and say how, values that
@@ -3552,3 +3552,60 @@ The surface files `Hydrolight1YY.nc` and `2YY.nc` do differ as labelled
 include Raman scattering; for an elastic comparison, use only cells where
 elastic light dominates (section 162's rule). Not reported to the authors
 by this project.
+
+## 58. A misprint in Wiscombe's (1979) Mie test results, and reading the scan (confirmed)
+
+W. J. Wiscombe (1979), "Mie Scattering Calculations: Advances in
+Technique and Fast, Vector-Speed Computer Codes", NCAR Technical Note
+NCAR/TN-140+STR, doi:10.5065/D6ZP4414 (given by the user, not shipped).
+Appendix III (pp. A22 to A29) prints MIEV1's results for eight spheres
+(x = 10, 100, 1000 and 5000; m = 1.5 and 1.5 - 0.1i): Q_ext, Q_sca,
+Q_abs and g, and at 0 to 180 degrees every 5 degrees Re and Im of S1 and
+S2, the intensity (|S1|^2 + |S2|^2)/2 and the degree of polarisation
+(|S2|^2 - |S1|^2)/(|S2|^2 + |S1|^2). The scan's text layer is unusable;
+the values were read from the page images (220 dpi) into
+`examples/data/mie/wiscombe1979.csv`, one row per angle with the page,
+and one per sphere for the efficiencies (DECISIONS.md section 167). On
+the upper half of some pages the intensity and polarisation columns sit
+a line below their S1 and S2; they were read in order, not by line.
+
+**The misprint.** A22 (x = 10, m = 1.5) prints Re S2 at 10 degrees
+plainly as 0.455224E+02. The row's own intensity (0.234775E+04) and
+degree of polarisation (-0.0963) need 0.456224E+02, and the tool gives
+45.62235. It is kept as printed and left out of the check.
+
+**Reading the scan.** Each row's intensity and polarisation were
+recomputed from its S1 and S2. Where they disagreed beyond the rounding
+of the printed digits, a reading was taken only when it was the one
+single-digit change that makes the row agree and the printed glyph
+allows it; where several readings fit, or digits are missing, the cells
+are empty:
+
+- A22: 45 deg Re S2 -0.686088E+01 (a broken 0); 105 deg Im S2
+  -0.184390E+01 (8); 170 deg Im S1 -0.160106E+01 (0).
+- A23 (x = 100, m = 1.5): 75 deg Re S2 0.346817E+02 (a damaged 8);
+  105 deg Re S2 -0.110127E+02 (a broken 0); 10 deg Re S2 empty (two
+  digits missing).
+- A24 (x = 1000, m = 1.5): 15 deg Im S2 -0.697893E+03 (6 read as 5);
+  20 deg Im S2 -0.120901E+04 (0 as 8); 70 deg Im S1 0.338938E+03; 80
+  deg Re S2 0.135932E+03 (9); 140 deg polarisation 0.3604 (0 as 8); 155
+  deg Im S1 0.701334E+01 (a broken 0); Q_ext 2.013945 (a broken first
+  digit, equal to Q_sca with Q_abs 0); 35 deg Re S2 (several readings
+  fit) and 60 deg Re S2 (two digits missing) empty.
+- A25 (x = 5000, m = 1.5): 120 deg Re S2 empty (two digits missing);
+  150 and 170 deg, two readings each fit (Re or Im S2), both left empty.
+- A26 (x = 10, m = 1.5 - 0.1i): 25 deg Re S2 -0.466013E+01 (0 as 8);
+  180 deg Re S2 empty (two digits missing).
+- A27 (x = 100, m = 1.5 - 0.1i): 45 deg Re S2 0.681056E+01 (a broken
+  0); 60 deg Im S1 -0.170185E+02 (0 as 8); 110 deg Im S2 0.693202E+01
+  (6 as 5); 130 deg Re S2 0.788921E+01 (9 as 3).
+- A28 (x = 1000, m = 1.5 - 0.1i): 85 deg Re S1 0.279019E+02 (a broken
+  0); 145 deg Im S2 -0.903323E+02 (0 as 8).
+- A29 (x = 5000, m = 1.5 - 0.1i): 35 deg Re S2 -0.366983E+03 (9 as 3);
+  g 0.950650 and Q_abs 0.907582 (broken glyphs; Q_abs is Q_ext - Q_sca);
+  40 deg Re S1 (last digit broken), Re S2 and Im S2 empty, as readings
+  of each fit the row.
+
+Wiscombe's MVTstNew test answers (19 cases, seven digits, from his MIEV
+package as kept at github.com/cfinch/Mie_scattering, commit c1c5413) are
+read from the program text and need no such reading.

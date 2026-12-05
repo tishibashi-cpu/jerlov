@@ -4,6 +4,27 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.42.1 — 2026-12-05
+
+Mie scattering by spheres in tools (DECISIONS.md section 167). The
+package does not change; no shipped value changed.
+
+**New, in tools.** `tools/mie.py`, written from the formulas of Wiscombe
+(1979), NCAR/TN-140+STR, doi:10.5065/D6ZP4414: one sphere's Q_ext,
+Q_sca, g, S1, S2 and Mueller elements, sums over Junge and log-normal
+size distributions, and a `ScatteringMatrix` built from them. Whether
+the package takes Mie theory is left to a later release.
+
+**Checks.** Wiscombe's printed test results (Appendix III, eight
+spheres, read from the scan): 1794 of 1796 values within one unit of the
+last printed digit, the remaining beyond ten a misprint the row's own
+intensity confirms (DATA.md section 58). Wiscombe's MVTstNew answers
+(15 cases): 524 of 525 within 1e-6. OSOAA's Mie tables, built here:
+every one of 14 976 000 values of I, Q and U, and Q_ext, Q_sca and g of
+26 000 spheres. OSOAA's sums over four size distributions: cross
+sections within 1.2e-9, and every phase matrix value to its printed
+digits. The data are in `examples/data/mie/`.
+
 ## 1.42.0 — 2026-12-05
 
 Raman scattering in water in layers (DECISIONS.md section 166). No
