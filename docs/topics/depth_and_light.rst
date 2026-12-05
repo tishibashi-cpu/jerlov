@@ -196,6 +196,28 @@ and travels the layers at the emitted wavelength. One layer gives
 was checked against an independent implementation that tracks the light
 exactly through two layers (DECISIONS.md section 166).
 
+Since 1.43.0 the particles can be spheres of a size distribution, by Mie
+theory: :func:`~jerlov.mie_junge` and :func:`~jerlov.mie_lognormal` take
+the law's parameters, the particles' refractive index relative to the
+water and the water's own, none of them defaulted, and return a
+:class:`~jerlov.MieScattering`, which any of the Monte Carlo functions
+(and a :class:`~jerlov.WaterLayer`) takes as ``phase_function``, its
+``matrix`` as ``polarisation``:
+
+.. code-block:: python
+
+   mie = jerlov.mie_junge(450.0, slope=4.0, r_min_um=0.05, r_max_um=20.0,
+                          refractive_index=1.05 + 0.0005j,
+                          medium_refractive_index=1.34)
+   jerlov.monte_carlo_light_field(
+       0.1, 0.5, 450.0, phase_function=mie, polarisation=mie.matrix, ...)
+
+The a and b are still yours: Mie theory gives the shape of the
+scattering and the cross sections per particle, not how many particles
+there are. One sphere follows Wiscombe (1979) and was checked against
+his printed results and the radiative transfer code OSOAA (DECISIONS.md
+sections 167 and 169).
+
 Under a wavy surface the light flickers. Two field studies that give it only
 in figures are shipped as values read off those figures, each with its
 conditions and the precision of the reading:

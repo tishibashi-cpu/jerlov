@@ -70,6 +70,7 @@ import numpy as np
 
 from . import _data
 from .fournier_forand import FournierForand
+from .mie import MieScattering
 from .petzold import ScatteringFunction
 from . import polarisation as _pol
 from .polarisation import ScatteringMatrix
@@ -119,6 +120,22 @@ def _inverse_cdf(angles_deg, vsf):
     return cdf / cdf[-1], np.cos(th), cdf[-1]
 
 
+#: The particles' phase functions the Monte Carlo functions take: a
+#: Petzold station (water and particles), a Fournier-Forand, or a Mie
+#: result (the particles' alone; DECISIONS.md section 169).
+_PHASES = (ScatteringFunction, FournierForand, MieScattering)
+
+
+def _phase_name(p):
+    """How ``inputs`` names the particles' phase function."""
+    if isinstance(p, ScatteringFunction):
+        return p.station
+    if isinstance(p, MieScattering):
+        return f"Mie, {p.inputs['law']}"
+    return (f"Fournier-Forand, n = {p.refractive_index:g}, mu = "
+            f"{p.junge_slope:g}")
+
+
 def _particle_phase(phase_function, cut_deg, salinity_psu):
     """The particles' phase function from ``cut_deg``: a table to draw
     from, the share of the particles' scattering below the cut (taken to
@@ -146,7 +163,8 @@ def _particle_phase(phase_function, cut_deg, salinity_psu):
         # the table's integral is 1 - straight, to the trapezoid's error;
         # its shape is what is drawn from, the share below is exact
     return dict(cdf=cdf, cos=cos_angle, straight=straight,
-                angles=np.radians(grid), per_sr=per_sr)
+                angles=np.radians(grid), per_sr=per_sr,
+                log_per_sr=_log_table(per_sr))
 
 
 def _water_phase(wavelength_nm, salinity_psu):
@@ -154,21 +172,33 @@ def _water_phase(wavelength_nm, salinity_psu):
     vsf = np.asarray(pure_water_vsf(grid, wavelength_nm,
                                     salinity_psu=salinity_psu))
     cdf, cos_angle, total = _inverse_cdf(grid, vsf)
+    per_sr = vsf / total
     return dict(cdf=cdf, cos=cos_angle, angles=np.radians(grid),
-                per_sr=vsf / total)
+                per_sr=per_sr, log_per_sr=_log_table(per_sr))
+
+
+def _log_table(values):
+    """The logarithm :func:`_per_sr` interpolates in, taken once with the
+    table rather than at every call (DECISIONS.md section 168)."""
+    return np.log(np.maximum(values, 1e-300))
 
 
 def _per_sr(table, angle):
     """A phase function per steradian at ``angle`` (radians), from its
     table, log-linear between the table's angles; 0 below the table."""
-    angles, values = table["angles"], table["per_sr"]
-    out = np.interp(angle, angles, np.log(np.maximum(values, 1e-300)))
+    angles = table["angles"]
+    logs = table.get("log_per_sr")
+    if logs is None:            # a table built elsewhere (the tools')
+        logs = _log_table(table["per_sr"])
+    out = np.interp(angle, angles, logs)
     return np.where(angle < angles[0], 0.0, np.exp(out))
 
 
 def _kind_per_sr(kinds, kind, angle):
     """The particles' phase function per steradian at ``angle``, each
     photon by its layer's table (DECISIONS.md section 165)."""
+    if len(kinds) == 1:
+        return _per_sr(kinds[0][0], angle)
     out = np.empty(angle.size)
     for k, (table, _) in enumerate(kinds):
         sel = kind == k
@@ -468,6 +498,8 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
         def kind_ratios(angle, kind):
             """The particles' (F12, F22, F33, F34, F44) over F11, each
             photon by its layer's matrix."""
+            if len(kinds) == 1:
+                return kinds[0][1].ratios(angle)
             out = tuple(np.empty(angle.size) for _ in range(5))
             for k, (_, m) in enumerate(kinds):
                 sel = kind == k
@@ -616,25 +648,34 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                                   _pol.meridian_e1(di))
             mirror = np.where(uy[i] < 0, -1.0, 1.0)
             stokes = (qm, um * mirror, v[i] * mirror)
+        # the same values as before, each taken once (section 168)
+        w_i = weight[i]
+        abs_mu = np.abs(mu)
+        steep = abs_mu > 1e-9
+        dz_den = np.maximum(abs_mu, 1e-9)
+        going_up, going_down = mu < 0, mu > 0
+        scat_i = scattered[i]
         for k, zk in enumerate(depths):
             dz = np.clip(np.minimum(hi, zk + half_slab)
                          - np.maximum(lo, zk - half_slab), 0.0, None)
-            path = np.minimum(np.where(np.abs(mu) > 1e-9,
-                                       dz / np.maximum(np.abs(mu), 1e-9),
+            path = np.minimum(np.where(steep, dz / dz_den,
                                        step * (dz > 0)), step)
-            e0[k] += np.sum(weight[i] * path) / (2 * half_slab)
-            e0u[k] += np.sum((weight[i] * path)[mu < 0]) / (2 * half_slab)
-            seen = (path > 0) & scattered[i]
-            np.add.at(radiance[k], (th[seen], ph[seen]),
-                      weight[i][seen] * path[seen] / (2 * half_slab))
-            if vector:
-                for m in range(3):
-                    np.add.at(radiance_qu[m, k], (th[seen], ph[seen]),
-                              (weight[i] * path * stokes[m])[seen]
-                              / (2 * half_slab))
+            w_path = w_i * path
+            e0[k] += np.sum(w_path) / (2 * half_slab)
+            e0u[k] += np.sum(w_path[going_up]) / (2 * half_slab)
+            seen = (path > 0) & scat_i
+            if seen.any():
+                cells = (th[seen], ph[seen])
+                np.add.at(radiance[k], cells,
+                          w_i[seen] * path[seen] / (2 * half_slab))
+                if vector:
+                    for m in range(3):
+                        np.add.at(radiance_qu[m, k], cells,
+                                  (w_path * stokes[m])[seen]
+                                  / (2 * half_slab))
             cross = (z0 - zk) * (z1 - zk) < 0
-            ed[k] += np.sum(weight[i][cross & (mu > 0)])
-            eu[k] += np.sum(weight[i][cross & (mu < 0)])
+            ed[k] += np.sum(w_i[cross & going_down])
+            eu[k] += np.sum(w_i[cross & going_up])
         z[i] = z1
 
         up = i[surfaced]
@@ -1168,10 +1209,11 @@ def _checked(a, b, wavelength_nm, pure_water_b, salinity_psu,
                          f"({b:g}); it must be the pure water b includes")
     salinity_psu = _number("salinity_psu", salinity_psu, low=0.0, high=45.0)
     phase_function = _required("phase_function", phase_function)
-    if not isinstance(phase_function, (ScatteringFunction, FournierForand)):
+    if not isinstance(phase_function, _PHASES):
         raise TypeError(
             "phase_function must be a ScatteringFunction, from "
-            "petzold_scattering(), or a FournierForand, not "
+            "petzold_scattering(), a FournierForand or a MieScattering, "
+            "not "
             f"{type(phase_function).__name__}")
     cut_deg = _number("cut_deg", cut_deg, low=0.0, low_open=True, high=10.0)
     if isinstance(phase_function, ScatteringFunction):
@@ -1193,7 +1235,8 @@ def _checked(a, b, wavelength_nm, pure_water_b, salinity_psu,
                 "report's extension")
     elif station_salinity_psu is not None:
         raise ValueError("station_salinity_psu is for a Petzold station; a "
-                         "Fournier-Forand is the particles' alone")
+                         "Fournier-Forand or a Mie result is the particles' "
+                         "alone")
     refractive_index = _number("refractive_index", refractive_index,
                                low=1.0, high=1.5)
     if sun_zenith_deg is ...:
@@ -1300,7 +1343,9 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
         The particles': a :class:`ScatteringFunction` from
         :func:`petzold_scattering`, which is water and particles, whose
         vsf less :func:`pure_water_vsf` at its own wavelength is taken as
-        the particles'; or a :class:`FournierForand`, the particles' alone.
+        the particles'; or a :class:`FournierForand` or a
+        :class:`MieScattering` (from :func:`mie_junge` or
+        :func:`mie_lognormal`), the particles' alone.
     station_salinity_psu:
         For a Petzold station only: the salinity of the pure sea water
         taken out of its vsf, which is the station's water, not
@@ -1439,10 +1484,7 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
                       matrix=polarisation)
             for k in range(batches)]
 
-    name = (phase_function.station
-            if isinstance(phase_function, ScatteringFunction)
-            else f"Fournier-Forand, n = {phase_function.refractive_index:g},"
-                 f" mu = {phase_function.junge_slope:g}")
+    name = _phase_name(phase_function)
     inputs = dict(a=a, b=b, wavelength_nm=wavelength_nm,
                   pure_water_b=pure_water_b, salinity_psu=salinity_psu,
                   phase_function=name,
@@ -1493,11 +1535,11 @@ class WaterLayer:
         particles'.
     phase_function:
         The particles': a :class:`ScatteringFunction` from
-        :func:`petzold_scattering` or a :class:`FournierForand`, as in
-        :func:`monte_carlo_light_field`.
+        :func:`petzold_scattering`, a :class:`FournierForand` or a
+        :class:`MieScattering`, as in :func:`monte_carlo_light_field`.
     station_salinity_psu:
         For a Petzold station, the salinity of the sea water taken out of
-        its vsf; None for a Fournier-Forand.
+        its vsf; None for a Fournier-Forand or a Mie result.
     polarisation:
         None for the scalar equation, or the particles'
         :class:`ScatteringMatrix` in this layer; either every layer of a
@@ -1524,10 +1566,11 @@ class WaterLayer:
             raise ValueError(f"pure_water_b ({bw:g}) exceeds b ({b:g}); it "
                              "must be the pure water b includes")
         p = _required("phase_function", self.phase_function)
-        if not isinstance(p, (ScatteringFunction, FournierForand)):
+        if not isinstance(p, _PHASES):
             raise TypeError(
                 "phase_function must be a ScatteringFunction, from "
-                "petzold_scattering(), or a FournierForand, not "
+                "petzold_scattering(), a FournierForand or a "
+                "MieScattering, not "
                 f"{type(p).__name__}")
         salinity = self.station_salinity_psu
         if isinstance(p, ScatteringFunction):
@@ -1540,7 +1583,8 @@ class WaterLayer:
                                high=45.0)
         elif salinity is not None:
             raise ValueError("station_salinity_psu is for a Petzold station;"
-                             " a Fournier-Forand is the particles' alone")
+                             " a Fournier-Forand or a Mie result is the "
+                             "particles' alone")
         m = self.polarisation
         if m is not None and not isinstance(m, ScatteringMatrix):
             raise TypeError("polarisation must be None or a ScatteringMatrix"
@@ -1551,10 +1595,7 @@ class WaterLayer:
             object.__setattr__(self, name, value)
 
     def _name(self) -> str:
-        p = self.phase_function
-        return (p.station if isinstance(p, ScatteringFunction)
-                else f"Fournier-Forand, n = {p.refractive_index:g}, mu = "
-                     f"{p.junge_slope:g}")
+        return _phase_name(self.phase_function)
 
 
 def _layered(tops, a, b, bw, kind, kinds, majorant=1.0):
@@ -2169,10 +2210,7 @@ def monte_carlo_raman_light_field(
         delta=2 * raman_depolarisation / (1 + raman_depolarisation))
         for k in range(batches)]
 
-    name = (phase_function.station
-            if isinstance(phase_function, ScatteringFunction)
-            else f"Fournier-Forand, n = {phase_function.refractive_index:g},"
-                 f" mu = {phase_function.junge_slope:g}")
+    name = _phase_name(phase_function)
     shared = dict(phase_function=name,
                   station_salinity_psu=station_salinity_psu, cut_deg=cut_deg,
                   straight_share=float(particles["straight"]),

@@ -137,8 +137,14 @@ def rotate(q, u, cos_chi, sin_chi):
 
 
 def cross(a, b):
-    return np.stack([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
-                     a[0] * b[1] - a[1] * b[0]])
+    x = a[1] * b[2] - a[2] * b[1]
+    y = a[2] * b[0] - a[0] * b[2]
+    z = a[0] * b[1] - a[1] * b[0]
+    # the same three rows np.stack would join, without its checks
+    # (DECISIONS.md section 168)
+    out = np.empty((3,) + np.shape(x), dtype=np.result_type(x, y, z))
+    out[0], out[1], out[2] = x, y, z
+    return out
 
 
 def unit(v):

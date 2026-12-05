@@ -4,6 +4,43 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.43.0 — 2026-12-05
+
+Mie scattering in the package (DECISIONS.md section 169), and the Monte
+Carlo engine somewhat faster (section 168). No existing result changed:
+the Monte Carlo functions give 1.42.1's results bit for bit.
+
+**New.** `mie_junge(wavelength_nm, ...)` and `mie_lognormal(...)`: Mie
+scattering by spheres with Junge's law or a log-normal law, every
+argument required (the law's parameters, the particles' refractive
+index relative to the water, n + ik, and the water's own index). They
+return a `MieScattering`: the cross sections per particle, the single
+scattering albedo, the asymmetry factor, the backscatter ratio, the
+phase function on a table of 641 angles, and the scattering matrix. The
+Monte Carlo functions, and `WaterLayer`, take it as `phase_function`
+and its `matrix` as `polarisation`. One sphere follows Wiscombe (1979),
+as `tools/mie.py` (1.42.1). Public names: 162.
+
+**Limit.** For laws that reach size parameters of some thousands with
+much of their scattering there (radii to 200 micrometres, slopes 3.5
+and 4), the phase function beyond about 160 degrees is good to a few
+tenths of a percent and at 180 degrees to about 1.5 percent; the cross
+sections, the asymmetry factor and the backscatter ratio to 1e-3 or
+better. Such a call takes some tens of seconds.
+
+**Tests.** Wiscombe's printed results again (1794 of 1796) and his
+MVTstNew answers (524 of 525); OSOAA's size-distribution sums (cross
+sections within 1.2e-9, every phase matrix value to its printed digits);
+the backscatter ratio against the series within 3e-4; and in the Monte
+Carlo against an independent implementation
+(`tools/polarised_underwater.py`, which now takes such a phase
+function), 47 of 48 values of I, Q and U and 16 of 16 scalar ones.
+
+**Faster.** The engine about 7 percent faster on a layered Raman problem
+with a matrix, its results unchanged bit for bit (section 168): phase
+function tables' logarithms taken once, repeated work in the loop over
+depths taken once, one kind of particles used directly.
+
 ## 1.42.1 — 2026-12-05
 
 Mie scattering by spheres in tools (DECISIONS.md section 167). The

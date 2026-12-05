@@ -12816,3 +12816,269 @@ except where said:
    distribution is accepted by the package (`tests/test_mie_tool.py`).
    The sign of F34 is the tool's (Im(S2 S1*)), not checked against the
    package's measured matrices.
+
+## 168. The Monte Carlo engine made faster, with the same results bit for bit (1.42.2): the plan
+
+The checks of sections 165 and 166 took hours, and NEXT_STEPS.md kept a
+note to make the checking tools faster. Measured on section 166's
+layered Raman problem with the matrix (2026-12-05), the package's own
+runs are about nine tenths of a check's time (about 3.2 ms a photon,
+against 1.45 ms for `tools/polarised_raman.py`'s), and within them the
+engine's own array work (`_simulate`, 15.5 of 35 s), table interpolation
+(`numpy.interp`, 5.8 s) and cross products (3 s) lead. Shown that a
+faster tool would save about 5 percent, the user chose on 2026-12-05 to
+make the package's engine faster without changing its results, in numpy
+(no new dependency).
+
+### What may change
+
+Only how `jerlov/monte_carlo.py` and `jerlov/polarisation.py` compute:
+arrays not built twice, work not repeated for photons or quantities
+that do not need it, the same values reused. No random draw is added,
+removed or reordered, and no floating-point operation that sets a
+result is reordered or replaced by another formula, so that every
+result is the same to the last bit. No public name, argument, default
+or document of behaviour changes.
+
+### Checks, set now
+
+1. **The same results.** For each of the four public Monte Carlo
+   functions, problems covering their paths (the scalar equation and a
+   matrix; a flat surface, waves with one facet and with all; a bottom
+   and none; a Petzold station and a Fournier-Forand; one layer and
+   several; Raman light homogeneous and in layers): every field of the
+   result, `inputs` and `left_out` included, is equal bit for bit
+   (`numpy.array_equal`, NaN equal to NaN) to the package's at b012b2d
+   (1.42.1). Eleven problems at least.
+2. **The tests.** The whole test suite and every example pass with no
+   test or stored value changed.
+3. **Faster.** Reported: the wall time of section 166's layered Raman
+   problem with the matrix (5000 photons, two batches), of the scalar
+   `monte_carlo_light_field` (one water, a flat surface) and of one with
+   waves and all facets, before and after, on this machine. The release
+   is made only if the first is at least 20 percent faster; otherwise
+   the work is recorded here and not released.
+
+### Documents
+
+CHANGELOG; NEXT_STEPS. A patch release, 1.42.2: no result changes.
+
+### Result (not released)
+
+The changes: each phase function's logarithm taken once with its table
+(`_log_table`; `_per_sr` still takes it itself for a table built
+elsewhere); one water's or particles' table and matrix used directly
+when there is one kind; in the loop over depths the photons' weights,
+`abs(mu)`, the masks of up and down and each weight times path taken
+once, and the radiance cells skipped when no photon is in them; cross
+products built into one array without `numpy.stack`.
+
+1. **Met.** All 883 fields of 13 problems (the scalar equation and the
+   matrix; a flat surface, waves with one facet and with all; a bottom
+   and none; a Petzold station and Fournier-Forands; an overcast sky;
+   two and three layers; Raman light homogeneous and in two layers) are
+   equal bit for bit to the package's at b012b2d.
+2. Not run: the work is not released (below).
+3. **Not met.** Section 166's layered Raman problem with the matrix took
+   29.3, 29.2 and 27.9 s against 30.2 and 31.3 s before, about 7 percent
+   faster, short of the 20 percent set; the two scalar problems moved
+   within the scatter of repeated runs (2.3 to 2.7 s before and after).
+   What is left of the time is in work the condition of bit-for-bit
+   results leaves as it is: interpolating the matrices' tables (17
+   percent), turning Stokes vectors from one plane to another, and
+   drawing directions. Rewriting the interpolation with the same formula
+   as `numpy.interp` was left out, as its rounding is numpy's own and the
+   tests run on numpy from 1.24 on.
+
+So 1.42.2 is not released. The changes stay on dev, whose results are
+those of 1.42.1 bit for bit, for a later release to carry.
+
+## 169. Mie scattering in the package: `mie_junge`, `mie_lognormal` and `MieScattering` (1.43.0): the plan
+
+Section 167 put Mie theory in `tools/mie.py` and checked it against
+Wiscombe (1979) and OSOAA. NEXT_STEPS.md section 7 had kept Mie theory
+out of the package ("an example, with the particles' distribution given
+by the user, no guessed default"). Shown two forms, the user chose on
+2026-12-05 to put it in the package so that its result goes straight
+into the Monte Carlo functions, as their phase function and as their
+matrix, for Junge's law and the log-normal law. Section 7's line
+becomes: Mie theory is in the package with the distribution, its
+parameters and the refractive indices always given by the caller,
+none of them defaulted.
+
+### The public names (159 to 162)
+
+- `mie_junge(wavelength_nm, /, *, slope, r_min_um, r_max_um,
+  refractive_index, medium_refractive_index)`: Junge's law, the number
+  of particles per radius r^-slope from r_min to r_max and none outside
+  (OSOAA's hydrosols, its Eq. 11).
+- `mie_lognormal(wavelength_nm, /, *, r_mode_um, sigma,
+  refractive_index, medium_refractive_index)`: the log-normal law (its
+  Eq. 12), summed over r_mode exp(+-6 sigma).
+- `wavelength_nm` in vacuum; `medium_refractive_index` the water's, so
+  that the size parameter is 2 pi r n_medium / lambda;
+  `refractive_index` the particles' relative to the water, a complex
+  number whose imaginary part, zero or positive, absorbs (n + ik; the
+  engine uses Wiscombe's m = n - ik). Every argument is required and
+  checked; none has a default.
+- Both return a `MieScattering`, frozen: the cross sections per
+  particle (extinction, scattering, absorption, in square
+  micrometres), the single scattering albedo, the asymmetry factor, the
+  backscatter ratio, the phase function on its table of angles (0 and
+  600 angles from 0.001 to 180 degrees, spaced evenly in their
+  logarithm), the matrix as a `ScatteringMatrix`, and `inputs`; and the
+  methods `phase_function(angle_deg)` (per steradian, log-linear
+  between the table's angles), `cumulative(angle_deg)` (the share
+  scattered within the angle) and `mean_cosine()`, which the Monte
+  Carlo functions use as they use a `FournierForand`'s.
+
+### The method
+
+`tools/mie.py`'s sphere (Lentz's A_N, psi by downward recurrence) moves
+into a private module. A distribution is summed by Gauss-Legendre
+quadrature in ln r, 200 nodes per factor e of radius (at least 64),
+each sphere weighted by its number and, for the phase function and the
+matrix, by its scattering cross section. The table's phase function is
+normalised so that the trapezoid in angle of 2 pi p sin(theta) over
+the table is one, and `cumulative` uses the same rule. The Monte Carlo
+functions accept a `MieScattering` wherever they accept a
+`FournierForand` (`phase_function`, `WaterLayer`), and its
+`matrix` as `polarisation`; their engine does not change.
+
+### Checks, set now
+
+1. **One sphere**: the package's private sphere gives section 167's
+   checks 1 and 1b again with the same criteria (Wiscombe's Appendix
+   III and MVTstNew, from the stored transcriptions), and equals
+   `tools/mie.py` to 1e-12 relative on them.
+2. **Distributions**: summed on OSOAA's grid by OSOAA's rule, the
+   package gives section 167's check 3 again with its criteria; its own
+   quadrature agrees with one of twice as many nodes within 1e-4
+   relative in the cross sections and the asymmetry factor and within
+   1e-3 in the phase function at its table's angles above 0.1 degree,
+   for the four distributions of that check and an absorbing one (m =
+   1.20 + 0.01i).
+3. **The table**: `cumulative(180)` is 1 and `mean_cosine()` is the
+   series' asymmetry factor within 1e-3; the backscatter ratio from the
+   table and the series' agree within 1e-3 relative; the ratios satisfy
+   the `ScatteringMatrix`'s own checks.
+4. **In the Monte Carlo, against an independent implementation**:
+   `tools/polarised_underwater.py` given the same `MieScattering` (its
+   `CutParticles` takes any object with `phase_function` and
+   `cumulative`, and the matrix's table) and `monte_carlo_light_field`
+   given it as `phase_function` and its matrix as `polarisation`, in a
+   clear water and a turbid one, the sun at 30 and 60 degrees: `lu`'s
+   I, Q and U at 1, 2, 5 and 10 m within 3 SE (combined) + 1e-4 of the
+   value in at least 95 percent of the 48 values, and the scalar `lu`
+   in at least 95 percent of the 16.
+5. **The inputs**: each argument missing, of the wrong type or out of
+   range (a slope that is not finite and positive; radii not positive,
+   or r_min not below r_max; sigma not positive; the real part of the
+   relative index not positive or its imaginary part negative; the
+   medium's below 1) is refused; the tests of public inputs run the new names;
+   the Monte Carlo functions refuse other objects as before.
+
+### Documents
+
+The module's docstring and the functions'; `docs/api.rst`,
+`docs/choosing.rst`, the topic on phase functions; the public inputs'
+calls; the public names' count (162); `.zenodo.json` (the new module
+named); CHANGELOG (with section 168's change, which dev carries);
+NEXT_STEPS (section 7's line). A minor release, 1.43.0.
+
+### Result (1.43.0)
+
+Differences from the plan, each found by a first run of checks 2 to 4
+and the method changed before those checks were run again; the plan's
+criteria stand:
+
+- **The quadrature.** With 200 nodes per factor e of radius alone, the
+  phase function of Junge's laws to 200 micrometres (x to 3800) moved
+  by up to 7 percent above 0.1 degree when the nodes were doubled, and
+  the table's backscatter ratio was 3.5 percent from the series': large
+  spheres' side and back scattering oscillates with x and the nodes were
+  about 19 apart in x. Above x = 100 the radii are now taken in x,
+  Gauss-Legendre on panels of 2.5 with 10 nodes (about 0.25 apart), as
+  OSOAA takes large spheres in x; below it as planned. Shown that
+  accuracy and time could not both be had, the user chose accuracy
+  (2026-12-05).
+- **The table's angles.** Spaced evenly in their logarithm, they lay
+  about 3 degrees apart near 150 degrees, and the backscatter ratio
+  from the table was 0.3 percent below the series'. The table is now 0,
+  300 angles from 0.001 to 10 degrees evenly in their logarithm, and
+  every 0.5 degree from 10.5 to 180 (641 angles).
+- **The series' backscatter ratio**, check 3's reference, divides the
+  backward half (Gauss-Legendre, 400 nodes) by each sphere's exact
+  total, x^2 Q_sca / 2: with Gauss-Legendre on the forward half too,
+  the largest spheres' diffraction peak (some 0.015 degree wide) was
+  missed and the reference itself was off (2.748e-3 against 2.6614e-3
+  for Junge 3.5, which 1600 nodes moved to 2.674e-3).
+- **Speed.** The sphere's recurrences run on Python floats and its sums
+  over angles as real products of one stack: the same formulas, the
+  package's values within 2.2e-15 of `tools/mie.py`'s (complex division
+  rounds differently in Python and numpy). A call for Junge 4.0 to 200
+  micrometres takes 34 s (16 162 spheres) where the first quadrature
+  took 10 s and the finer one, before this, 3 minutes.
+- At the user's request a step of 0.125 in x was tried for Junge 3.5:
+  the largest change on halving it fell to 1.04e-3 at 164.5 degrees,
+  7.6e-4 at 178.5 and 8.3e-3 at 180, for 81 s a call. Not met either,
+  so the step stays 0.25 and the limit is stated (the user's choice:
+  publish with the limit recorded).
+
+1. **Met: 1794 of the 1796 values** of Wiscombe's Appendix III and
+   **524 of the 525 values** of MVTstNew, as in section 167 (the same
+   misprint and the same small-particle value apart); the package's
+   sphere is within 2.2e-15 of `tools/mie.py`'s, far inside 1e-12.
+2. **Partly met.** On OSOAA's grid by OSOAA's rule the package gives
+   the number exactly, the cross sections within 1.2e-9 and all 984
+   phase matrix values within half a unit of the fourth digit
+   (`examples/data/mie/package_granu_*.csv`). Doubling the nodes
+   (`package_sums.csv`) moves the cross sections and the asymmetry
+   factor by at most 9.5e-7 in all five distributions, and the phase
+   function above 0.1 degree by at most 7.0e-4 (Junge 4.5), 8.2e-7
+   (log-normal) and 1.3e-7 (absorbing), but by 1.4e-02 for Junge 3.5
+   and 7.4e-03 for Junge 4.0: **not met** for those two. For Junge 3.5
+   the change is at most 1.4e-5 below 10 degrees, 1.94e-3 from 10 to
+   170 (at 165.5), 2.5e-3 from 170 to 179 and 1.37e-2 at 180 itself,
+   the glory of the largest spheres. `mie_junge`'s docstring says so.
+3. **Met.** `cumulative(180)` is 1 exactly; the table's mean cosine is
+   within 1.0e-5 of the series' asymmetry factor, and its backscatter
+   ratio within 3.0e-4 of the series' (Junge 3.5; 1.4e-4, 9.6e-5,
+   1.1e-4 and 2.3e-6 for the others); the matrix is a
+   `ScatteringMatrix`, which checks itself.
+4. **Met: 47 of the 48 values** of `lu`'s I, Q and U agree with
+   `tools/polarised_underwater.py` given the same `MieScattering`, the
+   largest 3.44 standard errors (I at 10 m, the clear water, the sun at
+   60 degrees), and **16 of the 16** scalar values, the largest 2.19
+   (`examples/data/mie/package_layers.csv`; Junge 4.0 from 0.05 to 20
+   micrometres, m = 1.05 + 0.0005i, 450 nm; the tool's clear and turbid
+   waters, the sun at 30 and 60 degrees). A run with the first
+   quadrature had given 46 of 48 and 16 of 16.
+5. **Met.** Each wrong input listed is refused (`tests/test_mie.py`),
+   the public inputs' tests run the new names (162), and the Monte Carlo
+   functions name a Mie result in `inputs`.
+
+### Why the back of the wide Junge laws does not converge (two probes, not checks)
+
+Asked by the user what physics might be missing, two probes were run
+after the result; neither is a check of the plan.
+
+- One sphere of m = 1.05, its F11 over x^2 Q_sca every 0.001 in x over
+  five units: near x = 3000 its value at 180 degrees peaks at 24 times
+  its median and half its sum lies in 13 percent of the samples (at 165
+  degrees, 7.8 times and 25 percent); near x = 300, 2.3 times and 29
+  percent. Large non-absorbing spheres' backscattering sits in narrow
+  peaks in x (resonances, and the glory's interference), which a sum
+  0.25 or 0.125 apart in x samples by chance.
+- The same Junge law (slope 3.5, to 200 micrometres) with m = 1.05 +
+  1e-4 i: doubling the nodes moves the phase function by at most
+  2.4e-6 below 10 degrees, 7.8e-4 from 10 to 160, 7.7e-4 from 160 to
+  179 and 5.7e-4 at 180, all within the plan's 1e-3, against 1.37e-2
+  at 180 with no absorption. A little absorption damps the peaks.
+
+Mie theory is exact for the spheres it describes; what fails to
+converge is the sum over a law of ideal, non-absorbing spheres in the
+very direction where their resonances and glory concentrate. Real
+particles are neither spheres nor without absorption; their departure
+from spheres is a candidate in NEXT_STEPS.md (the user added it on
+2026-12-05).

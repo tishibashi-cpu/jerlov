@@ -127,7 +127,12 @@ def medium(a, b, ff=None, table=None):
     (Table S1a's if None)."""
     bw = float(jerlov.pure_water_scattering(WAVELENGTH,
                                             salinity_psu=SALINITY))
-    parts = CutParticles(jerlov.fournier_forand(**(ff or FF)), CUT, table)
+    # a dict is a Fournier-Forand's parameters; an object with
+    # phase_function and cumulative (a MieScattering, DECISIONS.md
+    # section 169) is taken as it is
+    phase = (jerlov.fournier_forand(**(ff or FF))
+             if ff is None or isinstance(ff, dict) else ff)
+    parts = CutParticles(phase, CUT, table)
     bp = (b - bw) * (1 - parts.straight)
     c = a + bw + bp
     return c, Medium((bw + bp) / c, [(bw / (bw + bp), Rayleigh(0.09)),
