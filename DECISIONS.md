@@ -12458,3 +12458,138 @@ was at 502b583).
    30 and 60 degrees; lu at 1, 2, 5 and 10 m).
 5. **Met.** `WaterLayer` and the function refuse each wrong input listed,
    and the tests of public inputs run the new names (158).
+
+## 166. Raman scattering in layers: `monte_carlo_layered_raman_light_field` (1.42.0): the plan
+
+Section 165 left Raman scattering out of water in layers. Shown three
+ways of giving each layer its water at the exciting wavelength (two
+lists of `WaterLayer`; a new layer type holding both wavelengths; more
+fields in `WaterLayer`, which would break 1.41.0's calls), the user chose
+on 2026-12-05 two lists of `WaterLayer`, with polarisation in the first
+version.
+
+### The public name (158 to 159)
+
+`monte_carlo_layered_raman_light_field(layers, excitation_layers,
+wavelength_nm, /, *, salinity_psu, cut_deg, excitation_nm,
+excitation_ratio, raman_b, raman_depolarisation, raman_units,
+raman_in_absorption, refractive_index, sun_zenith_deg, depth_m,
+bottom_albedo, depths_m, slab_m, zenith_step_deg, azimuth_step_deg,
+photons, batches, seed, wind, surface_facets)`.
+
+- `layers` is the water at `wavelength_nm`, `excitation_layers` the
+  same water at `excitation_nm`, each a list of `WaterLayer` (section
+  165) from the top down. The two lists must have the same number of
+  layers and, layer by layer, the same top, the same particles' phase
+  function (the same object, equal values, or for a Petzold station the
+  same station at the same wavelength), the same station salinity and
+  the same matrix or None, as `monte_carlo_raman_light_field` uses one
+  phase function and one matrix at both wavelengths. Either every layer
+  has a matrix (the vector equation, the Raman matrix of section 158) or
+  none does.
+- `raman_b`, `raman_depolarisation`, `excitation_ratio`, `raman_units`
+  and `raman_in_absorption` are the run's, as in
+  `monte_carlo_raman_light_field`: Raman scattering is the water's own,
+  and no source gives it layer by layer. With `raman_in_absorption`
+  False, each layer's absorption at the exciting wavelength gains the
+  same Raman loss.
+- Every argument is required, `wind`, `surface_facets` and the Raman
+  arguments included, with no FutureWarning. It returns a
+  `MonteCarloRamanLightField`, its `sun` and `excitation` fields
+  `MonteCarloLightField`s, with the layers of both lists in `inputs`.
+
+### The method
+
+One layer is `monte_carlo_raman_light_field`'s engine, called as it calls
+it, so that the two give the same result bit for bit. With more than one
+layer, the sun's light and the exciting light are run as section 165
+runs layers; at each real collision of the exciting light a Raman photon
+is born as now, its weight the exciting photon's divided by the c at the
+exciting wavelength of the layer it is born in (times the run's Raman b
+and irradiance ratio); the light it sends straight up is attenuated
+through each layer by its c' at the emitted wavelength; the Raman
+photons are then run in the layers at the emitted wavelength, starting
+where they were born. The engine's `start` and `emit` work with layers
+for this.
+
+### Checks, set now
+
+1. One layer: the result equals `monte_carlo_raman_light_field`'s field
+   for field, bit for bit (its `sun` and `excitation` too), with the
+   scalar equation and with a matrix, under a flat surface and over a
+   bottom, and under waves. And `monte_carlo_raman_light_field`,
+   `monte_carlo_light_field` and `monte_carlo_layered_light_field` give
+   1.41.0's results bit for bit (against the package at 733de4f).
+2. The null collisions: two identical layers, with c_max doubled at both
+   wavelengths (the engine's private argument), against one layer: the
+   Raman light's Ed, Eu, Eo and `lu` at four depths and its Ed just
+   below the surface, with the scalar equation and with a matrix (Q and
+   U of `lu` too), within three combined standard errors in at least 95
+   percent of the values and within four in all.
+3. Against an independent implementation: `tools/polarised_raman.py`
+   gains layers. It tracks the light exactly through them (a free path
+   in optical depth, turned into the depth where the vertical optical
+   depth reaches it), not by null collisions, at both wavelengths, the
+   Raman photons in the layers at the emitted wavelength from where they
+   were born. Two waters of two layers each (a clear layer of 3 m over a
+   turbid one, and the reverse, each layer with its own Fournier-Forand
+   and matrix, Table S1a's ratios and Kokhanovsky's 2003 matrix), the sun
+   at 30 and 60 degrees: the package's Raman `lu` I, Q and U at 1, 2, 5
+   and 10 m agree within |x - t| <= 3 SE (combined) + 1e-4 t in at least
+   95 percent of the values, and the scalar Raman `lu` (both with no
+   matrix) in at least 95 percent too.
+4. The inputs: the function refuses lists of different lengths, tops,
+   phase functions, station salinities or matrices that differ between
+   the lists, matrices in some layers only, a layer list that is not a
+   list of `WaterLayer`, and each Raman argument missing or out of
+   range as `monte_carlo_raman_light_field` does; the tests of public
+   inputs run the new name.
+
+### Documents
+
+The module's docstring and the function's; `docs/api.rst`,
+`docs/choosing.rst`, `docs/topics/depth_and_light.rst`; the public
+inputs' calls; the public names' count (159); `.zenodo.json`; CHANGELOG;
+NEXT_STEPS. A minor release, 1.42.0: one new public name, and no
+existing result changes.
+
+### Result (1.42.0)
+
+Differences from the plan: none in the checks. In the method, check 2's
+runs are twenty batches of 50 000 photons rather than ten of 100 000:
+the Raman births of a batch of 100 000 took more memory than the machine
+had beside another run. Check 3's tool takes the layers by new
+`--layers-case` and `--layers-merge` options and runs its old problems as
+before.
+
+1. **Met.** One layer gives `monte_carlo_raman_light_field`'s result
+   field for field, bit for bit, its `sun` and `excitation` too, with the
+   scalar equation and with a matrix, a Petzold water over a bottom, and
+   under waves with every facet (`tests/test_layered_raman.py`). And
+   `monte_carlo_light_field`, `monte_carlo_raman_light_field` and
+   `monte_carlo_layered_light_field` give 1.41.0's results bit for bit in
+   three problems each, against the package as it was at 733de4f.
+2. **Met: 42 of the 42 values** within three combined standard errors,
+   the largest 1.90 (U of the Raman `lu` at 10 m with the matrix)
+   (`examples/data/layers/raman_nulls.csv`; two identical layers split
+   at 3 m with c_max doubled at both wavelengths, against one layer; a =
+   0.25 and b = 0.2 per metre at 600 nm, a = 0.03 and b = 0.25 at the
+   exciting wavelength, a Fournier-Forand with n = 1.10 and mu = 3.8, the
+   sun at 30 degrees; the Raman light's Ed, Eu, Eo and `lu` at 1, 2, 5
+   and 10 m and its Ed just below the surface, and Q and U of `lu` with
+   Kokhanovsky's 2003 matrix).
+3. **Met: 48 of the 48 values** of the Raman `lu`'s I, Q and U agree with
+   the independent implementation, the largest 2.86 standard errors (Q
+   at 1 m in the clear layer over the turbid one, the sun at 30 degrees),
+   and **16 of the 16** scalar values, the largest 2.89 (10 m in the
+   turbid layer over the clear one, the sun at 60 degrees)
+   (`examples/data/layers/raman_layers.csv`; a clear layer, a = 0.25 and
+   b = 0.2 at 600 nm, a = 0.03 and b = 0.25 at the exciting wavelength,
+   a Fournier-Forand with n = 1.10 and mu = 3.8 and Table S1a's ratios,
+   3 m over a turbid one, a = 0.5 and b = 2 at 600 nm, a = 0.3 and b =
+   2.2 at the exciting wavelength, n = 1.05 and mu = 3.5 and Kokhanovsky's
+   2003 matrix, and the reverse; the sun at 30 and 60 degrees; `lu` at 1,
+   2, 5 and 10 m; the tool's ten batches of 20 000 photons and the
+   package's ten of 100 000).
+4. **Met.** The function refuses each wrong input listed, and the tests
+   of public inputs run the new name (159).

@@ -178,6 +178,8 @@ Light field by Monte Carlo
 
 .. autofunction:: monte_carlo_raman_light_field
 
+.. autofunction:: monte_carlo_layered_raman_light_field
+
 .. autoclass:: MonteCarloRamanLightField
    :members:
 

@@ -167,7 +167,7 @@ result bit for bit; every argument is required, ``wind`` and
 ``surface_facets`` too. It was checked against problem 3 of Mobley et al.
 (1993), stratified water, and against an independent implementation with
 two layers of different particles and matrices (DECISIONS.md sections 164
-and 165). Raman scattering is not yet offered with layers.
+and 165).
 
 Since 1.39.0, :func:`~jerlov.monte_carlo_raman_light_field` adds the light
 that Raman scattering by water shifts into the wavelength from a shorter
@@ -185,6 +185,16 @@ matrix is Kattawar & Xu's (1994), which is pure water's form with the
 depolarisation ratio the function already takes (DECISIONS.md section
 158). Leaving ``polarisation`` out takes the scalar equation with a
 FutureWarning.
+
+Since 1.42.0, :func:`~jerlov.monte_carlo_layered_raman_light_field` does
+the same in water of layers: the water at the emitted wavelength and at
+the exciting one as two lists of :class:`~jerlov.WaterLayer` with the
+same tops, phase functions and matrices, the Raman arguments the run's.
+Each Raman photon is born in the layer the exciting light scatters in
+and travels the layers at the emitted wavelength. One layer gives
+:func:`~jerlov.monte_carlo_raman_light_field`'s result bit for bit; it
+was checked against an independent implementation that tracks the light
+exactly through two layers (DECISIONS.md section 166).
 
 Under a wavy surface the light flickers. Two field studies that give it only
 in figures are shipped as values read off those figures, each with its
