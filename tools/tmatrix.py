@@ -1400,3 +1400,41 @@ if __name__ == "__main__":
         report_backscatter(out / "backscatter.csv")
     else:
         raise SystemExit(f"unknown part {part}")
+
+
+def stability(eps, x_eq, mr, nmax, ng, equal="surface"):
+    """The largest relative change of C_ext and C_sca (all orders) when
+    the surface points are raised by 2 and 4 or n_max by 1 and 2: a
+    probe of how far rounding in an ill-conditioned Q can move the
+    result (DECISIONS.md section 170, result). Not a convergence test."""
+    ce0, cs0 = cross_sections(t_matrix(eps, x_eq, mr, nmax, ng, equal))
+    worst = 0.0
+    for dn, dg in ((0, 2), (0, 4), (1, 0), (2, 0)):
+        ce, cs = cross_sections(t_matrix(eps, x_eq, mr, nmax + dn, ng + dg, equal))
+        worst = max(worst, abs(ce / ce0 - 1), abs(cs / cs0 - 1))
+    return worst
+
+
+def grid_stability(path_grid, log=print):
+    """Adds the probe to each case of check 3, at the code's orders, and
+    the cases the code did not run."""
+    import csv
+    with open(path_grid, newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    have = {(r["m"], float(r["eps"]), float(r["x"])) for r in rows}
+    for mr in GRID_M:
+        for eps in GRID_EPS:
+            for x in GRID_X:
+                key = (f"{mr.real:g}{mr.imag:+g}i", eps, x)
+                if key not in have:
+                    rows.append({"m": key[0], "eps": eps, "x": x,
+                                 "status": "code failed: IndexError"})
+    for r in rows:
+        if r["status"] != "ok":
+            r["stability"] = ""
+            continue
+        mr = complex(r["m"].replace("i", "j"))
+        r["stability"] = f"{stability(float(r['eps']), float(r['x']), mr, int(r['nmax']), int(r['ng'])):.3e}"
+        log(r["m"], r["eps"], r["x"], r["stability"])
+    _write(path_grid, rows)
+    return rows
