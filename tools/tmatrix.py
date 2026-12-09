@@ -174,9 +174,36 @@ def riccati_derivative(f: np.ndarray, z: np.ndarray, fm1: np.ndarray):
 
 # -- the T matrix -------------------------------------------------------------
 
+def gauss_legendre(n: int):
+    """Gauss-Legendre points and weights on [-1, 1] by Newton's method on
+    the three-term recurrence of P_n, in float64 (DECISIONS.md section
+    171). NumPy's leggauss returns weights accurate only to about 1e-11
+    relative at 150 points and 6e-10 at 400; the EBCM's Hankel terms
+    cancel so strongly that this decided C_sca of the large, flat
+    spheroids of section 170 to percents. These are within 1e-13 at 150
+    points and 2e-12 at 400."""
+    k = np.arange(1, n + 1)
+    x = np.cos(np.pi * (k - 0.25) / (n + 0.5))
+    for _ in range(100):
+        p0, p1 = np.ones_like(x), x.copy()
+        for j in range(2, n + 1):
+            p0, p1 = p1, ((2 * j - 1) * x * p1 - (j - 1) * p0) / j
+        dp = n * (x * p1 - p0) / (x * x - 1)
+        dx = p1 / dp
+        x = x - dx
+        if np.max(np.abs(dx)) < 1e-16:
+            break
+    p0, p1 = np.ones_like(x), x.copy()
+    for j in range(2, n + 1):
+        p0, p1 = p1, ((2 * j - 1) * x * p1 - (j - 1) * p0) / j
+    dp = n * (x * p1 - p0) / (x * x - 1)
+    w = 2 / ((1 - x * x) * dp * dp)
+    order = np.argsort(x)
+    return x[order], w[order]
+
+
 def _gauss(ng: int):
-    x, w = np.polynomial.legendre.leggauss(ng)
-    return x, w
+    return gauss_legendre(ng)
 
 
 @functools.lru_cache(maxsize=None)
@@ -730,7 +757,8 @@ _INPUTS = ("RAT", "NDISTR", "AXMAX", "NPNAX", "B", "GAM", "NKMAX", "EPS",
            "NP", "LAM", "MRR", "MRI", "DDELT", "NPNA", "NDGS")
 
 
-def patch_reference(src: str, params: dict, mono: bool = False) -> str:
+def patch_reference(src: str, params: dict, mono: bool = False,
+                    quad: bool = False) -> str:
     """Mishchenko's tmd.lp.f (www.giss.nasa.gov/staff/mmishchenko/tmatrix/,
     not shipped) with its input lines set to params, its printed
     numbers widened to 16 digits, and its commented trace of the orders
@@ -751,8 +779,10 @@ def patch_reference(src: str, params: dict, mono: bool = False) -> str:
             if isinstance(v, int):
                 line = f"      {name}={v}"
             else:
-                line = f"      {name}={repr(float(v)).replace('e', 'D')}" \
-                    + ("" if "e" in repr(float(v)) else "D0")
+                # REAL*16 codes take Q constants, else a double rounds them
+                e = "Q" if quad else "D"
+                t = repr(float(v))
+                line = f"      {name}={t.replace('e', e)}" + ("" if "e" in t else e + "0")
         elif mono and s == "R1=0.89031D0*AXI":
             line = "         R1=0.9999999D0*AXI"
         elif mono and s == "R2=1.56538D0*AXI":
@@ -773,21 +803,29 @@ def patch_reference(src: str, params: dict, mono: bool = False) -> str:
     return "\n".join(out) + "\n"
 
 
-def run_reference(code_dir, params, mono=False, workdir=None):
+def run_reference(code_dir, params, mono=False, workdir=None, code="tmd"):
     """Build the patched reference code with gfortran and run it in a
-    fresh directory; returns its parsed output."""
+    fresh directory; returns its parsed output. code "tmd" is the
+    double-precision tmd.lp.f with lpd.f, "tmq" the extended-precision
+    (REAL*16) tmq.lp.f with lpq.f."""
     import subprocess
     import tempfile
     code_dir = pathlib.Path(code_dir)
-    work = pathlib.Path(workdir or tempfile.mkdtemp(prefix="tmd_"))
+    work = pathlib.Path(workdir or tempfile.mkdtemp(prefix=code + "_"))
     work.mkdir(parents=True, exist_ok=True)
-    src = (code_dir / "tmd.lp.f").read_text(errors="replace")
-    (work / "tmd.f").write_text(patch_reference(src, params, mono))
-    for f in ("lpd.f", "tmd.par.f"):
-        (work / f).write_text((code_dir / f).read_text(errors="replace"))
-    subprocess.run(["gfortran", "-O2", "-std=legacy", "-w", "-o", "tmd",
-                    "tmd.f", "lpd.f"], cwd=work, check=True)
-    subprocess.run(["./tmd"], cwd=work, check=True, capture_output=True)
+    lp = "lpd.f" if code == "tmd" else "lpq.f"
+    src = (code_dir / f"{code}.lp.f").read_text(errors="replace")
+    text = patch_reference(src, params, mono, quad=code == "tmq")
+    lptext = (code_dir / lp).read_text(errors="replace")
+    if code == "tmq":
+        text, lptext = quad_for_gfortran(text), quad_for_gfortran(lptext)
+    (work / f"{code}.f").write_text(text)
+    (work / lp).write_text(lptext)
+    (work / f"{code}.par.f").write_text(
+        (code_dir / f"{code}.par.f").read_text(errors="replace"))
+    subprocess.run(["gfortran", "-O2", "-std=legacy", "-w", "-o", code,
+                    f"{code}.f", lp], cwd=work, check=True)
+    subprocess.run([f"./{code}"], cwd=work, check=True, capture_output=True)
     runs = parse_reference((work / "test").read_text())
     _wide_coefficients(runs, (work / "tmatr.write").read_text())
     return runs
@@ -1382,24 +1420,6 @@ def report_backscatter(path_out, mr=1.05 + 0j, ddelt=1e-6, log=print):
     return rows
 
 
-if __name__ == "__main__":
-    import sys
-    part = sys.argv[1]
-    out = pathlib.Path(sys.argv[-1])
-    if part == "header":          # tmatrix.py header CODE_DIR OUT_DIR
-        check_header(sys.argv[2], out / "header.csv")
-    elif part == "book":          # tmatrix.py book BOOK_PDF CODE_DIR OUT_DIR
-        check_book(sys.argv[2], sys.argv[3], out / "book.csv")
-    elif part == "grid":          # tmatrix.py grid CODE_DIR OUT_DIR
-        check_grid(sys.argv[2], out / "grid.csv", out / "grid_coef.csv")
-    elif part == "spheres":       # tmatrix.py spheres OUT_DIR
-        check_spheres(out / "spheres.csv")
-    elif part == "identities":    # tmatrix.py identities OUT_DIR
-        check_identities(out / "identities.csv")
-    elif part == "backscatter":   # tmatrix.py backscatter OUT_DIR
-        report_backscatter(out / "backscatter.csv")
-    else:
-        raise SystemExit(f"unknown part {part}")
 
 
 def stability(eps, x_eq, mr, nmax, ng, equal="surface"):
@@ -1438,3 +1458,111 @@ def grid_stability(path_grid, log=print):
         log(r["m"], r["eps"], r["x"], r["stability"])
     _write(path_grid, rows)
     return rows
+
+
+# The extended-precision code calls IBM XL Fortran's specific REAL*16 and
+# COMPLEX*32 intrinsics, which gfortran does not have; these are their
+# generic equivalents of the same kind (the only other change to it).
+_QUAD_INTRINSICS = (
+    (r"\bQCONJG\b", "CONJG"), (r"\bQSQRT\b", "SQRT"), (r"\bQCOSH\b", "COSH"),
+    (r"\bQSINH\b", "SINH"), (r"\bQCOS\b", "COS"), (r"\bQSIN\b", "SIN"),
+    (r"\bQATAN\b", "ATAN"), (r"\bQARCOS\b", "ACOS"), (r"\bQABS\b", "ABS"),
+    (r"\bQIMAG\b", "AIMAG"), (r"\bQFLOAT\(([^()]*)\)", r"REAL(\1,16)"),
+    (r"\bQMAX1\b", "MAX"),
+    (r"Q10\.3\)", "E10.3)"),
+)
+
+
+def _qcmplx(line: str) -> str:
+    """QCMPLX(a, b) -> CMPLX(a, b, 16), arguments with parentheses."""
+    i = line.upper().find("QCMPLX(")
+    while i >= 0:
+        depth, j = 0, i + 6
+        while True:
+            depth += {"(": 1, ")": -1}.get(line[j], 0)
+            if depth == 0:
+                break
+            j += 1
+        line = line[:i] + "CMPLX(" + line[i + 7:j] + ",16)" + line[j + 1:]
+        i = line.upper().find("QCMPLX(")
+    return line
+
+
+def quad_for_gfortran(src: str) -> str:
+    """tmq.lp.f or lpq.f with the XL Fortran REAL*16 intrinsics renamed."""
+    import re
+    out = []
+    for line in src.splitlines():
+        if line[:1] in ("C", "c", "*", "!"):
+            out.append(line)
+            continue
+        for pat, rep in _QUAD_INTRINSICS:
+            line = re.sub(pat, rep, line, flags=re.IGNORECASE)
+        line = _qcmplx(line)
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+QUAD_CASES = (("1.53+0.008i", 0.5, 25.0), ("1.2+0.01i", 2.0, 30.0),
+              ("1.53+0.008i", 2.0, 25.0), ("1.1+0i", 3.0, 20.0),
+              ("1.53+0.008i", 2.0, 30.0), ("1.53+0.008i", 0.5, 30.0),
+              ("1.2+0.01i", 3.0, 20.0), ("1.53+0.008i", 3.0, 15.0),
+              ("1.05+0i", 2.0, 20.0), ("1.53+0.008i", 3.0, 10.0))
+
+
+def check_quad(quad_dir, double_dir, path_out, log=print):
+    """Section 171: the eight cases of section 170's check 3 that missed
+    and two that agreed, by the extended-precision code (its own orders,
+    DDELT 0.001), by the double-precision code and by the tool at the
+    extended-precision code's orders."""
+    rows = []
+    for m, eps, x in QUAD_CASES:
+        mr = complex(m.replace("i", "j"))
+        params = {"RAT": 0.5, "NDISTR": 4, "AXMAX": x, "NPNAX": 1, "B": 0.1,
+                  "NKMAX": -1, "EPS": eps, "NP": -1, "LAM": 2 * math.pi,
+                  "MRR": mr.real, "MRI": mr.imag, "DDELT": 0.001,
+                  "NPNA": 19, "NDGS": 2}
+        q = run_reference(quad_dir, params, mono=True, code="tmq")[0]
+        nm, ng, nt = _orders_from(q)[0]
+        row = {"m": m, "eps": eps, "x": x, "nmax": nm, "ng": ng, "ntilde": nt,
+               "quad_cext": f"{q['cext']:.12g}", "quad_csca": f"{q['csca']:.12g}",
+               "quad_g": f"{q['g']:.12g}"}
+        try:
+            d = run_reference(double_dir, params, mono=True)[0]
+            dn, dg, dt = _orders_from(d)[0]
+            row.update(double_nmax=dn, double_ng=dg, double_ntilde=dt,
+                       double_cext=f"{d['cext']:.12g}",
+                       double_csca=f"{d['csca']:.12g}", double_g=f"{d['g']:.12g}")
+        except Exception as e:     # the code may stop without converging
+            row.update(double_nmax=f"failed: {type(e).__name__}")
+        p = particle(eps, x, mr, nmax=nm, ng=ng, ntilde=nt)
+        c = expansion(p["d"], p["csca"], p["nt"])
+        row.update(tool_cext=f"{p['cext']:.12g}", tool_csca=f"{p['csca']:.12g}",
+                   tool_g=f"{c['alpha1'][1] / 3:.12g}")
+        for k in ("cext", "csca", "g"):
+            row[f"tool_rel_{k}"] = f"{float(row['tool_' + k]) / float(row['quad_' + k]) - 1:.3e}"
+        rows.append(row)
+        log(row)
+    _write(path_out, rows)
+    return rows
+
+if __name__ == "__main__":
+    import sys
+    part = sys.argv[1]
+    out = pathlib.Path(sys.argv[-1])
+    if part == "header":          # tmatrix.py header CODE_DIR OUT_DIR
+        check_header(sys.argv[2], out / "header.csv")
+    elif part == "book":          # tmatrix.py book BOOK_PDF CODE_DIR OUT_DIR
+        check_book(sys.argv[2], sys.argv[3], out / "book.csv")
+    elif part == "grid":          # tmatrix.py grid CODE_DIR OUT_DIR
+        check_grid(sys.argv[2], out / "grid.csv", out / "grid_coef.csv")
+    elif part == "spheres":       # tmatrix.py spheres OUT_DIR
+        check_spheres(out / "spheres.csv")
+    elif part == "identities":    # tmatrix.py identities OUT_DIR
+        check_identities(out / "identities.csv")
+    elif part == "quad":          # tmatrix.py quad TMQ_DIR TMD_DIR OUT_DIR
+        check_quad(sys.argv[2], sys.argv[3], out / "quad.csv")
+    elif part == "backscatter":   # tmatrix.py backscatter OUT_DIR
+        report_backscatter(out / "backscatter.csv")
+    else:
+        raise SystemExit(f"unknown part {part}")

@@ -125,24 +125,25 @@ def _grid_dev(r):
 
 
 def test_check_3_grid_as_recorded():
-    """Not met as set (99 percent within 1e-6, all within 1e-4); the
-    misses are where the stability probe shows rounding decides."""
+    """Not met as set (99 percent within 1e-6, all within 1e-4); with the
+    points of section 171, the misses are where the stability probe is
+    large and the codes differ by at most half of it."""
     all_rows = _rows("grid.csv")
     rows = [r for r in all_rows if r["status"] == "ok"]
     assert len(all_rows) == 180 and len(rows) == 171
     agree = [r for r in rows if _grid_dev(r) <= 1e-6]
     off = [r for r in rows if _grid_dev(r) > 1e-6]
-    assert len(agree) == 162
-    assert sum(_grid_dev(r) <= 1e-4 for r in rows) == 167
+    assert len(agree) == 164
+    assert sum(_grid_dev(r) <= 1e-4 for r in rows) == 170
     assert max(float(r["stability"]) for r in agree) <= 1.6e-4
     small = [r for r in off if float(r["x"]) == 0.5]
     assert len(small) == 1 and _grid_dev(small[0]) <= 1.3e-6
     for r in off:
         if r not in small:
-            assert float(r["stability"]) >= 2e-5
-            assert _grid_dev(r) <= 1.6 * float(r["stability"])
-    s = _section()
-    assert "162 of the 171 (94.7 percent)" in s and "167 within 1e-4" in s
+            assert float(r["stability"]) >= 1e-5
+            assert _grid_dev(r) <= 0.5 * float(r["stability"])
+    s = _section171()
+    assert "now 164 of 171 within 1e-6 and 170 within 1e-4" in s
 
 
 def test_check_3_the_tool_gives_the_code_values(tm):
@@ -241,3 +242,45 @@ def test_f34_sign_is_the_package_mie_for_a_sphere(tm):
     s = mie.sphere(4.0, complex(1.2, -0.01), np.cos(np.radians(angles)))
     ref = mie.mueller(s["s1"], s["s2"])
     assert np.allclose(m.f34, ref["f34"] / ref["f11"], atol=1e-6)
+
+
+# -- section 171: the quadrature and the extended-precision code ---------------
+
+@pytest.mark.parametrize("n", [24, 150, 400])
+def test_gauss_legendre_is_exact_for_polynomials(tm, n):
+    """The points and weights integrate x^k exactly up to k = 2n - 1, and
+    hold the weights to rounding where NumPy's leggauss does not."""
+    x, w = tm.gauss_legendre(n)
+    assert np.all(np.diff(x) > 0) and np.allclose(x, -x[::-1], atol=1e-15)
+    for k in (0, 2, 10, 2 * n - 2):
+        exact = 2 / (k + 1)
+        assert abs(np.sum(w * x ** k) - exact) <= 1e-14 * (n / 24) * exact + 1e-15
+    if n == 150:
+        # the weights as the inverse of (1 - x^2) P_n'(x)^2 / 2 at the
+        # points, recomputed in a long recurrence of Python floats
+        i = 70
+        xi = float(x[i])
+        p0, p1 = 1.0, xi
+        for j in range(2, n + 1):
+            p0, p1 = p1, ((2 * j - 1) * xi * p1 - (j - 1) * p0) / j
+        dp = n * (xi * p1 - p0) / (xi * xi - 1)
+        assert w[i] == pytest.approx(2 / ((1 - xi * xi) * dp * dp), rel=1e-13)
+
+
+def test_section_171_quad():
+    """The ten cases against the extended-precision code, as recorded."""
+    rows = _rows("quad.csv")
+    assert len(rows) == 10
+    rel = {(r["m"], r["eps"], r["x"]): max(abs(float(r[f"tool_rel_{k}"]))
+                                           for k in ("cext", "csca", "g"))
+           for r in rows}
+    within = sum(v <= 1e-4 for v in rel.values())
+    s = _section171()
+    assert f"{within} of the ten" in s
+    for r in rows:
+        assert abs(float(r["tool_rel_csca"])) <= 4e-3
+
+
+def _section171():
+    text = (ROOT / "DECISIONS.md").read_text()
+    return " ".join(text.split("## 171. ")[1].split("\n## ")[0].split())
