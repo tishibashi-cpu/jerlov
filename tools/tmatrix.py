@@ -730,7 +730,8 @@ _INPUTS = ("RAT", "NDISTR", "AXMAX", "NPNAX", "B", "GAM", "NKMAX", "EPS",
            "NP", "LAM", "MRR", "MRI", "DDELT", "NPNA", "NDGS")
 
 
-def patch_reference(src: str, params: dict, mono: bool = False) -> str:
+def patch_reference(src: str, params: dict, mono: bool = False,
+                    quad: bool = False) -> str:
     """Mishchenko's tmd.lp.f (www.giss.nasa.gov/staff/mmishchenko/tmatrix/,
     not shipped) with its input lines set to params, its printed
     numbers widened to 16 digits, and its commented trace of the orders
@@ -751,8 +752,10 @@ def patch_reference(src: str, params: dict, mono: bool = False) -> str:
             if isinstance(v, int):
                 line = f"      {name}={v}"
             else:
-                line = f"      {name}={repr(float(v)).replace('e', 'D')}" \
-                    + ("" if "e" in repr(float(v)) else "D0")
+                # REAL*16 codes take Q constants, else a double rounds them
+                e = "Q" if quad else "D"
+                t = repr(float(v))
+                line = f"      {name}={t.replace('e', e)}" + ("" if "e" in t else e + "0")
         elif mono and s == "R1=0.89031D0*AXI":
             line = "         R1=0.9999999D0*AXI"
         elif mono and s == "R2=1.56538D0*AXI":
@@ -773,21 +776,29 @@ def patch_reference(src: str, params: dict, mono: bool = False) -> str:
     return "\n".join(out) + "\n"
 
 
-def run_reference(code_dir, params, mono=False, workdir=None):
+def run_reference(code_dir, params, mono=False, workdir=None, code="tmd"):
     """Build the patched reference code with gfortran and run it in a
-    fresh directory; returns its parsed output."""
+    fresh directory; returns its parsed output. code "tmd" is the
+    double-precision tmd.lp.f with lpd.f, "tmq" the extended-precision
+    (REAL*16) tmq.lp.f with lpq.f."""
     import subprocess
     import tempfile
     code_dir = pathlib.Path(code_dir)
-    work = pathlib.Path(workdir or tempfile.mkdtemp(prefix="tmd_"))
+    work = pathlib.Path(workdir or tempfile.mkdtemp(prefix=code + "_"))
     work.mkdir(parents=True, exist_ok=True)
-    src = (code_dir / "tmd.lp.f").read_text(errors="replace")
-    (work / "tmd.f").write_text(patch_reference(src, params, mono))
-    for f in ("lpd.f", "tmd.par.f"):
-        (work / f).write_text((code_dir / f).read_text(errors="replace"))
-    subprocess.run(["gfortran", "-O2", "-std=legacy", "-w", "-o", "tmd",
-                    "tmd.f", "lpd.f"], cwd=work, check=True)
-    subprocess.run(["./tmd"], cwd=work, check=True, capture_output=True)
+    lp = "lpd.f" if code == "tmd" else "lpq.f"
+    src = (code_dir / f"{code}.lp.f").read_text(errors="replace")
+    text = patch_reference(src, params, mono, quad=code == "tmq")
+    lptext = (code_dir / lp).read_text(errors="replace")
+    if code == "tmq":
+        text, lptext = quad_for_gfortran(text), quad_for_gfortran(lptext)
+    (work / f"{code}.f").write_text(text)
+    (work / lp).write_text(lptext)
+    (work / f"{code}.par.f").write_text(
+        (code_dir / f"{code}.par.f").read_text(errors="replace"))
+    subprocess.run(["gfortran", "-O2", "-std=legacy", "-w", "-o", code,
+                    f"{code}.f", lp], cwd=work, check=True)
+    subprocess.run([f"./{code}"], cwd=work, check=True, capture_output=True)
     runs = parse_reference((work / "test").read_text())
     _wide_coefficients(runs, (work / "tmatr.write").read_text())
     return runs
@@ -1438,3 +1449,46 @@ def grid_stability(path_grid, log=print):
         log(r["m"], r["eps"], r["x"], r["stability"])
     _write(path_grid, rows)
     return rows
+
+
+# The extended-precision code calls IBM XL Fortran's specific REAL*16 and
+# COMPLEX*32 intrinsics, which gfortran does not have; these are their
+# generic equivalents of the same kind (the only other change to it).
+_QUAD_INTRINSICS = (
+    (r"\bQCONJG\b", "CONJG"), (r"\bQSQRT\b", "SQRT"), (r"\bQCOSH\b", "COSH"),
+    (r"\bQSINH\b", "SINH"), (r"\bQCOS\b", "COS"), (r"\bQSIN\b", "SIN"),
+    (r"\bQATAN\b", "ATAN"), (r"\bQARCOS\b", "ACOS"), (r"\bQABS\b", "ABS"),
+    (r"\bQIMAG\b", "AIMAG"), (r"\bQFLOAT\(([^()]*)\)", r"REAL(\1,16)"),
+    (r"\bQMAX1\b", "MAX"),
+    (r"Q10\.3\)", "E10.3)"),
+)
+
+
+def _qcmplx(line: str) -> str:
+    """QCMPLX(a, b) -> CMPLX(a, b, 16), arguments with parentheses."""
+    i = line.upper().find("QCMPLX(")
+    while i >= 0:
+        depth, j = 0, i + 6
+        while True:
+            depth += {"(": 1, ")": -1}.get(line[j], 0)
+            if depth == 0:
+                break
+            j += 1
+        line = line[:i] + "CMPLX(" + line[i + 7:j] + ",16)" + line[j + 1:]
+        i = line.upper().find("QCMPLX(")
+    return line
+
+
+def quad_for_gfortran(src: str) -> str:
+    """tmq.lp.f or lpq.f with the XL Fortran REAL*16 intrinsics renamed."""
+    import re
+    out = []
+    for line in src.splitlines():
+        if line[:1] in ("C", "c", "*", "!"):
+            out.append(line)
+            continue
+        for pat, rep in _QUAD_INTRINSICS:
+            line = re.sub(pat, rep, line, flags=re.IGNORECASE)
+        line = _qcmplx(line)
+        out.append(line)
+    return "\n".join(out) + "\n"
