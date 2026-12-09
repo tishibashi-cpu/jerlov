@@ -13218,3 +13218,57 @@ note in DATA.md on the sources and the reading of the tables; tests in
 A patch release, 1.43.1: tools and data only, no public name, and no
 shipped value changes. Its commits and pull request are by Claude, at
 the user's word (2026-12-09).
+
+### Addendum to the plan (2026-12-09, after a first comparison, before the checks were run)
+
+While the tool was written, it was run against the built code's two
+header cases with its own convergence procedure, and against `tools/mie.py`
+for spheres; that first comparison changes how checks 1 to 3 are posed.
+
+- **The orders.** DDELT = 0.001 sets the accuracy of the expansion
+  coefficients to about 1e-3 (the book's section 5.11.1), so two
+  correct codes that choose n_max, n~_max or the surface points
+  differently differ in the fifth decimal. With its own convergence
+  the tool met the header's C_ext and C_sca within 2e-5 relative but
+  its coefficients differed by up to 3.4e-4. To compare at the printed
+  digits, the code's own choice per size is used: its main program
+  carries a commented `PRINT 6070` of the size index, n_max, n~_max and
+  its number of Gauss points on half the range; checks 1 to 3 turn it
+  on (with the widened prints, the only changes to the code, made by
+  `patch_reference` in the tool) and pass those orders to the tool,
+  with 2 x NGAUSS points over [-1, 1]. The tool's own procedure stays
+  the book's (Eqs. 5.266 to 5.269); its results are reported beside
+  the code's, with no criterion.
+- **Read from the code.** To know what to pass, the code's main program
+  was read where it chooses the orders and sums the cross sections
+  (from `DO 500 INK=1,NK` to `CALL GSP`): it raises n_max from x_v +
+  4.05 x_v^(1/3) (x_v of the volume-equivalent radius), compares the
+  full sums over n of the m = 0 block, takes n~_max from the size of
+  single terms, raises the Gauss points one at a time, sums C_sca over
+  n, n' and m up to n~_max and C_ext over n up to n_max and m up to
+  n~_max. The tool sums the cross sections the same way, which the
+  book's Eqs. (5.107) and (5.141) leave open (they are infinite sums);
+  with these sums alpha_1 at s = 0 is one. Nothing else was read; no
+  code was copied.
+- **A slip found by the first comparison.** The first Clebsch-Gordan
+  routine lost the downward half of the recursion when asked for fewer
+  orders than n + n1; it was fixed before any check (the identity
+  pi sum D = C_sca of the averaging then holds to 1e-15).
+- **The sign of F34.** For spheres the book's b2 (Table 5.2, positive at
+  10 degrees) is the negative of `tools/mie.py`'s F34 = Im(S2 S1*), the
+  two sources' conventions for the time factor and the refractive
+  index (m = n + ik against n - ik). Check 4 compares b2 with
+  -Im(S2 S1*). The package's Mie functions follow `tools/mie.py`; the
+  `ScatteringMatrix` the tool builds follows them too (F34 = -b2 / a1),
+  so that a sphere gives the package's matrix. Which sign the package's
+  Stokes V needs is not settled here: neither measured matrix in the
+  package has an F34 (Voss and Fry did not measure it; Kokhanovsky's
+  fit sets it to zero).
+- **Check 5's equality** C_ext = C_sca with no absorption is posed on
+  sums over the same orders (all n, n', m up to n_max); with C_ext to
+  n_max and C_sca to n~_max they differ by the truncation, which is
+  reported.
+- **Check 3's grid** stores, per case, the cross sections, the mean
+  cosine and the expansion coefficients of both, and F of both every
+  10 degrees, with the largest difference over every degree; storing F
+  at every degree for both would make the data some 8 MB.
