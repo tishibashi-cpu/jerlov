@@ -186,7 +186,7 @@ def test_check_5_identities_stored():
         assert abs(float(r["normalisation_minus_1"])) <= 1e-6
         assert abs(float(r["mean_cosine_minus_alpha1_1_over_3"])) <= 1e-6
         assert float(r["at_0"]) <= 1e-8 and float(r["at_180"]) <= 1e-8
-        assert float(r["ineq_4_89_margin"]) <= 0
+        assert float(r["ineq_4_89_margin"]) <= 1e-12   # alpha_1^0 = 1 to rounding
         assert float(r["ineq_4_90_margin"]) < 0
 
 
