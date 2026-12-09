@@ -13353,3 +13353,74 @@ a/b = 3 did not converge from x_v = 10. For these shapes and sizes,
 shape alone moves the share by up to about half near x_v = 2 and by a
 tenth or less from x_v = 10; nothing here says what ocean particles do,
 whose shapes and sizes, mostly beyond x = 20, the tool does not reach.
+
+## 171. The extended-precision reference, and why the tool's double precision fails first (1.43.2): the plan
+
+Section 170's check 3 missed for nine cases, and its result put eight of
+them down to rounding in an ill-conditioned inversion that leaves "those
+numbers unreliable from either code". The user asked, on 2026-12-09, to
+go on in the order proposed then: first build Mishchenko's
+extended-precision code to learn the right values of those cases, then
+give the tool more precision, then decide about larger particles.
+
+### What was done before this plan (2026-12-09)
+
+- **The extended-precision code built.** `tmq.lp.f`, `lpq.f` and
+  `tmq.par.f` from the same page (REAL*16; same terms) call IBM XL
+  Fortran's specific quad intrinsics (QCONJG, QSQRT, QFLOAT, QCMPLX,
+  QMAX1 and others) and a Q edit descriptor, which gfortran lacks;
+  `quad_for_gfortran` in the tool renames them to the generic intrinsics
+  of the same kind, the only change besides `patch_reference`'s. Built
+  so, it reproduces the numbers printed at its own head (C_ext 6.20059,
+  C_sca 6.08811, albedo 0.981861, mean cosine 0.795853).
+- **The eight cases and two stable controls** were run with it at the
+  orders its own convergence chooses (the same n_max as the
+  double-precision code). Against its C_sca, the double-precision code
+  is off by 5e-7 to 8e-4 and the tool by 2.1e-5 to 12.5 percent; in the
+  two controls all three agree within 1e-8. **Section 170 was wrong to
+  call both codes unreliable there: the double-precision code stays
+  close; the tool is what fails.** This section corrects it (section
+  170 is not edited).
+- **Probes of the tool (m = 1.53 + 0.008i, a/b = 3, x = 15, the worst
+  case).** Inverting the tool's float64 Q and RgQ at 40 digits (mpmath)
+  changes nothing: the error is in Q, not in its inversion. The
+  spherical Bessel functions agree with mpmath within 2.4e-14 and
+  computing the angular functions at 40 digits changes C_sca by under
+  2 percent of the error. Dumping the code's Q and RgQ (a write added
+  for this diagnosis only, not used as data): RgQ agrees within 6.6e-11
+  in every block; Q agrees except in the elements that carry the
+  Hankel function at large n in the blocks m = 0 and 1, where the
+  condition number of the tool's Q is 8 to 85 times the code's. One
+  such element evaluated at 50 digits from the book's Eqs. (5.196) to
+  (5.199) is within 1.6 percent of the tool's value and far from the
+  code's, so the code's Q is not the book's term for term there, yet
+  its T is the better. Why is not known.
+- To learn this, the code's routines that build Q (TMATR, VARY) and
+  invert it (TT) were read; nothing was copied.
+
+### The plan
+
+1. **The reference data.** The ten cases with the extended-precision
+   code, stored in `examples/data/tmatrix/quad.csv` beside the
+   double-precision code and the tool; a test that the build reproduces
+   the code's printed header.
+2. **Find the source.** Compare the tool's and the code's Q block by
+   block against a high-precision evaluation (mpmath, a tools-only
+   dependency for this check) of the same quantity, to establish which
+   convention or arrangement the code uses for the Hankel elements and
+   whether it is an exact rewriting of the book's terms. Read further
+   in the code only where the book is silent, and say so.
+3. **Fix the tool if the cause is found**, from the book's formulas or
+   an equivalent stated and derived here; then the tool must agree with
+   the extended-precision code in the ten cases within 1e-4 relative in
+   C_ext, C_sca and the mean cosine, and every check of section 170 must
+   still pass at its stored values (checks 1, 2, 4, 5 unchanged; check 3
+   rerun and reported).
+4. **If no cause is found**, the tool gains an option to build Q in
+   higher precision (mpmath), and the same 1e-4 criterion applies; its
+   cost is reported.
+5. Extended precision for larger particles, and whether to go beyond
+   the EBCM, stay for a later section, as proposed.
+
+A patch release, 1.43.2: tools and data only, no shipped value changes.
+The default author.
