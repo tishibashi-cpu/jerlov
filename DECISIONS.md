@@ -13424,3 +13424,80 @@ give the tool more precision, then decide about larger particles.
 
 A patch release, 1.43.2: tools and data only, no shipped value changes.
 The default author.
+
+### Result (1.43.2)
+
+**The cause.** The tool took its surface points from NumPy's
+`polynomial.legendre.leggauss`, whose points are right to one unit in
+the last place but whose weights are right only to about 1.4e-11
+relative at 150 points and 5.7e-10 at 400. In the blocks m = 0 and 1 the
+Hankel terms of Q at large n are sums of values near 1e24 that cancel to
+near 1e7; an error of 1e-11 in the weights moves them by order one, and
+Q's condition number near 1e12 does the rest. Found in this order, each
+step a probe, not a check:
+
+- the tool's Q and RgQ inverted at 40 digits: no change (the inversion
+  is not the cause);
+- the code's Bessel arrays (a write added for the diagnosis only) against
+  the tool's: within 2.3e-12; its angular functions (VIG) follow Eqs.
+  (B.22) and (B.26) as the tool does;
+- the tool's whole T matrix at 40 digits (mpmath; a first version had
+  dropped a factor j_n'(k2 r) from the second term of J12 and h_n(k1 r)
+  from that of J21, found when it disagreed with the tool in a stable
+  case, and fixed): C_sca over n~_max 1962.10, C_ext 1527.07 with the
+  float64 points, against the extended-precision code's 1248.98442 and
+  1509.97062; with the points and weights computed at 40 digits,
+  1248.98442 and 1509.97062, every digit printed. The book's terms are
+  right; the discretisation is that sensitive to the weights.
+- the float64 tool with the 40-digit points rounded to float64: 1249.24
+  and 1249.02 at 138 and 150 points, against the extended-precision
+  code's 1249.07 once converged further (DDELT 1e-5; at 1e-4 the
+  double-precision code no longer converges).
+
+The plan's remark that "the code's Q is not the book's term for term"
+is withdrawn: with accurate weights the tool's book terms reproduce the
+extended-precision code, so the differing large-n Hankel elements show
+no different formula. Why the double-precision code's own elements
+differ from the 50-digit value there was not pursued.
+
+**The fix.** `gauss_legendre`: points by Newton's method on the
+three-term recurrence of P_n and weights 2 / ((1 - x^2) P_n'(x)^2), in
+float64; against 40-digit values, the weights within 1.1e-14 at 24
+points, 8.9e-14 at 150 and 1.9e-12 at 400. The T matrix uses them;
+the size and angle quadratures keep NumPy's, which no cancellation of
+this kind touches. Written from the standard construction; the code's
+own GAUSS routine was not read.
+
+**Plan item 1.** `examples/data/tmatrix/quad.csv`: the ten cases by the
+extended-precision code at its own orders, by the double-precision code
+at its own, and by the tool at the extended-precision code's.
+
+**Plan item 3, not met as set (8 of the ten within 1e-4).** In C_ext,
+C_sca and the mean cosine the tool agrees with the extended-precision
+code within 1e-4 relative in 8 of the ten cases (within 3e-6 in all
+eight); it misses in m = 1.53 + 0.008i, a/b = 3, x = 15 (1.3e-4 in C_sca)
+and a/b = 0.5, x = 30 (3.5e-3). With the weights at 40 digits rounded
+to float64 the two stay (2.0e-4 and 2.6e-3), so what is left is double
+precision; the double-precision code at its own orders is 6.3e-5 and
+8.2e-4 off the same values. Section 170's checks, rerun with the new
+points: checks 1, 2, 4 and 5 unchanged in outcome (header and book
+values move by at most 4.9e-5 and 3.1e-9 relative and stay within 0.498
+and 0.499 units; spheres and identities by 2.4e-15; the backscatter
+report by 9.1e-8); check 3, still not met as set, now 164 of 171 within
+1e-6 and 170 within 1e-4 (162 and 167 before). The seven beyond 1e-6
+are the smallest case's mean cosine (5e-8 absolute) and six where the
+stability probe is 1.1e-5 to 3.7e-2 and the two codes differ by at most
+half of it. Its own convergence refuses five cases and elsewhere is
+within 1.6e-4 of the code in C_ext and 1.3e-3 in the mean cosine.
+
+**Plan item 4** was not needed: the cause was found. Higher precision in
+the tool would help only together with points and weights at that
+precision, which the 40-digit probe shows; it remains the way past
+double precision (NEXT_STEPS.md), at a few minutes per particle with
+mpmath.
+
+**Correction to section 170.** Its check 3 put the eight misses down to
+rounding that "decides the result: those numbers are unreliable from
+either code". The double-precision code was within 5e-7 to 8e-4 of the
+extended-precision code there; the tool's error came from NumPy's
+weights. Section 170 stands as written; this corrects it.

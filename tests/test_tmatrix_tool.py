@@ -125,24 +125,25 @@ def _grid_dev(r):
 
 
 def test_check_3_grid_as_recorded():
-    """Not met as set (99 percent within 1e-6, all within 1e-4); the
-    misses are where the stability probe shows rounding decides."""
+    """Not met as set (99 percent within 1e-6, all within 1e-4); with the
+    points of section 171, the misses are where the stability probe is
+    large and the codes differ by at most half of it."""
     all_rows = _rows("grid.csv")
     rows = [r for r in all_rows if r["status"] == "ok"]
     assert len(all_rows) == 180 and len(rows) == 171
     agree = [r for r in rows if _grid_dev(r) <= 1e-6]
     off = [r for r in rows if _grid_dev(r) > 1e-6]
-    assert len(agree) == 162
-    assert sum(_grid_dev(r) <= 1e-4 for r in rows) == 167
+    assert len(agree) == 164
+    assert sum(_grid_dev(r) <= 1e-4 for r in rows) == 170
     assert max(float(r["stability"]) for r in agree) <= 1.6e-4
     small = [r for r in off if float(r["x"]) == 0.5]
     assert len(small) == 1 and _grid_dev(small[0]) <= 1.3e-6
     for r in off:
         if r not in small:
-            assert float(r["stability"]) >= 2e-5
-            assert _grid_dev(r) <= 1.6 * float(r["stability"])
-    s = _section()
-    assert "162 of the 171 (94.7 percent)" in s and "167 within 1e-4" in s
+            assert float(r["stability"]) >= 1e-5
+            assert _grid_dev(r) <= 0.5 * float(r["stability"])
+    s = _section171()
+    assert "now 164 of 171 within 1e-6 and 170 within 1e-4" in s
 
 
 def test_check_3_the_tool_gives_the_code_values(tm):

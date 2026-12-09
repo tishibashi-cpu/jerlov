@@ -4,6 +4,34 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.43.2 — 2026-12-09
+
+Why the T-matrix tool failed before Mishchenko's own double-precision
+code did, found and fixed (DECISIONS.md section 171). Tools and data
+only; no shipped value changed.
+
+**Fixed, in tools.** `tools/tmatrix.py` took its surface quadrature from
+NumPy's `leggauss`, whose weights are accurate only to about 1e-11 at
+150 points. For large, flat or long spheroids the Hankel terms of the
+EBCM cancel so strongly that this decided the result: at a/b = 3 and
+x = 15 the tool's scattering cross section was 12.5 percent off. It now
+computes the points and weights itself by Newton's method (within 1e-13
+at 150 points). Stable cases move by 5e-5 at most; every earlier check
+keeps its outcome.
+
+**Checks.** Mishchenko's extended-precision code, built here (its IBM
+quad intrinsics renamed for gfortran), as the reference for the ten
+hardest cases: the tool now agrees within 3e-6 in eight and within
+1.3e-4 and 3.5e-3 in the two at the limit of double precision, where
+the double-precision code is 6e-5 and 8e-4 off. Single spheroids against
+the double-precision code: 164 of 171 within 1e-6 (162 before). With
+the points and every step at 40 digits the tool reproduces the
+extended-precision code to every printed digit.
+
+**Corrected.** 1.43.1 said that in the hardest cases neither code could
+be trusted; the double-precision code was close, and it was the tool
+that failed.
+
 ## 1.43.1 — 2026-12-09
 
 Randomly oriented spheroids by the T-matrix method, in tools
