@@ -738,7 +738,7 @@ def patch_reference(src: str, params: dict, mono: bool = False) -> str:
     for one size as the book's section 5.11.6 says. Nothing else of the
     code is changed."""
     lines = src.splitlines()
-    start = next(i for i, l in enumerate(lines) if l.startswith("C   New release"))
+    start = next(i for i, ln in enumerate(lines) if ln.startswith("C   New release"))
     lines = lines[start:]
     out = []
     for line in lines:
