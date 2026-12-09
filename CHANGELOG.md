@@ -4,6 +4,42 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.43.1 — 2026-12-09
+
+Randomly oriented spheroids by the T-matrix method, in tools
+(DECISIONS.md section 170). The package does not change; no shipped
+value changed.
+
+**New, in tools.** `tools/tmatrix.py`, written from the formulas of
+Mishchenko, Travis and Lacis (2002), *Scattering, Absorption, and
+Emission of Light by Small Particles*: the T matrix of a spheroid by the
+extended boundary condition method, the analytical average over
+orientations (cross sections, expansion coefficients and the six
+elements of the scattering matrix), sums over sizes, and a
+`ScatteringMatrix` built from the result. It works in double precision,
+so it reaches size parameters of a few tens for moderate shapes and
+fewer for flatter or longer ones. Whether the package takes spheroids
+is left to a later release.
+
+**Checks.** Mishchenko's code for randomly oriented, rotationally
+symmetric particles was built here as a reference, not shipped. The two
+cases printed at its head: all 800 values to their printed digits. The
+book's Tables 5.1, 5.2, 5.8 and 5.9 (spheres and spheroids): all 604
+values to their printed digits. Single spheroids against the built
+code, 171 cases: 162 within 1e-6; the nine others are at the limits of
+double precision, where changing the quadrature slightly moves either
+code's result by as much as the two differ, and those numbers are
+unreliable from both. Spheres against `tools/mie.py`: within 7e-9.
+
+**Found.** The book's spheroid tables need a convergence accuracy of
+1e-5 or finer; at the 1e-3 the code recommends, it is up to 23 units
+off in the fifth decimal (DATA.md section 59). The book's sign of the
+F34 element is the opposite of `tools/mie.py`'s and the package's Mie
+functions'; which one the package's Stokes V needs is not settled
+(NEXT_STEPS.md). For refractive index 1.05, randomly oriented spheroids
+scatter 0.90 to 1.47 times the backward share of the sphere of the same
+volume, by size and shape. The data are in `examples/data/tmatrix/`.
+
 ## 1.43.0 — 2026-12-05
 
 Mie scattering in the package (DECISIONS.md section 169), and the Monte

@@ -13082,3 +13082,274 @@ very direction where their resonances and glory concentrate. Real
 particles are neither spheres nor without absorption; their departure
 from spheres is a candidate in NEXT_STEPS.md (the user added it on
 2026-12-05).
+
+## 170. Spheroids in tools: `tools/tmatrix.py` (1.43.1): the plan
+
+Section 169 put Mie theory in the package and found that the back of
+wide Junge laws of large non-absorbing spheres does not converge, because
+the spheres' resonances and glory sit in narrow peaks in size; real
+particles are not spheres. NEXT_STEPS.md (the user added it on
+2026-12-05) puts the scattering of non-spherical particles next, with
+randomly oriented spheroids by the T-matrix method as the first
+candidate. Shown three ways (a tool first, a public function at once, a
+report from the literature only), the user chose on 2026-12-09 the tool
+first, as with Mie theory (1.42.1, section 167). The package does not
+change; whether it takes spheroids is decided later, in a section of its
+own.
+
+### The sources
+
+- M. I. Mishchenko, L. D. Travis and A. A. Lacis (2002), *Scattering,
+  Absorption, and Emission of Light by Small Particles*, Cambridge
+  University Press, which its first author makes free to read at
+  www.giss.nasa.gov/staff/mmishchenko/books/ (`book_2.pdf`, read here;
+  not shipped). Chapter 5 gives the T-matrix method for rotationally
+  symmetric particles by the extended boundary condition method (EBCM,
+  section 5.8), the analytical average over orientations (sections 5.4
+  to 5.6, after Mishchenko 1991, J. Opt. Soc. Am. A 8, 871), the
+  expansion of the scattering matrix in generalised spherical functions
+  (section 4.11) and the code's practice (section 5.11), with benchmark
+  tables.
+- Mishchenko's double-precision code for randomly oriented, rotationally
+  symmetric particles, `tmd.lp.f` with `lpd.f` and `tmd.par.f` (last
+  update 08/06/2005), from www.giss.nasa.gov/staff/mmishchenko/tmatrix/.
+  Its header says it "can be used without limitations in any
+  not-for-profit scientific research". It is built here with gfortran
+  13.3 as a reference to compare against, the way OSOAA was (section
+  86); it is not copied, translated or shipped. Its outputs, and the
+  numbers printed in its header, are data for the checks.
+
+### The tool
+
+`tools/tmatrix.py`, written from the book's formulas, not from the code:
+
+- One spheroid with semi-axes a (horizontal) and b (along the axis of
+  rotation), given by the axis ratio a/b (above 1 oblate, below 1
+  prolate) and the radius of the sphere of equal volume or of equal
+  surface, the wavelength in the medium and the relative refractive
+  index m = n + ik with k >= 0 for absorption (the book's sign): the
+  T matrix in the particle's frame, block by block in m, by the EBCM
+  (Eqs. 5.180 to 5.209 and 5.265), with the spherical Bessel functions
+  as in section 5.11.1, Gauss quadrature over the surface, and the
+  book's convergence procedure (Eqs. 5.266 to 5.269, the accuracy DDELT
+  and the multiplier NDGS as arguments). The inversion is LAPACK's LU
+  with partial pivoting through NumPy, in double precision.
+- Random orientation by the analytical average: the extinction and
+  scattering cross sections (Eqs. 5.107, 5.141), the expansion
+  coefficients alpha_1 to alpha_4 and beta_1, beta_2 (Eqs. 5.122 to
+  5.137 and 4.109 to 4.114) with Clebsch-Gordan coefficients (Appendix
+  D), and the normalised scattering matrix F11, F22, F33, F44, F12, F34
+  at any angles (Eqs. 4.75 to 4.80).
+- Averaging over sizes as in Eqs. (5.272) to (5.275): over radii and
+  weights the caller gives, and, for the checks, over the power law of
+  Hansen and Travis (Eq. 5.244, given r_eff and v_eff) on Gauss points.
+- A `jerlov.ScatteringMatrix` from the result, as `tools/mie.py` builds
+  one, so that the package's Monte Carlo can take a spheroid's matrix.
+
+Its reach is the code's in double precision: the book's Table 5.6 gives,
+for m = 1.311, surface-equivalent size parameters up to about 38 for
+a/b = 2 with LU factorisation, fewer for flatter shapes. Ocean particles
+of a few micrometres at visible wavelengths are beyond that; what the
+tool can reach is recorded, not stretched.
+
+### Checks, set now
+
+1. **The code's header.** `tmd.lp.f` prints, as "produced by the code
+   in its current setting", two cases: oblate spheroids a/b = 2, m =
+   1.53 + 0.008i, wavelength 0.5, the power law with r_eff = 1.0 and
+   0.5 (v_eff 0.1, surface-equivalent radii) on 7 and 4 Gauss points:
+   C_ext, C_sca, the albedo and the mean cosine (six digits), the
+   expansion coefficients (five decimals) and F at every 10 degrees
+   (four decimals). With the same size quadrature and DDELT = 0.001,
+   the tool agrees within one unit of the last printed digit in at
+   least 99 percent of the values and within five units in all.
+2. **The book's tables.** Tables 5.8 and 5.9 (oblate spheroids a/b =
+   1.8, m = 1.53 + 0.008i, wavelength 0.63 micrometre, the power law
+   with r_eff = 0.6 and v_eff = 0.2, 500 Gauss points; the text's C_ext,
+   C_sca, albedo, mean cosine, r1 and r2, "accurate to within +-1 in the
+   last decimals given"), read from the page images into
+   `examples/data/tmatrix/`: within one unit of the last printed digit
+   in at least 99 percent of the values and within five units in all.
+   Tables 5.1 and 5.2 (the same law of spheres, the book's Mie code) are
+   checked the same way with the tool at a/b = 1.000001 (the book's own
+   advice for spheres) and with `tools/mie.py`.
+3. **The built code, one spheroid in random orientation.** A grid of
+   refractive indices that include ocean particles (1.05, 1.10, 1.20 +
+   0.01i and 1.53 + 0.008i), axis ratios 0.5, 0.67, 1.5, 2 and 3, and
+   surface-equivalent size parameters from 0.5 up to where the built
+   code converges, at most 30. The code's printed precision is too short
+   for this check, so its print statements are widened (the only change
+   to it, recorded with the data). With the code's own n_max and number
+   of surface points passed to the tool, C_ext, C_sca and the mean
+   cosine within 1e-6 relative, and the expansion coefficients and F at
+   every degree within 1e-6 of F11(0), in at least 99 percent of the
+   values and within 1e-4 in all. With the tool's own convergence, the
+   same quantities are reported with no criterion.
+4. **Spheres.** At a/b = 1.000001 the tool agrees with `tools/mie.py`
+   (C_ext, C_sca and the mean cosine within 1e-6 relative, F within
+   1e-6 of F11(0)) for m = 1.05, 1.20 + 0.01i and 1.53 + 0.008i and x
+   from 0.5 to 30.
+5. **Identities.** With no absorption C_ext = C_sca within 1e-6
+   relative; the phase function integrates to one within 1e-6 and its
+   mean cosine is alpha_1(1) / 3; F12 = F34 = 0 and F22 = F33 at 0
+   degrees and F12 = F34 = 0 and F33 = -F22 at 180 degrees within 1e-8
+   of F11; the inequalities of van der Mee and Hovenier (1990) on the
+   expansion coefficients that the code tests, as the book states them;
+   and the `ScatteringMatrix` built from a result passes the package's
+   own checks.
+
+### A report, with no criterion
+
+Within the tool's reach, the backscattering ratio of randomly oriented
+spheroids against spheres of the same volume, for m = 1.05 and the
+axis ratios of check 3, one size at a time and over a power law: how far
+shape alone moves the share scattered backwards, which section 169 met
+from the side of spheres. It is a number for these shapes and sizes, not
+a claim about ocean particles, whose shapes and sizes the tool does not
+know.
+
+### Documents
+
+The tool's docstring; the data in `examples/data/tmatrix/` with the
+built code's outputs, the header's numbers and the book's tables; a
+note in DATA.md on the sources and the reading of the tables; tests in
+`tests/test_tmatrix_tool.py` recomputing checks 1, 2 and 4 and parts of
+3 from the stored values, and running check 5; CHANGELOG; NEXT_STEPS.
+A patch release, 1.43.1: tools and data only, no public name, and no
+shipped value changes. Its commits and pull request are by Claude, at
+the user's word (2026-12-09).
+
+### Addendum to the plan (2026-12-09, after a first comparison, before the checks were run)
+
+While the tool was written, it was run against the built code's two
+header cases with its own convergence procedure, and against `tools/mie.py`
+for spheres; that first comparison changes how checks 1 to 3 are posed.
+
+- **The orders.** DDELT = 0.001 sets the accuracy of the expansion
+  coefficients to about 1e-3 (the book's section 5.11.1), so two
+  correct codes that choose n_max, n~_max or the surface points
+  differently differ in the fifth decimal. With its own convergence
+  the tool met the header's C_ext and C_sca within 2e-5 relative but
+  its coefficients differed by up to 3.4e-4. To compare at the printed
+  digits, the code's own choice per size is used: its main program
+  carries a commented `PRINT 6070` of the size index, n_max, n~_max and
+  its number of Gauss points on half the range; checks 1 to 3 turn it
+  on (with the widened prints, the only changes to the code, made by
+  `patch_reference` in the tool) and pass those orders to the tool,
+  with 2 x NGAUSS points over [-1, 1]. The tool's own procedure stays
+  the book's (Eqs. 5.266 to 5.269); its results are reported beside
+  the code's, with no criterion.
+- **Read from the code.** To know what to pass, the code's main program
+  was read where it chooses the orders and sums the cross sections
+  (from `DO 500 INK=1,NK` to `CALL GSP`): it raises n_max from x_v +
+  4.05 x_v^(1/3) (x_v of the volume-equivalent radius), compares the
+  full sums over n of the m = 0 block, takes n~_max from the size of
+  single terms, raises the Gauss points one at a time, sums C_sca over
+  n, n' and m up to n~_max and C_ext over n up to n_max and m up to
+  n~_max. The tool sums the cross sections the same way, which the
+  book's Eqs. (5.107) and (5.141) leave open (they are infinite sums);
+  with these sums alpha_1 at s = 0 is one. Nothing else was read; no
+  code was copied.
+- **A slip found by the first comparison.** The first Clebsch-Gordan
+  routine lost the downward half of the recursion when asked for fewer
+  orders than n + n1; it was fixed before any check (the identity
+  pi sum D = C_sca of the averaging then holds to 1e-15).
+- **The sign of F34.** For spheres the book's b2 (Table 5.2, positive at
+  10 degrees) is the negative of `tools/mie.py`'s F34 = Im(S2 S1*), the
+  two sources' conventions for the time factor and the refractive
+  index (m = n + ik against n - ik). Check 4 compares b2 with
+  -Im(S2 S1*). The package's Mie functions follow `tools/mie.py`; the
+  `ScatteringMatrix` the tool builds follows them too (F34 = -b2 / a1),
+  so that a sphere gives the package's matrix. Which sign the package's
+  Stokes V needs is not settled here: neither measured matrix in the
+  package has an F34 (Voss and Fry did not measure it; Kokhanovsky's
+  fit sets it to zero).
+- **Check 5's equality** C_ext = C_sca with no absorption is posed on
+  sums over the same orders (all n, n', m up to n_max); with C_ext to
+  n_max and C_sca to n~_max they differ by the truncation, which is
+  reported.
+- **Check 3's grid** stores, per case, the cross sections, the mean
+  cosine and the expansion coefficients of both, and F of both every
+  10 degrees, with the largest difference over every degree; storing F
+  at every degree for both would make the data some 8 MB.
+
+### Result (1.43.1)
+
+Differences from the plan and its addendum, all made before the checks
+were judged unless said:
+
+- **Check 2's accuracy.** At DDELT = 0.001 the built code and the tool,
+  agreeing with each other within 1e-9, differ from the book's Table 5.8
+  by up to 23.3 units of the fifth decimal. The code reproduces the
+  tables at DDELT = 1e-5 and below; check 2 runs it at 1e-6 and passes
+  its orders to the tool (found while the check was run, before it was
+  judged; DATA.md section 59).
+- **n~_max and spheres.** The n~_max of Eq. (5.269), judged on the
+  cross sections of the m = 0 block, is too small for the angular
+  detail of weakly refracting spheres: at m = 1.05 it leaves F off by up
+  to 1.4e-4 of its largest value even at DDELT = 1e-7, while with all
+  orders the tool equals `tools/mie.py`. Checks 2 (spheres) and 4, and
+  the report, use all orders (n~_max = n_max); found in check 4's first
+  run, which was run again.
+- **The tool's search** for n_max is bounded to 40 steps from its start
+  (x + 4.05 x^(1/3) of the largest semi-axis): in double precision some
+  shapes never settle, and the first grid run spent its time there. It
+  then says the case did not converge.
+- **Threads.** The checks ran with one BLAS thread per process; four
+  processes with four threads each slowed one another tenfold.
+
+1. **Met.** All 800 values of the code's two header cases (C_ext,
+   C_sca, the albedo and the mean cosine, the expansion coefficients and
+   F) within half a unit of their last printed digit (at most 0.498),
+   with the code's orders; the built code's own output reproduces them
+   to the same rounding.
+2. **Met.** Tables 5.8 and 5.9 with the text's numbers (330 values):
+   all within 0.499 units. Tables 5.1 and 5.2 (274 values): all within
+   0.499 units both by `tools/mie.py` on 500 Gauss points and by the
+   tool at a/b = 1.000001.
+3. **Not met as set.** Of 180 cases the built code ran 171; it stopped
+   on a/b = 3 at x = 25 and 30 for three indices and at x = 20 to 30 for
+   1.53 + 0.008i. 162 of the 171 (94.7 percent) agree within 1e-6 in
+   C_ext, C_sca and the mean cosine and in the expansion coefficients
+   and F every degree over F11(0); 167 within 1e-4. The nine others are
+   the largest sizes of their shapes, near the limits of the book's
+   Table 5.6, apart from one: the smallest case (m = 1.05, a/b = 1.5,
+   x = 0.5), whose mean cosine 0.042353 differs by 1.24e-6 relative, 5e-8
+   absolute. For the eight, a probe added after the run
+   (`stability`: the largest change of C_ext or C_sca when the surface
+   points rise by 2 or 4 or n_max by 1 or 2) gives 2.1e-5 to 5.7, against
+   at most 1.6e-4 in the 162 that agree; in each, the two codes differ
+   by no more than 1.6 times what the probe moves one of them. The
+   inversion of Q is ill-conditioned there and rounding decides the
+   result: those numbers are unreliable from either code, which the
+   code's own convergence test does not catch. With its own convergence
+   the tool refused nine cases (among them six of the eight) and in the
+   162 others differed from the code by up to 1.6e-4 in C_ext and
+   1.3e-3 in the mean cosine, the size DDELT = 0.001 allows.
+4. **Met.** With all orders and DDELT = 1e-7: C_ext within 2.6e-9, C_sca
+   within 2.6e-12 and the mean cosine within 8.1e-12 relative of
+   `tools/mie.py`, and F within 6.9e-9 of its largest value, for the 27
+   spheres; b2 is the negative of Im(S2 S1*) throughout.
+5. **Met** on the 76 of 80 cases that converged (a/b = 3 at x = 20 did
+   not, for any index). Without absorption C_ext = C_sca within 5.5e-7
+   over all orders (with C_ext to n_max and C_sca to n~_max, within
+   1.2e-4); alpha_1^0 = 1 within 3.1e-15; the phase function integrates
+   to one and its mean cosine is alpha_1^1 / 3 within 2.7e-12; at 0 and
+   180 degrees F12, F34, F22 - F33 and F33 + F22 vanish exactly as
+   evaluated; (4.89) holds to rounding (alpha_1^0 exceeds 1 by 2.7e-15)
+   and (4.90) holds. The `ScatteringMatrix` built from a spheroid is
+   accepted by the package, and for a sphere its F34 is the package's
+   Mie functions' (`tests/test_tmatrix_tool.py`).
+
+### The report: shape and the share scattered backwards
+
+For m = 1.05, all orders, DDELT = 1e-6, spheroids against the sphere of
+the same volume (`examples/data/tmatrix/backscatter.csv`): at x_v = 1 the
+spheroids scatter 0.90 to 0.99 times the sphere's share backwards; at
+x_v = 2, 1.11 to 1.47 times; at x_v = 5, 1.03 to 1.31 times; at x_v = 10
+to 20, 0.92 to 1.05 times. Over the power law with v_eff = 0.2, 1.04 to
+1.30 times for r_eff = 3 / k and 1.02 to 1.08 times for r_eff = 6 / k.
+a/b = 3 did not converge from x_v = 10. For these shapes and sizes,
+shape alone moves the share by up to about half near x_v = 2 and by a
+tenth or less from x_v = 10; nothing here says what ocean particles do,
+whose shapes and sizes, mostly beyond x = 20, the tool does not reach.
