@@ -3,7 +3,7 @@
 What every shipped table is, where it came from, what was verified, and what
 is known to be wrong with it.
 
-Fifty-eight entries are recorded below. Seventeen are confirmed defects, three were
+Fifty-nine entries are recorded below. Seventeen are confirmed defects, three were
 open questions that the first edition of Jerlov settled, and the rest are
 notes rather than defects. None of them is repaired silently: values that
 could be recovered carry `status = reconstructed` and say how, values that
@@ -3609,3 +3609,33 @@ are empty:
 Wiscombe's MVTstNew test answers (19 cases, seven digits, from his MIEV
 package as kept at github.com/cfinch/Mie_scattering, commit c1c5413) are
 read from the program text and need no such reading.
+
+## 59. The T-matrix benchmarks of Mishchenko et al. (2002) and of Mishchenko's code (note)
+
+M. I. Mishchenko, L. D. Travis and A. A. Lacis (2002), *Scattering,
+Absorption, and Emission of Light by Small Particles*, Cambridge
+University Press, read in the PDF its first author makes free at
+www.giss.nasa.gov/staff/mmishchenko/books/ (not shipped). Tables 5.1 and
+5.2 (p. 166 to 167: spheres, the power law with r_eff = 0.6 and v_eff =
+0.2 micrometre, m = 1.53 + 0.008i, wavelength 0.63 micrometre) and 5.8
+and 5.9 (p. 181 to 182: the same law of oblate spheroids, a/b = 1.8),
+with the cross sections, albedo, mean cosine, r1 and r2 the text gives
+beside them, were read from the PDF's text layer (it is typeset, not a
+scan; a minus sign is printed as an en dash and a space) and checked
+against the page images. Nothing needed reading again.
+
+Mishchenko's double-precision code for randomly oriented, rotationally
+symmetric particles (`tmd.lp.f`, `lpd.f`, `tmd.par.f`, last update
+08/06/2005, from www.giss.nasa.gov/staff/mmishchenko/tmatrix/; free for
+not-for-profit research; not shipped) prints at its head two cases
+"produced by the code in its current setting"; those numbers are read
+from the file's text. Built here with gfortran 13.3 and run unchanged
+except for its printed precision and its commented trace of the orders
+per size, it reproduces them exactly. The book's spheroid tables are
+reproduced by the same code only with a convergence accuracy DDELT of
+1e-5 or less; at the 1e-3 the code and the book recommend, the code
+differs from Table 5.8 by up to 23 units of the fifth decimal. The
+book does not state the accuracy its tables were computed with; it says
+the numbers are "accurate to within +-1 in the last decimals given",
+which they are. The data and the checks are in `examples/data/tmatrix/`
+(DECISIONS.md section 170).
