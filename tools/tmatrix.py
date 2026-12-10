@@ -2563,6 +2563,284 @@ def fplus_matrix_dd(nf, s, x, loss=None):
     return f
 
 
+# -- the invariant imbedding T-matrix method (DECISIONS.md section 176) -----
+#
+# L. Bi, P. Yang, G. W. Kattawar and M. I. Mishchenko (2013), J. Quant.
+# Spectrosc. Radiat. Transfer 116, 169-183 ("BYKM"): the recurrence of
+# their Eq. (17), separated in m by Eq. (38), with Eqs. (18) to (25) and
+# the U matrix of Eqs. (30) and (31) for a particle with an axis and a
+# plane of symmetry. Units: k = 1 in the surrounding medium. Supermatrix
+# layout: 2-vectors by (component, n), component 0 for M and 1 for N, so
+# that T = [[T11, T12], [T21, T22]] as the tool's blocks; 3-vectors by
+# (component, n), components as the rows of Eq. (6).
+
+def _iitm_radial(r, nn):
+    """J_n and H_n of Eqs. (6a) and (6b) at radius r (k = 1) for the
+    orders nn: arrays (3, len(nn)) of the column-0 and column-1 entries,
+    returned as (j0, j1, j2), (h0, h1, h2) with column 0 = (j_n, 0, 0) and
+    column 1 = (0, (1/kr) d/dr[r j_n], sqrt(n(n+1)) j_n / kr)."""
+    nmax = int(nn[-1])
+    z = np.array([float(r)])
+    jn = bessel_j(z.astype(complex), nmax, int(r) + 40).real[:, 0]
+    yn = bessel_y(z, nmax)[:, 0]
+    jm1 = np.cos(z[0]) / z[0]
+    ym1 = np.sin(z[0]) / z[0]
+    hn = jn + 1j * yn
+    dj = np.empty(nmax + 1)
+    dh = np.empty(nmax + 1, dtype=complex)
+    dj[0] = jm1 - 0.0
+    dh[0] = jm1 + 1j * ym1
+    for n in range(1, nmax + 1):
+        dj[n] = jn[n - 1] - n * jn[n] / z[0]
+        dh[n] = hn[n - 1] - n * hn[n] / z[0]
+    root = np.sqrt(nn * (nn + 1.0))
+    J = (jn[nn], dj[nn], root * jn[nn] / z[0])
+    H = (hn[nn], dh[nn], root * hn[nn] / z[0])
+    return J, H
+
+
+def _iitm_JH(J, H, N):
+    """The supermatrices J (3N x 2N) and H (3N x 2N), block-diagonal in n."""
+    Jm = np.zeros((3 * N, 2 * N), dtype=complex)
+    Hm = np.zeros((3 * N, 2 * N), dtype=complex)
+    idx = np.arange(N)
+    Jm[idx, idx] = J[0]                      # row comp 0, col comp 0 (M)
+    Jm[N + idx, N + idx] = J[1]              # row comp 1, col comp 1 (N)
+    Jm[2 * N + idx, N + idx] = J[2]          # row comp 2, col comp 1
+    Hm[idx, idx] = H[0]
+    Hm[N + idx, N + idx] = H[1]
+    Hm[2 * N + idx, N + idx] = H[2]
+    return Jm, Hm
+
+
+def _iitm_U(r, m, nn, mr, theta_in, ntheta):
+    """U of BYKM Eq. (30) at radius r for order m (3N x 3N): the integrand
+    is nonzero only where the point (r, theta) lies inside the particle,
+    theta_in(r) giving that set as one interval of theta in [0, pi/2] (or
+    None); Gauss-Legendre with ntheta points on it."""
+    N = len(nn)
+    U = np.zeros((3 * N, 3 * N), dtype=complex)
+    iv = theta_in(r)
+    if iv is None:
+        return U
+    t0, t1 = iv
+    xg, wg = _gauss_cached(ntheta)
+    th = 0.5 * (t1 - t0) * xg + 0.5 * (t1 + t0)
+    w = 0.5 * (t1 - t0) * wg * np.sin(th)
+    mu = np.cos(th)
+    pi, tau, d = pi_tau_d(mu, m, int(nn[-1]))
+    pi, tau, d = pi[nn], tau[nn], d[nn]
+    A = np.einsum("ap,bp,p->ab", pi, pi, w) + np.einsum("ap,bp,p->ab", tau, tau, w)
+    B = np.einsum("ap,bp,p->ab", pi, tau, w) + np.einsum("ap,bp,p->ab", tau, pi, w)
+    C = np.einsum("ap,bp,p->ab", d, d, w)
+    par = (nn[:, None] + nn[None, :]) % 2
+    c = np.where(par == 0, 2.0, 0.0)
+    ct = 2.0 - c
+    fac = np.sqrt((2 * nn + 1) / (nn * (nn + 1.0)))
+    pref = r * r * 0.5 * np.outer(fac, fac) * (mr * mr - 1)
+    root = np.sqrt(nn * (nn + 1.0))
+    U[:N, :N] = pref * c * A
+    U[:N, N:2 * N] = pref * (-1j) * ct * B
+    U[N:2 * N, :N] = pref * 1j * ct * B
+    U[N:2 * N, N:2 * N] = pref * c * A
+    U[2 * N:, 2 * N:] = pref * c * np.outer(root, root) * C / (mr * mr)
+    return U
+
+
+def iitm_axisymmetric(nmax, mr, radii, weights, theta_in, ntheta, t_start=None,
+                      mmax=None, n_of_r=None):
+    """The T matrix in the tool's blocks by BYKM's recurrence, Eq. (38):
+    for each m, T(r_p) = Q11 + [I + Q12][I - T(r_{p-1}) Q22]^-1 T(r_{p-1})
+    [I + Q21] over the radii (increasing) with weights w_p, from t_start
+    (a function m -> 2N x 2N matrix, or zero). n_of_r(r), if given, caps
+    the orders used at radius r (higher rows and columns of T stay as
+    they are), against overflow of h_n at small r."""
+    if mmax is None:
+        mmax = nmax
+    blocks = []
+    for m in range(0, mmax + 1):
+        n0 = max(1, m)
+        nn_all = np.arange(n0, nmax + 1)
+        N = len(nn_all)
+        if N == 0:
+            break
+        T = np.zeros((2 * N, 2 * N), dtype=complex) if t_start is None \
+            else np.array(t_start(m, nn_all), dtype=complex)
+        for r, w in zip(radii, weights):
+            ncap = nmax if n_of_r is None else min(nmax, int(n_of_r(r)))
+            if ncap < n0:
+                continue
+            k = ncap - n0 + 1
+            nn = nn_all[:k]
+            sel = np.concatenate([np.arange(k), N + np.arange(k)])
+            Tk = T[np.ix_(sel, sel)]
+            J, H = _iitm_radial(r, nn)
+            Jm, Hm = _iitm_JH(J, H, k)
+            U = _iitm_U(r, m, nn, mr, theta_in, ntheta)
+            # g(r, r) of Eq. (25): (ik/2)[H J^T + J H^T], block-diagonal in n
+            g = 0.5j * (Hm @ Jm.T + Jm @ Hm.T)
+            Q = w * np.linalg.solve(np.eye(3 * k) - w * U @ g, U)       # (22)
+            Q11 = 1j * Jm.T @ Q @ Jm                                    # (18)
+            Q12 = 1j * Jm.T @ Q @ Hm                                    # (19)
+            Q21 = 1j * Hm.T @ Q @ Jm                                    # (20)
+            Q22 = 1j * Hm.T @ Q @ Hm                                    # (21)
+            eye = np.eye(2 * k)
+            inner = np.linalg.solve(eye - Tk @ Q22, Tk @ (eye + Q21))
+            Tk = Q11 + (eye + Q12) @ inner                              # (17)
+            T[np.ix_(sel, sel)] = Tk
+        blocks.append({"m": m, "n0": n0, "T11": T[:N, :N], "T12": T[:N, N:],
+                       "T21": T[N:, :N], "T22": T[N:, N:]})
+    return blocks
+
+
+def iitm_riccati(nmax, mr, r0, r1, nsteps, theta_in, ntheta, t_start=None,
+                 mmax=None, n_of_r=None):
+    """The T matrix in the tool's blocks by the matrix Riccati equation for
+    T (Doicu, Wriedt and Khebbache 2019, Eq. 66; in BYKM's notation and k
+    = 1, dT/dr = i (J^T + T H^T) U (J + H T), the limit of BYKM's Eq. 17
+    as the layers thin), integrated from r0 to r1 by the classical
+    fourth-order Runge-Kutta method in nsteps equal steps, per m, from
+    t_start (or zero). n_of_r(r) caps the orders used in each step (at the
+    step's end), as in iitm_axisymmetric."""
+    if mmax is None:
+        mmax = nmax
+    h = (r1 - r0) / nsteps
+    blocks = []
+    for m in range(0, mmax + 1):
+        n0 = max(1, m)
+        nn_all = np.arange(n0, nmax + 1)
+        N = len(nn_all)
+        if N == 0:
+            break
+        T = np.zeros((2 * N, 2 * N), dtype=complex) if t_start is None \
+            else np.array(t_start(m, nn_all), dtype=complex)
+        cache: dict = {}
+        for step in range(nsteps):
+            ra = r0 + step * h
+            ncap = nmax if n_of_r is None else min(nmax, int(n_of_r(ra + h)))
+            if ncap < n0:
+                continue
+            k = ncap - n0 + 1
+            nn = nn_all[:k]
+            sel = np.concatenate([np.arange(k), N + np.arange(k)])
+
+            def parts(r):
+                key = (round(r, 14), k)
+                if key not in cache:
+                    J, H = _iitm_radial(r, nn)
+                    Jm, Hm = _iitm_JH(J, H, k)
+                    cache.clear()
+                    cache[key] = (Jm, Hm, _iitm_U(r, m, nn, mr, theta_in, ntheta))
+                return cache[key]
+
+            def f(r, Tk):
+                Jm, Hm, U = parts(r)
+                return 1j * (Jm.T + Tk @ Hm.T) @ U @ (Jm + Hm @ Tk)
+            Tk = T[np.ix_(sel, sel)]
+            k1 = f(ra, Tk)
+            k2 = f(ra + h / 2, Tk + h / 2 * k1)
+            k3 = f(ra + h / 2, Tk + h / 2 * k2)
+            k4 = f(ra + h, Tk + h * k3)
+            T[np.ix_(sel, sel)] = Tk + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+        blocks.append({"m": m, "n0": n0, "T11": T[:N, :N], "T12": T[:N, N:],
+                       "T21": T[N:, :N], "T22": T[N:, N:]})
+    return blocks
+
+
+def _spheroid_theta_in(eps, a):
+    """For the spheroid of axis ratio eps = a / b and horizontal semi-axis
+    a, the interval of theta in [0, pi/2] inside it at radius r (or None):
+    r(theta) = a / sqrt(sin^2 + eps^2 cos^2) (Eq. 5.270), so cos^2
+    theta_c = (a^2 / r^2 - 1) / (eps^2 - 1) where the sphere of radius r
+    crosses the surface."""
+    b = a / eps
+    lo, hi = min(a, b), max(a, b)
+
+    def inside(r):
+        if r <= lo:
+            return (0.0, math.pi / 2)
+        if r >= hi:
+            return None
+        c2 = (a * a / (r * r) - 1) / (eps * eps - 1)
+        tc = math.acos(math.sqrt(min(max(c2, 0.0), 1.0)))
+        return (tc, math.pi / 2) if eps > 1 else (0.0, tc)
+    return inside
+
+
+def t_matrix_iitm(eps, x_eq, mr, nmax, nsteps, ntheta=None, equal="surface",
+                  mmax=None):
+    """t_matrix's blocks for a spheroid by the matrix Riccati equation
+    (iitm_riccati) from the T matrix of the inscribed sphere (by t_matrix
+    at an axis ratio of 1, i.e. the Lorenz-Mie solution, BYKM Fig. 1b) to
+    the circumscribed one. The radius is r = r_in + (r_out - r_in)(3 s^2 -
+    2 s^3), s from 0 to 1 in nsteps equal steps: the set of theta inside
+    the particle changes like a square root of r - r_in and of r_out - r
+    at the two ends, which this substitution makes smooth in s, so that
+    the fourth-order method keeps its order (DECISIONS.md section 177)."""
+    if mmax is None:
+        mmax = nmax
+    if ntheta is None:
+        ntheta = 2 * nmax
+    if equal == "surface":
+        rv = x_eq / _surface_radius(eps, 1.0)
+    else:
+        rv = x_eq
+    a = rv * eps ** (1 / 3)
+    b = a / eps
+    r_in, r_out = min(a, b), max(a, b)
+    start = t_matrix(1.0, r_in, mr, nmax, 4 * nmax, "volume", mmax=mmax)
+    starts = {blk["m"]: np.block([[blk["T11"], blk["T12"]], [blk["T21"], blk["T22"]]])
+              for blk in start}
+    inside = _spheroid_theta_in(eps, a)
+    dr = r_out - r_in
+
+    def r_of(s_):
+        return r_in + dr * (3 * s_ * s_ - 2 * s_ ** 3)
+
+    def dr_ds(s_):
+        return dr * (6 * s_ - 6 * s_ * s_)
+    return _riccati_mapped(nmax, mr, r_of, dr_ds, nsteps, inside, ntheta,
+                           lambda m, nn: starts[m], mmax)
+
+
+def _riccati_mapped(nmax, mr, r_of, dr_ds, nsteps, theta_in, ntheta, t_start,
+                    mmax):
+    """dT/ds = (dr/ds) i (J^T + T H^T) U (J + H T) at r(s), by the classical
+    fourth-order Runge-Kutta method in nsteps equal steps of s in [0, 1]."""
+    h = 1.0 / nsteps
+    blocks = []
+    for m in range(0, mmax + 1):
+        n0 = max(1, m)
+        nn = np.arange(n0, nmax + 1)
+        N = len(nn)
+        if N == 0:
+            break
+        T = np.array(t_start(m, nn), dtype=complex)
+        memo: dict = {}
+
+        def f(s_, Tk):
+            key = round(s_, 15)
+            if key not in memo:
+                r = r_of(s_)
+                J, H = _iitm_radial(r, nn)
+                Jm, Hm = _iitm_JH(J, H, N)
+                U = _iitm_U(r, m, nn, mr, theta_in, ntheta) * dr_ds(s_)
+                memo.clear()
+                memo[key] = (Jm, Hm, U)
+            Jm, Hm, U = memo[key]
+            return 1j * (Jm.T + Tk @ Hm.T) @ U @ (Jm + Hm @ Tk)
+        for step in range(nsteps):
+            sa = step * h
+            k1 = f(sa, T)
+            k2 = f(sa + h / 2, T + h / 2 * k1)
+            k3 = f(sa + h / 2, T + h / 2 * k2)
+            k4 = f(sa + h, T + h * k3)
+            T = T + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+        blocks.append({"m": m, "n0": n0, "T11": T[:N, :N], "T12": T[:N, N:],
+                       "T21": T[N:, :N], "T22": T[N:, N:]})
+    return blocks
+
+
 # -- the checks of section 172 -------------------------------------------------
 
 def _fplus_mp(n, k, s, x, dps=500):
