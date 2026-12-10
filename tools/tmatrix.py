@@ -2115,7 +2115,8 @@ def sal_matrices_dd(eps, x_eq, mr, nmax, ng, equal="surface", mmax=None,
     dpsi = _deriv_dd(psi, x, cs, top)
     dchi = _deriv_dd(chi, x, sn, top)
     dpsis = _deriv_dd(psis, sx, csz, top)
-    forms, _, nf = fplus_auto_dd(nmax, s, x, nf, keep_dd=True)
+    orders: list = []
+    forms, _, nf = fplus_auto_dd(nmax, s, x, nf, keep_dd=True, report=orders)
     g = xth / x * w
     gf = g.float()
     inv_sx2 = dd.CDD(dd.DD(1.0)) / (S * x * x)
@@ -2141,7 +2142,7 @@ def sal_matrices_dd(eps, x_eq, mr, nmax, ng, equal="surface", mmax=None,
         lo4, lo3, lo2 = ii >= kk + 4, ii >= kk + 3, ii >= kk + 2
         sel = slice(n0, nmax + 1)
         fsel = slice(n0 - 1, nmax)
-        res = {"m": m, "n0": n0}
+        res = {"m": m, "n0": n0, "fplus_orders": orders}
         # angular factors in float64, for the first pass
         pd = pif[:, None, :] * df[None, :, :]
         ang5 = (nf1[:, None, None] * df[:, None, :] * tauf[None, :, :]
@@ -2340,6 +2341,8 @@ def fplus_last_row_dd(n, s, x, loss=None):
     pw = [one]
     for j in range(1, n + 1):
         pw.append(pw[-1] * S2m1)
+    pwv = dd.CDD(dd.DD(np.array([v.re.hi for v in pw]), np.array([v.re.lo for v in pw])),
+                 dd.DD(np.array([v.im.hi for v in pw]), np.array([v.im.lo for v in pw])))
     out = {}
     abar, abexp = dd.DD(1.0), 0          # alpha-bar at k = n - 2 (B.23)
     for k in range(n - 2, -1, -2):
@@ -2363,12 +2366,14 @@ def fplus_last_row_dd(n, s, x, loss=None):
                 aexp = aexp + e
             if q <= qint - 1:                             # B.1: (B.13)
                 b = n - k - q - 1
-                gam = dd.CDD(dd.DD(0.0))
-                for j in range(max(0, 2 * (q - qmin) - 1), q + 1):
-                    r = q - j
-                    if r <= b and b <= bmax:
-                        gam = gam + pw[j] * dd.from_int(math.comb(q, j)) \
-                            * ucols[b][r]
+                js = np.arange(max(0, 2 * (q - qmin) - 1, q - b), q + 1)
+                if len(js) and b <= bmax:
+                    binom = [math.comb(q, int(j)) for j in js]
+                    bh = np.array([float(v) for v in binom])
+                    bl = np.array([float(v - int(h)) for v, h in zip(binom, bh)])
+                    gam = (pwv[js] * (dd.DD(bh, bl) * ucols[b][q - js])).sum()
+                else:
+                    gam = dd.CDD(dd.DD(0.0))
                 gexp = uexps[b]
             else:                                         # B.2
                 if cvec is None:
@@ -2459,46 +2464,58 @@ def fplus_forms_dd(f, nmax):
     return out
 
 
-def fplus_auto_dd(nmax, s, x, nf=None, tol=1e-24, step=40, chunk=128,
-                  keep_dd=False):
-    """F+ in double-double and its forms (fplus_forms_dd). With nf None
-    the order starts as in fplus_auto and rises by step until F+ for n, k
-    <= nmax + 1 changes by at most tol relative from one order to the
-    next: the recursion of Eq. (51) carries the last row's error into the
-    rows used by a factor that only a higher order reduces (DECISIONS.md
-    section 174), which the series' own loss does not show. Points are
-    taken chunk at a time. Returns (forms, F+ as complex128 [point, n, k]
+def fplus_auto_dd(nmax, s, x, nf=None, tol=1e-15, step=40, chunk=48,
+                  keep_dd=False, report=None):
+    """F+ in double-double and its forms (fplus_forms_dd). With nf None,
+    for each chunk of points (ordered by x), the order starts at the
+    larger of nmax and 2 |s| x_max of the chunk and rises by step until
+    F+ for n, k <= nmax + 1 changes by at most tol relative from one
+    order to the next: the recursion of Eq. (51) carries the last row's
+    error into the rows used by a factor that only a higher order reduces
+    (DECISIONS.md section 174), which the series' own loss does not show.
+    It stops short of an order whose chi_n would leave the range of
+    float64 at the chunk's smallest x; report, a list, then gets (x_min,
+    x_max, order, last relative change) per chunk. Returns (forms, F+ as complex128 [point, n, k]
     up to nmax + 1, nf); the forms are CDD with keep_dd, else complex128.
     x is float64 or DD."""
     dd = _dd()
     X = x if isinstance(x, dd.DD) else dd.DD(np.asarray(x, dtype=float))
     x = X.hi
     auto = nf is None
-    if auto:
-        sx = abs(complex(s)) * float(np.max(x))
-        nf = math.ceil(sx + 4.05 * sx ** (1 / 3)) + 10
-    nf = max(nf, nmax)
+    if not auto:
+        nf = max(nf, nmax)
     forms: dict = {}
     fp = np.zeros((len(x), nmax + 2, nmax + 2), dtype=complex)
-    order = nf
+    order = None if auto else nf
     for c0 in range(0, len(x), chunk):
         xc = X[c0:c0 + chunk]
-        nfc = nf
+        if auto:
+            nfc = max(nmax, math.ceil(2 * abs(complex(s)) * float(np.max(xc.hi))))
+        else:
+            nfc = nf
         f = fplus_matrix_dd(nfc, s, xc)
+        rel = float("nan")
         if auto:
             while True:
+                with np.errstate(over="ignore"):
+                    top = bessel_y(np.array([float(np.min(xc.hi))]),
+                                   nfc + step + 1)[-1, 0]
+                if not np.isfinite(top) or abs(top) > 1e290:
+                    break                       # would leave float64's range
                 g = fplus_matrix_dd(nfc + step, s, xc)
                 a = f[:nmax + 2, :nmax + 2].complex()
                 b = g[:nmax + 2, :nmax + 2].complex()
                 big = np.abs(b) > 0
                 # relative change, in double-double where it is small
                 diff = (f[:nmax + 2, :nmax + 2] - g[:nmax + 2, :nmax + 2]).complex()
-                rel = np.max(np.abs(diff[big]) / np.abs(b[big])) if np.any(big) else 0.0
+                rel = float(np.max(np.abs(diff[big]) / np.abs(b[big]))) if np.any(big) else 0.0
                 del a
                 f, nfc = g, nfc + step
                 if rel <= tol:
                     break
-        order = max(order, nfc)
+        if report is not None:
+            report.append((float(np.min(xc.hi)), float(np.max(xc.hi)), nfc, rel))
+        order = max(order or 0, nfc)
         part = fplus_forms_dd(f, nmax)
         for key, v in part.items():
             forms.setdefault(key, []).append(v)
