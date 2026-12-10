@@ -220,16 +220,20 @@ def _gauss_cached(ng: int):
 
 def t_matrix(eps: float, x_eq: float, mr: complex, nmax: int, ng: int,
              equal: str = "surface", mmax: int | None = None,
-             method: str = "classic"):
+             method: str = "classic", precision: str = "double"):
     """The T matrix in the particle's frame, a list of blocks by m = 0 ..
     mmax, each a dict of the four (nmax - max(1, m) + 1)-square
     sub-blocks 'T11', 'T12', 'T21', 'T22' indexed from n = max(1, m).
     eps = a / b; x_eq = k1 r of the equal-surface or equal-volume
     sphere; k1 = 1; ng Gauss points on [-1, 1]. method='stable' computes
     the same blocks by the cancellation-free EBCM (t_matrix_stable,
-    DECISIONS.md sections 172 and 173)."""
+    DECISIONS.md sections 172 and 173), with precision='double-double' its
+    stages in double-double (section 174)."""
     if method == "stable":
-        return t_matrix_stable(eps, x_eq, mr, nmax, ng, equal, mmax)
+        return t_matrix_stable(eps, x_eq, mr, nmax, ng, equal, mmax,
+                               precision=precision)
+    if precision != "double":
+        raise ValueError("double-double is for method='stable'")
     if method != "classic":
         raise ValueError(method)
     if mmax is None:
@@ -338,7 +342,8 @@ def _c12(t, nmax):
 
 
 def converge(eps, x_eq, mr, ddelt=1e-3, ndgs=2, equal="surface",
-             nstart=None, nlimit=200, nglimit=1000, method="classic"):
+             nstart=None, nlimit=200, nglimit=1000, method="classic",
+             precision="double"):
     """The convergence procedure of Eqs. (5.266) to (5.269): n_max is
     raised one at a time, from x + 4.05 x^(1/3) of the largest semi-axis
     and for at most 40 steps, until C1 and C2 of the m = 0 block change
@@ -360,7 +365,7 @@ def converge(eps, x_eq, mr, ddelt=1e-3, ndgs=2, equal="surface",
         if ng % 2:
             ng += 1
         t = t_matrix(eps, x_eq, mr, n, ng, equal, mmax=0,
-                     method=method)
+                     method=method, precision=precision)
         c1, c2 = _c12(t, n)
         cur = (c1[-1], c2[-1])
         if prev is not None:
@@ -376,7 +381,7 @@ def converge(eps, x_eq, mr, ddelt=1e-3, ndgs=2, equal="surface",
     # recompute at nmax for n~ and the Gauss points
     ng = ndgs * nmax + (ndgs * nmax) % 2
     t = t_matrix(eps, x_eq, mr, nmax, ng, equal, mmax=0,
-                     method=method)
+                     method=method, precision=precision)
     c1, c2 = _c12(t, nmax)
     ntilde = nmax
     for k in range(1, nmax + 1):
@@ -388,7 +393,7 @@ def converge(eps, x_eq, mr, ddelt=1e-3, ndgs=2, equal="surface",
     while True:
         ng2 = ng + 4
         t = t_matrix(eps, x_eq, mr, nmax, ng2, equal, mmax=0,
-                     method=method)
+                     method=method, precision=precision)
         c1, c2 = _c12(t, nmax)
         e = max(abs(c1[-1] - base[0]) / abs(c1[-1]),
                 abs(c2[-1] - base[1]) / abs(c2[-1]))
@@ -674,16 +679,17 @@ def scattering_matrix_elements(coef, angles_deg):
 
 
 def particle(eps, x_eq, mr, equal="surface", ddelt=1e-3, ndgs=2,
-             nmax=None, ng=None, ntilde=None, method="classic"):
+             nmax=None, ng=None, ntilde=None, method="classic",
+             precision="double"):
     """One particle in random orientation: C_ext, C_sca (k1 = 1), the D
     sums, and the orders used. With nmax and ng given, no convergence
     procedure is run (ntilde defaults to nmax)."""
     if nmax is None:
         nmax, nt, ng = converge(eps, x_eq, mr, ddelt, ndgs, equal,
-                                method=method)
+                                method=method, precision=precision)
     else:
         nt = ntilde or nmax
-    blocks = t_matrix(eps, x_eq, mr, nmax, ng, equal, method=method)
+    blocks = t_matrix(eps, x_eq, mr, nmax, ng, equal, method=method, precision=precision)
     # C_ext by Eq. (5.107) over n <= n_max and m <= n~_max; C_sca by
     # Eq. (5.141) over the n, n', m <= n~_max the averaging uses, so
     # that alpha_1 at s = 0 is one (the built code does the same).
@@ -719,7 +725,7 @@ def power_law_limits(reff: float, veff: float) -> tuple[float, float]:
 
 def ensemble(eps, radii, weights, wavelength, mr, equal="surface",
              ddelt=1e-3, ndgs=2, orders=None, log=None, all_orders=False,
-             method="classic"):
+             method="classic", precision="double"):
     """Sum over particles of equivalent-sphere radii with number weights
     (Eqs. 5.272 to 5.275): C_ext and C_sca per particle (the weights
     normalised to sum to one; units of the wavelength squared), the
@@ -734,12 +740,12 @@ def ensemble(eps, radii, weights, wavelength, mr, equal="surface",
             o = orders[i]
         elif all_orders:
             nm, _, ng = converge(eps, k1 * r, mr, ddelt, ndgs, equal,
-                                 method=method)
+                                 method=method, precision=precision)
             o = (nm, ng, nm)
         else:
             o = (None, None, None)
         p = particle(eps, k1 * r, mr, equal, ddelt, ndgs, *o,
-                     method=method)
+                     method=method, precision=precision)
         parts.append(p)
         if log:
             log(f"r={r:.6f} nmax={p['nmax']} nt={p['nt']} ng={p['ng']}")
@@ -1780,7 +1786,7 @@ def _invert_group(p, q):
 
 
 def sal_matrices(eps, x_eq, mr, nmax, ng, equal="surface", mmax=None,
-                 nf=None):
+                 nf=None, precision="double"):
     """P and U of SAL's Eqs. (11) to (28) for m = 0 .. mmax, n, k = max(1,
     m) .. nmax: P with psi_n(x) in place of xi_n(x), U with chi_n(x),
     the products in U that cancel on integration replaced by the
@@ -1818,7 +1824,12 @@ def sal_matrices(eps, x_eq, mr, nmax, ng, equal="surface", mmax=None,
     dpsi = deriv(psi, x, np.cos(x))               # psi_0' = cos x
     dchi = deriv(chi, x, np.sin(x))               # chi_0 = -cos x
     dpsis = deriv(psis, s * x, np.cos(s * x))
-    fp, nf = fplus_auto(nmax, s, x, nf)
+    if precision == "double":
+        fp, nf = fplus_auto(nmax, s, x, nf)
+    elif precision == "double-double":
+        return sal_matrices_dd(eps, x_eq, mr, nmax, ng, equal, mmax, nf)
+    else:
+        raise ValueError(precision)
     fp = fp[:, :nmax + 2, :nmax + 2]
     fpt = np.transpose(fp, (1, 2, 0))             # (n, k, pts)
     out: list[dict] = []
@@ -1934,11 +1945,12 @@ def sal_matrices(eps, x_eq, mr, nmax, ng, equal="surface", mmax=None,
 
 
 def t_matrix_sal(eps, x_eq, mr, nmax, ng, equal="surface", mmax=None,
-                 nf=None):
+                 nf=None, precision="double"):
     """T = P Q^-1 with Q = P + iU (SAL's Eqs. 7, 28), each parity group
     inverted by _invert_group; SAL's sub-blocks, n, k from max(1, m)."""
     blocks = []
-    for res in sal_matrices(eps, x_eq, mr, nmax, ng, equal, mmax, nf):
+    for res in sal_matrices(eps, x_eq, mr, nmax, ng, equal, mmax, nf,
+                            precision):
         p, u = res["P"], res["U"]
         q = {key: p[key] + 1j * u[key] for key in p}
         k = p["11"].shape[0]
@@ -1965,16 +1977,573 @@ def t_matrix_sal(eps, x_eq, mr, nmax, ng, equal="surface", mmax=None,
 
 
 def t_matrix_stable(eps, x_eq, mr, nmax, ng, equal="surface", mmax=None,
-                    nf=None):
+                    nf=None, precision="double"):
     """t_matrix's blocks by the cancellation-free EBCM (t_matrix_sal);
     SAL's T = P Q^-1 is minus the T = -RgQ Q^-1 of Mishchenko et al.
     (Eq. 5.115), with the same sub-block layout."""
     out = []
-    for b in t_matrix_sal(eps, x_eq, mr, nmax, ng, equal, mmax, nf):
+    for b in t_matrix_sal(eps, x_eq, mr, nmax, ng, equal, mmax, nf,
+                          precision):
         t = b["T"]
         out.append({"m": b["m"], "n0": b["n0"], "T11": -t["11"],
                     "T12": -t["12"], "T21": -t["21"], "T22": -t["22"]})
     return out
+
+
+# -- double-double precision (DECISIONS.md section 174) ------------------------
+#
+# The same functions in the arithmetic of tools/ddfloat.py (Dekker 1971):
+# arrays carried as DD (real) and CDD (complex), rounded to float64 where
+# a later stage stays in double.
+
+def _dd():
+    import ddfloat
+    return ddfloat
+
+
+def gauss_legendre_dd(n: int):
+    """gauss_legendre in double-double: points (DD) by two Newton steps on
+    the three-term recurrence of P_n from the float64 points, weights
+    2 / ((1 - x^2) P_n'(x)^2)."""
+    dd = _dd()
+    x0, _ = gauss_legendre(n)
+    X = dd.DD(x0)
+    for _ in range(2):
+        p0, p1 = dd.DD(np.ones_like(x0)), X
+        for j in range(2, n + 1):
+            p0, p1 = p1, (X * p1 * float(2 * j - 1) - p0 * float(j - 1)) / float(j)
+        dp = (X * p1 - p0) * float(n) / (X * X - 1.0)
+        X = X - p1 / dp
+    p0, p1 = dd.DD(np.ones_like(x0)), X
+    for j in range(2, n + 1):
+        p0, p1 = p1, (X * p1 * float(2 * j - 1) - p0 * float(j - 1)) / float(j)
+    dp = (X * p1 - p0) * float(n) / (X * X - 1.0)
+    W = dd.DD(2.0) / ((dd.DD(1.0) - X * X) * dp * dp)
+    return X, W
+
+
+def pi_tau_d_dd(mu, sin, m: int, nmax: int):
+    """pi_tau_d in double-double, mu = cos theta and sin = sin theta as DD:
+    d^n_{0m} by the recurrence (B.22) from (B.23) and (B.24), whose start
+    for the first index 0 is sqrt((2m)!) / (2^m m!) sin^m theta, and tau
+    by (B.26). Rows by n = 0 .. nmax."""
+    dd = _dd()
+    shape = mu.shape
+    d = dd.zeros((nmax + 2,) + shape)
+    smin = m
+    if smin <= nmax + 1:
+        c = (dd.from_int(math.comb(2 * m, m))).sqrt().ldexp(-m)
+        sm = dd.DD(np.ones(shape))
+        for _ in range(m):
+            sm = sm * sin
+        d[smin] = sm * c
+        for s_ in range(smin, nmax + 1):
+            if s_ == 0:
+                d[1] = mu
+                continue
+            t1 = mu * d[s_] * float((2 * s_ + 1) * s_ * (s_ + 1))
+            t2 = d[s_ - 1] * (dd.from_int(s_ * s_ - m * m).sqrt() * float((s_ + 1) * s_))
+            den = dd.from_int((s_ + 1) ** 2 - m * m).sqrt() * float(s_ * (s_ + 1))
+            d[s_ + 1] = (t1 - t2) / den
+    pi = dd.zeros((nmax + 1,) + shape)
+    tau = dd.zeros((nmax + 1,) + shape)
+    for s_ in range(max(1, m), nmax + 1):
+        pi[s_] = d[s_] * float(m) / sin
+        lo = dd.from_int(s_ * s_ - m * m).sqrt() * float(s_ + 1) / float(2 * s_ + 1)
+        hi = dd.from_int((s_ + 1) ** 2 - m * m).sqrt() * float(s_) / float(2 * s_ + 1)
+        tau[s_] = (d[s_ + 1] * hi - d[s_ - 1] * lo) / sin
+    return pi, tau, d[:nmax + 1]
+
+
+def surface_dd(eps: float, a: float, mu):
+    """surface in double-double: x = r(theta) and r_theta / r at cos theta
+    = mu (DD), for the spheroid of axis ratio eps and semi-axis a (float64,
+    as the particle is defined)."""
+    dd = _dd()
+    c2 = mu * mu
+    s2 = dd.DD(1.0) - c2
+    e2 = dd.DD(eps) * dd.DD(eps)
+    q = s2 + e2 * c2
+    r = dd.DD(a) / q.sqrt()
+    rt_over_r = s2.sqrt() * mu * (e2 - 1.0) / q
+    return r, rt_over_r, s2.sqrt()
+
+
+def _deriv_dd(f, z, f0, nmax):
+    """f'_n(z) = f_{n-1}(z) - n f_n(z) / z (Eqs. 5.260, 5.264) for n >= 1
+    and f'_0 = f0, rows by n; f DD or CDD, z of the same kind as f's
+    argument."""
+    out = f.copy()
+    out[0] = f0
+    for n in range(1, nmax + 1):
+        out[n] = f[n - 1] - f[n] * float(n) / z
+    return out
+
+
+def sal_matrices_dd(eps, x_eq, mr, nmax, ng, equal="surface", mmax=None,
+                    nf=None, ratio=1e2):
+    """sal_matrices in double-double (DECISIONS.md section 174): the Gauss
+    points and weights, the surface, the angular and radial functions and
+    F+ in double-double at the same points; every integral first in
+    float64 from them, and recomputed in double-double where it cancels,
+    its rounding bound sum |f| w above ratio times its value, the
+    diagonal terms always. U's integrand per element is chosen as in
+    sal_matrices. Returns sal_matrices' list with complex128 blocks."""
+    dd = _dd()
+    if mmax is None:
+        mmax = nmax
+    s = complex(mr)
+    S = dd.CDD(dd.DD(s.real), dd.DD(s.imag))
+    if equal == "surface":
+        rv = x_eq / _surface_radius(eps, 1.0)
+    else:
+        rv = x_eq
+    a = rv * eps ** (1 / 3)
+    X, W = gauss_legendre_dd(ng)
+    half = X.hi > 0
+    mu, w = X[half], W[half] * 2.0
+    x, rt, sin = surface_dd(eps, a, mu)
+    xth = x * rt
+    top = nmax + 1
+    zr = dd.CDD(x)
+    psi = riccati_psi_dd(zr, top).re                 # psi_n(x)
+    chi = riccati_chi_dd(x, top)                     # chi_n(x)
+    sx = S * x
+    psis = riccati_psi_dd(sx, top)                   # psi_k(sx)
+    sn, cs = dd.sin_cos(x)
+    _, csz = dd.csin_ccos(sx)
+    dpsi = _deriv_dd(psi, x, cs, top)
+    dchi = _deriv_dd(chi, x, sn, top)
+    dpsis = _deriv_dd(psis, sx, csz, top)
+    forms, _, nf = fplus_auto_dd(nmax, s, x, nf, keep_dd=True)
+    g = xth / x * w
+    gf = g.float()
+    inv_sx2 = dd.CDD(dd.DD(1.0)) / (S * x * x)
+    xf = x.float()
+    out: list[dict] = []
+    for m in range(0, mmax + 1):
+        n0 = max(1, m)
+        nn = np.arange(n0, nmax + 1)
+        if len(nn) == 0:
+            break
+        pi, tau, d = pi_tau_d_dd(mu, sin, m, nmax)
+        pi, tau, d = pi[n0:], tau[n0:], d[n0:]
+        pif, tauf, df = pi.float(), tau.float(), d.float()
+        an = np.sqrt((2 * nn + 1) / (2 * nn * (nn + 1.0)))
+        aa = np.outer(an, an)
+        nf1 = nn * (nn + 1.0)
+        dn = nf1[:, None] - nf1[None, :]
+        np.fill_diagonal(dn, 1.0)
+        ii = nn[:, None]
+        kk = nn[None, :]
+        par = (ii + kk) % 2
+        off = ii != kk
+        lo4, lo3, lo2 = ii >= kk + 4, ii >= kk + 3, ii >= kk + 2
+        sel = slice(n0, nmax + 1)
+        fsel = slice(n0 - 1, nmax)
+        res = {"m": m, "n0": n0}
+        # angular factors in float64, for the first pass
+        pd = pif[:, None, :] * df[None, :, :]
+        ang5 = (nf1[:, None, None] * df[:, None, :] * tauf[None, :, :]
+                - nf1[None, :, None] * tauf[:, None, :] * df[None, :, :])
+        a6 = np.concatenate([nf1[:, None, None] * df[:, None, :] * tauf[None, :, :],
+                             -nf1[None, :, None] * tauf[:, None, :] * df[None, :, :]],
+                            axis=2)
+        g6 = np.concatenate([gf, gf])
+        for kind in ("P", "U"):
+            xi, dxi = (psi[sel], dpsi[sel]) if kind == "P" else (chi[sel], dchi[sel])
+            ps, dps = psis[sel], dpsis[sel]
+
+            # radial factors for element subsets (ia, ib index nn), DD/CDD
+            def rad(name, ia, ib):
+                if name == "xi_dpsi":
+                    return dps[ib] * (xi[ia] * x)
+                if name == "dxi_psi":
+                    return ps[ib] * (dxi[ia] * x)
+                if name == "r8":
+                    return (dps[ib] * dxi[ia] + ps[ib] * xi[ia] * inv_sx2
+                            * dd.DD(nf1[ib][:, None])) * x
+                if name == "r7":
+                    return (dps[ib] * dxi[ia] + ps[ib] * xi[ia] * inv_sx2
+                            * dd.DD(nf1[ia][:, None])) * x
+                return ps[ib] * (xi[ia] * x)                  # xi_psi
+
+            def alt(name, ia, ib):
+                key = {"xi_dpsi": "59", "dxi_psi": "60", "xi_psi": "52",
+                       "r8": "61", "r7": "62"}[name]
+                return forms[key][nn[ia] - 1, nn[ib] - 1]
+
+            def ang(name, ia, ib):
+                if name in ("xi_dpsi", "dxi_psi"):
+                    return pi[ia] * d[ib]
+                if name == "xi_psi":
+                    return (d[ia] * tau[ib] * dd.DD(nf1[ia][:, None])
+                            - tau[ia] * d[ib] * dd.DD(nf1[ib][:, None]))
+                if name == "r8":
+                    return d[ia] * tau[ib] * dd.DD(nf1[ia][:, None])
+                return -(tau[ia] * d[ib] * dd.DD(nf1[ib][:, None]))   # r7
+
+            # float64 radial arrays from the double-double ones
+            xif, dxif = xi.float(), dxi.float()
+            psf, dpsf = ps.complex(), dps.complex()
+            isx2 = inv_sx2.complex()
+            r_xi_dpsi = xf * xif[:, None, :] * dpsf[None, :, :]
+            r_dxi_psi = xf * dxif[:, None, :] * psf[None, :, :]
+            r_xi_psi = xf * xif[:, None, :] * psf[None, :, :]
+            r_7 = xf * (dxif[:, None, :] * dpsf[None, :, :] + nf1[:, None, None]
+                        * xif[:, None, :] * psf[None, :, :] * isx2)
+            r_8 = xf * (dxif[:, None, :] * dpsf[None, :, :] + nf1[None, :, None]
+                        * xif[:, None, :] * psf[None, :, :] * isx2)
+            specs = (("K1", pd, r_xi_dpsi, gf, ("xi_dpsi",), par == 1, lo3),
+                     ("K2", pd, r_dxi_psi, gf, ("dxi_psi",), par == 1, lo3),
+                     ("L5", ang5, r_xi_psi, gf, ("xi_psi",), (par == 0) & off, lo4),
+                     ("L6", a6, np.concatenate([r_8, r_7], axis=2), g6,
+                      ("r8", "r7"), (par == 0) & off, lo2))
+            vals = {}
+            for name, angf, radf, gg, parts, need, lo in specs:
+                v, bnd = _integrate(angf, radf, gg)
+                use_alt = np.zeros(v.shape, dtype=bool)
+                if kind == "U":
+                    fa = {"xi_dpsi": "59", "dxi_psi": "60", "xi_psi": "52"}
+                    if name == "L6":
+                        altf = np.concatenate([forms["61"][fsel, fsel].complex(),
+                                               forms["62"][fsel, fsel].complex()], axis=2)
+                    else:
+                        altf = forms[fa[parts[0]]][fsel, fsel].complex()
+                    va, ba = _integrate(angf, altf, gg)
+                    use_alt = lo & (ba < bnd)
+                    v = np.where(use_alt, va, v)
+                    bnd = np.where(use_alt, ba, bnd)
+                redo = need & (bnd > ratio * np.abs(v))
+                ia, ib = np.nonzero(redo)
+                if len(ia):
+                    tot = dd.czeros(len(ia))
+                    for part in parts:
+                        an_ = ang(part, ia, ib)
+                        ra = rad(part, ia, ib)
+                        if kind == "U":
+                            ua = use_alt[ia, ib]
+                            if np.any(ua):
+                                al = alt(part, ia, ib)
+                                ra = dd.CDD(dd.DD(np.where(ua[:, None], al.re.hi, ra.re.hi),
+                                                  np.where(ua[:, None], al.re.lo, ra.re.lo)),
+                                            dd.DD(np.where(ua[:, None], al.im.hi, ra.im.hi),
+                                                  np.where(ua[:, None], al.im.lo, ra.im.lo)))
+                        tot = tot + (ra * (an_ * g)).sum(axis=-1)
+                    v = v.copy()
+                    v[ia, ib] = tot.complex()
+                vals[name] = np.where(need, v, 0)
+            k1, k2, l5, l6 = vals["K1"], vals["K2"], vals["L5"], vals["L6"]
+            # diagonal terms (Eqs. 25 to 27, and 65 for P) in double-double
+            ppt = pi * pi + tau * tau
+            if kind == "P":
+                lt1 = (psis[n0 + 1:nmax + 2] * psi[sel] * S
+                       - psis[sel] * psi[n0 + 1:nmax + 2])
+            else:
+                lt1 = psis[sel] * dxi - dpsis[sel] * xi * S
+            lt2 = psis[sel] * dxi * S - dpsis[sel] * xi
+            lt3 = psis[sel] * xi * inv_sx2
+            lt1 = (lt1 * (ppt * w)).sum(axis=-1).complex()
+            lt2 = (lt2 * (ppt * w)).sum(axis=-1).complex()
+            lt3 = (lt3 * (tau * d * xth * w)).sum(axis=-1).complex()
+            q12 = aa * (s * s - 1) / s * k1
+            q21 = aa * (1 - s * s) / s * k2
+            q11 = 1j * aa * (s * s - 1) / s / dn * l5
+            q22 = 1j * aa * (s * s - 1) / s / dn * l6
+            diag = np.arange(len(nn))
+            q11[diag, diag] = -1j / s * an ** 2 * lt1
+            q22[diag, diag] = -1j / s * an ** 2 * (lt2 + (s * s - 1) * nf1 * lt3)
+            res[kind] = {"11": q11, "12": q12, "21": q21, "22": q22}
+        out.append(res)
+    return out
+
+
+def riccati_chi_dd(x, nmax):
+    """chi_n(x) = x y_n(x), n = 0 .. nmax, rows by n, x a float64 array:
+    chi_0 = -cos x, chi_1 = -cos x / x - sin x, then upward (Eq. 5.262)."""
+    dd = _dd()
+    X = x if isinstance(x, dd.DD) else dd.DD(np.asarray(x, dtype=float))
+    s, c = dd.sin_cos(X)
+    out = dd.zeros((nmax + 1,) + X.shape)
+    out[0] = -c
+    if nmax >= 1:
+        out[1] = -(c / X) - s
+    for n in range(1, nmax):
+        out[n + 1] = out[n] * float(2 * n + 1) / X - out[n - 1]
+    return out
+
+
+def riccati_psi_dd(z, nmax):
+    """psi_n(z) = z j_n(z), n = 0 .. nmax, rows by n, z a complex128 or CDD
+    array,
+    by the downward ratio of Eqs. (5.255) to (5.259) started at nmax +
+    |z| + 60, and psi_0 = sin z."""
+    dd = _dd()
+    if isinstance(z, dd.CDD):
+        Z = z
+        z = z.complex()
+    else:
+        Z = dd.CDD(dd.DD(np.real(z).astype(float)),
+                   dd.DD(np.imag(z).astype(float)))
+    top = nmax + int(np.max(np.abs(z))) + 60
+    ratio = [None] * (top + 1)
+    rr = Z / float(2 * top + 1)
+    for n in range(top, 0, -1):
+        ratio[n] = rr
+        rr = dd.CDD(dd.DD(1.0)) / (dd.CDD(dd.DD(float(2 * n - 1))) / Z - rr)
+    sz, _ = dd.csin_ccos(Z)
+    out = dd.czeros((nmax + 1,) + Z.shape)
+    out[0] = sz
+    for n in range(1, nmax + 1):
+        # psi_n / psi_{n-1} = j_n / j_{n-1}
+        out[n] = out[n - 1] * ratio[n]
+    return out
+
+
+def fplus_last_row_dd(n, s, x, loss=None):
+    """fplus_last_row in double-double: the same series (SAL Appendix B),
+    with gamma by B.13 to B.16 for q < n - k and, for q >= n - k, the
+    vector c_{i,q} (0 <= i <= q) of Eq. (B.17) started at q = n - k by
+    B.17 and B.19 and carried upward in q by c_{i,q+1} = c_{i,q} (q + 1)
+    s^2 / ((q + 1 - i) (2k + 2q - 2i + 3)) and c_{q+1,q+1} = c_{q,q} /
+    (2q + 1 - 2n) (B.18), which follow from their definition by Eqs.
+    (B.3), (B.4), (A.5) and (A.6). Every array is carried as a mantissa
+    and a power of two. Returns {k: CDD over x}."""
+    dd = _dd()
+    X = x if isinstance(x, dd.DD) else dd.DD(np.asarray(x, dtype=float))
+    x = X.hi
+    S = dd.CDD(dd.DD(complex(s).real), dd.DD(complex(s).imag))
+    S2 = S * S
+    S2m1 = S2 - dd.CDD(dd.DD(1.0))
+    X2 = X * X
+    one = dd.CDD(dd.DD(1.0))
+    # u_rb (B.16 with the factor 2, DATA.md section 60), columns scaled
+    bmax = n // 2 + 1
+    rr = np.arange(bmax + 2, dtype=float)
+    ucol = dd.zeros(bmax + 2)
+    ucol[0] = dd.DD(1.0)
+    ucols, uexps = [ucol], [0]
+    e_acc = 0
+    for b in range(bmax):
+        prev = ucols[-1]
+        up = dd.zeros(bmax + 2)
+        up[:-1] = prev[1:]
+        um = dd.zeros(bmax + 2)
+        um[1:] = prev[:-1]
+        nxt = (prev * (2 * n - 1 - 4 * rr) - up * (2 * n - 1 - 2 * rr)
+               + um * (2 * rr))
+        nxt, e = dd.normalise(nxt)
+        e_acc += e
+        ucols.append(nxt)
+        uexps.append(e_acc)
+    # powers of s^2 - 1 for beta (B.14)
+    pw = [one]
+    for j in range(1, n + 1):
+        pw.append(pw[-1] * S2m1)
+    out = {}
+    abar, abexp = dd.DD(1.0), 0          # alpha-bar at k = n - 2 (B.23)
+    for k in range(n - 2, -1, -2):
+        if k < n - 2:
+            abar, e = dd.normalise(abar / float(-(n - k - 2)))   # (B.24)
+            abexp += e
+        if k > n - 4:
+            continue
+        qmin = (n - k) // 2 - 1
+        qint = n - k
+        total = dd.czeros(x.shape)
+        biggest = np.zeros(x.shape)
+        alpha = dd.DD(np.full(x.shape, abar.hi), np.full(x.shape, abar.lo))
+        aexp = np.full(x.shape, abexp, dtype=int)
+        small = 0
+        q = qmin
+        cvec = None
+        while True:
+            if q > qmin:                                  # (B.22)
+                alpha, e = dd.normalise(alpha * X2 / float(-2 * q), axis="each")
+                aexp = aexp + e
+            if q <= qint - 1:                             # B.1: (B.13)
+                b = n - k - q - 1
+                gam = dd.CDD(dd.DD(0.0))
+                for j in range(max(0, 2 * (q - qmin) - 1), q + 1):
+                    r = q - j
+                    if r <= b and b <= bmax:
+                        gam = gam + pw[j] * dd.from_int(math.comb(q, j)) \
+                            * ucols[b][r]
+                gexp = uexps[b]
+            else:                                         # B.2
+                if cvec is None:
+                    # c_{i,qint} for i = qint .. 0 by B.17 from B.19
+                    c = dd.CDD(dd.DD(1.0) / float(2 * k + 1))
+                    vals = [c]
+                    for i in range(qint - 1, -1, -1):
+                        c = c * S2 * float((i + 1) * (2 * i + 1 - 2 * n)) \
+                            / float((qint - i) * (2 * k + 2 * qint - 2 * i + 1))
+                        vals.append(c)
+                    vals.reverse()
+                    cvec = dd.CDD(dd.DD(np.array([v.re.hi for v in vals]),
+                                        np.array([v.re.lo for v in vals])),
+                                  dd.DD(np.array([v.im.hi for v in vals]),
+                                        np.array([v.im.lo for v in vals])))
+                    cvec, cexp = dd.normalise(cvec)
+                    cq = q
+                while cq < q:
+                    i = np.arange(cq + 1, dtype=float)
+                    fac = dd.DD(np.full(i.shape, float(cq + 1))) / dd.DD(
+                        (cq + 1 - i) * (2 * k + 2 * cq - 2 * i + 3))
+                    new = cvec * fac
+                    new = new * S2
+                    last = cvec[cq] / float(2 * cq + 1 - 2 * n)
+                    grown = dd.czeros(cq + 2)
+                    grown[:cq + 1] = new
+                    grown[cq + 1] = last
+                    cvec, e = dd.normalise(grown)
+                    cexp += e
+                    cq += 1
+                gam = cvec.sum()
+                gexp = cexp
+            term = (gam * alpha).ldexp(aexp + gexp)
+            biggest = np.maximum(biggest, np.abs(term.re.hi) + np.abs(term.im.hi))
+            new = total + term
+            if q >= qint:
+                same = (np.all(new.re.hi == total.re.hi) and np.all(new.re.lo == total.re.lo)
+                        and np.all(new.im.hi == total.im.hi) and np.all(new.im.lo == total.im.lo))
+                small = small + 1 if same else 0
+                if small >= 3:
+                    total = new
+                    break
+            total = new
+            q += 1
+            if q > qint + 4000 or not np.all(np.isfinite(total.re.hi)):
+                raise RuntimeError("the series for F+ did not converge")
+        spow = one
+        for _ in range(k + 1):
+            spow = spow * S
+        out[k] = -(spow * total)
+        if loss is not None:
+            mag = np.abs(out[k].re.hi) + np.abs(out[k].im.hi)
+            loss.append(float(np.max(biggest * abs(complex(s)) ** (k + 1)
+                                     / np.maximum(mag, 1e-300))))
+    return out
+
+
+def fplus_forms_dd(f, nmax):
+    """The cancellation-free radial forms of SAL's Eqs. (52) and (59) to
+    (62), formed in double-double from F+ (a CDD [n, k, point]): CDD
+    arrays [n - 1, k - 1, point] for n, k = 1 .. nmax, keyed '52', '59',
+    '60', '61', '62'."""
+    dd = _dd()
+    nn = np.arange(1, nmax + 1)
+    ii = nn[:, None]
+    kk = nn[None, :]
+
+    def F(a, b):
+        return f[a, b]
+
+    def w(v):                              # integer weights, broadcast
+        return dd.DD(np.asarray(v, dtype=float)[..., None])
+    out = {"52": F(ii, kk)}
+    out["59"] = ((F(ii, kk - 1) * w(kk + 1 + 0 * ii) - F(ii, kk + 1) * w(kk + 0 * ii))
+                 / w(2 * kk + 1 + 0 * ii))
+    out["60"] = ((F(ii - 1, kk) * w(ii + 1 + 0 * kk) - F(ii + 1, kk) * w(ii + 0 * kk))
+                 / w(2 * ii + 1 + 0 * kk))
+    den = w((2 * ii + 1) * (2 * kk + 1))
+    npk = w(ii + kk + 1)
+    out["61"] = ((npk * (F(ii - 1, kk - 1) * w(kk + 1 + 0 * ii)
+                         + F(ii + 1, kk + 1) * w(kk + 0 * ii))
+                  + w(kk - ii) * (F(ii + 1, kk - 1) * w(kk + 1 + 0 * ii)
+                                  + F(ii - 1, kk + 1) * w(kk + 0 * ii))) / den)
+    out["62"] = ((npk * (F(ii - 1, kk - 1) * w(ii + 1 + 0 * kk)
+                         + F(ii + 1, kk + 1) * w(ii + 0 * kk))
+                  + w(ii - kk) * (F(ii - 1, kk + 1) * w(ii + 1 + 0 * kk)
+                                  + F(ii + 1, kk - 1) * w(ii + 0 * kk))) / den)
+    return out
+
+
+def fplus_auto_dd(nmax, s, x, nf=None, tol=1e-24, step=40, chunk=128,
+                  keep_dd=False):
+    """F+ in double-double and its forms (fplus_forms_dd). With nf None
+    the order starts as in fplus_auto and rises by step until F+ for n, k
+    <= nmax + 1 changes by at most tol relative from one order to the
+    next: the recursion of Eq. (51) carries the last row's error into the
+    rows used by a factor that only a higher order reduces (DECISIONS.md
+    section 174), which the series' own loss does not show. Points are
+    taken chunk at a time. Returns (forms, F+ as complex128 [point, n, k]
+    up to nmax + 1, nf); the forms are CDD with keep_dd, else complex128.
+    x is float64 or DD."""
+    dd = _dd()
+    X = x if isinstance(x, dd.DD) else dd.DD(np.asarray(x, dtype=float))
+    x = X.hi
+    auto = nf is None
+    if auto:
+        sx = abs(complex(s)) * float(np.max(x))
+        nf = math.ceil(sx + 4.05 * sx ** (1 / 3)) + 10
+    nf = max(nf, nmax)
+    forms: dict = {}
+    fp = np.zeros((len(x), nmax + 2, nmax + 2), dtype=complex)
+    order = nf
+    for c0 in range(0, len(x), chunk):
+        xc = X[c0:c0 + chunk]
+        nfc = nf
+        f = fplus_matrix_dd(nfc, s, xc)
+        if auto:
+            while True:
+                g = fplus_matrix_dd(nfc + step, s, xc)
+                a = f[:nmax + 2, :nmax + 2].complex()
+                b = g[:nmax + 2, :nmax + 2].complex()
+                big = np.abs(b) > 0
+                # relative change, in double-double where it is small
+                diff = (f[:nmax + 2, :nmax + 2] - g[:nmax + 2, :nmax + 2]).complex()
+                rel = np.max(np.abs(diff[big]) / np.abs(b[big])) if np.any(big) else 0.0
+                del a
+                f, nfc = g, nfc + step
+                if rel <= tol:
+                    break
+        order = max(order, nfc)
+        part = fplus_forms_dd(f, nmax)
+        for key, v in part.items():
+            forms.setdefault(key, []).append(v)
+        fp[c0:c0 + chunk] = np.transpose(f[:nmax + 2, :nmax + 2].complex(), (2, 0, 1))
+    if keep_dd:
+        forms = {key: dd.CDD(dd.DD(np.concatenate([v.re.hi for v in vs], axis=2),
+                                   np.concatenate([v.re.lo for v in vs], axis=2)),
+                             dd.DD(np.concatenate([v.im.hi for v in vs], axis=2),
+                                   np.concatenate([v.im.lo for v in vs], axis=2)))
+                 for key, vs in forms.items()}
+    else:
+        forms = {key: np.concatenate([v.complex() for v in vs], axis=2)
+                 for key, vs in forms.items()}
+    return forms, fp, order
+
+
+def fplus_matrix_dd(nf, s, x, loss=None):
+    """fplus_matrix in double-double: CDD of shape (nf + 2, nf + 2, len(x))
+    indexed [n, k, point], the recursion of Eq. (51) solved for F+_{n,k-1}
+    one column at a time, all n at once."""
+    dd = _dd()
+    X = x if isinstance(x, dd.DD) else dd.DD(np.asarray(x, dtype=float))
+    x = X.hi
+    top = nf + 1
+    chi = riccati_chi_dd(X, top)                     # (n, p)
+    S = dd.CDD(dd.DD(complex(s).real), dd.DD(complex(s).imag))
+    psi = riccati_psi_dd(S * X, top)                 # (k, p), s x exact
+    xchi = chi * X                                   # broadcast over p
+    f = dd.czeros((top + 1, top + 1, len(x)))
+    for n in range(top + 1):
+        ks = np.arange(top + 1)
+        ok = (n <= ks + 2) & ((n + ks) % 2 == 0)
+        if np.any(ok):
+            kk = ks[ok]
+            f[n, kk] = psi[kk] * xchi[n][None, :]
+    for k, v in fplus_last_row_dd(top, s, X, loss).items():
+        f[top, k] = v
+    for k in range(top - 3, 0, -1):                  # centre column k
+        n = np.arange(k + 3, top)
+        n = n[(n + k) % 2 == 1]
+        if len(n) == 0:
+            continue
+        coef = dd.CDD(dd.DD(float(2 * k + 1))) / (S * dd.DD((2.0 * n + 1)[:, None]))
+        f[n, k - 1] = coef * (f[n + 1, k] + f[n - 1, k]) - f[n, k + 1]
+    return f
 
 
 # -- the checks of section 172 -------------------------------------------------
