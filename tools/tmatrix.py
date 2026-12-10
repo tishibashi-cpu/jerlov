@@ -2768,7 +2768,9 @@ def check_dd_arithmetic(path_out, n=20000, seed=174, log=print):
     on n random pairs with exponents from -150 to 150 (so that products
     and quotients stay in float64's range), against mpmath at 60 digits;
     the sum's error relative to |x| + |y| (Dekker's bound 7.6), the
-    others relative to the result."""
+    others relative to the result. Results below 1e-270 are counted apart:
+    there the tail falls below float64's normal range (2^-1022) and loses
+    bits, a limit of the format, not of the operations."""
     import mpmath as mp
     dd = _dd()
     mp.mp.dps = 60
@@ -2787,15 +2789,22 @@ def check_dd_arithmetic(path_out, n=20000, seed=174, log=print):
            "square root": (b.abs().sqrt(), lambda u, v: mp.sqrt(abs(v)))}
     rows = []
     for name, (got, ref) in ops.items():
-        worst = 0.0
+        worst = worst_tiny = 0.0
+        tiny = 0
         for i in range(n):
             u = mp.mpf(float(a.hi[i])) + mp.mpf(float(a.lo[i]))
             v = mp.mpf(float(b.hi[i])) + mp.mpf(float(b.lo[i]))
             e = ref(u, v)
             g = mp.mpf(float(got.hi[i])) + mp.mpf(float(got.lo[i]))
             den = abs(u) + abs(v) if name == "sum" else abs(e)
-            worst = max(worst, float(abs(g - e) / den))
-        rows.append({"operation": name, "pairs": n, "max_rel": f"{worst:.3e}"})
+            r = float(abs(g - e) / den)
+            if abs(e) < mp.mpf("1e-270"):
+                tiny += 1
+                worst_tiny = max(worst_tiny, r)
+            else:
+                worst = max(worst, r)
+        rows.append({"operation": name, "pairs": n, "max_rel": f"{worst:.3e}",
+                     "below_1e-270": tiny, "max_rel_below": f"{worst_tiny:.3e}"})
         log(rows[-1])
     _write(path_out, rows)
     return rows

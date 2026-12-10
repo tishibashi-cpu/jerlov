@@ -1,5 +1,5 @@
-operation,pairs,max_rel
-sum,20000,1.788e-32
-product,20000,1.816e-29
-quotient,20000,8.063e-27
-square root,20000,3.181e-32
+operation,pairs,max_rel,below_1e-270,max_rel_below
+sum,20000,1.788e-32,0,0.000e+00
+product,20000,5.654e-32,80,1.816e-29
+quotient,20000,6.956e-32,101,8.063e-27
+square root,20000,3.181e-32,0,0.000e+00
