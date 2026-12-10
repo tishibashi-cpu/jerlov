@@ -13897,3 +13897,67 @@ package does not change.
    the method): within 1e-8.
 
 A patch release, 1.43.5, tools and data only; the default author.
+
+## 177. The invariant imbedding T-matrix method: what limits it, and the checks revised
+
+Building section 176's tool found two things that change its checks.
+The user chose on 2026-12-10 to go on with the method at the accuracy
+it has (about 1e-4 for spheroids at practical orders) rather than to
+extrapolate or to change method.
+
+**The radial integration.** BYKM's recurrence (their Eq. 17, with the
+radial points and weights of Eq. 53) converges as the square of the
+layer thickness: for a sphere of x = 2, m = 1.5, its error fell by four
+for each doubling of the layers (6.4e-4 at 40 layers, 1.0e-5 at 320),
+as Doicu, Wriedt and Khebbache (2019) also report for their central
+and forward recurrences ("the convergence rates ... rather low"). Their
+Eq. (66) states the same T as the solution of a matrix Riccati
+equation, which in BYKM's notation (k = 1) is dT/dr = i (J^T + T H^T) U
+(J + H T); the tool integrates it by the classical fourth-order
+Runge-Kutta method instead of the recurrence. Started from the T matrix
+of the inscribed sphere (their initial condition 2, BYKM's Fig. 1b,
+computed with every order by the tool's own EBCM at axis ratio 1), its
+error for the sphere fell by about sixteen per doubling (x = 2: 3.8e-5
+at 20 steps, 1.7e-7 at 80). Started from zero at r = 0 it lost its
+order (the Hankel functions at small r). For a spheroid the set of
+angles inside the particle changes like a square root of the radius
+near the inscribed and circumscribed spheres; the radius is therefore
+taken as r_in + (r_out - r_in)(3 s^2 - 2 s^3) of an even step in s,
+which makes the integrand smooth (the remedy Wu and Xiong 2026,
+arXiv:2606.21063, describe for faceted particles is the same kind of
+substitution), and the theta integral of BYKM's Eq. (30) is split where
+the sphere crosses the surface.
+
+**The orders.** With the radial integration converged, the spheroid of
+a/b = 0.5, x = 3, m = 1.5 + 0.02i differs from the stable EBCM (whose
+C_ext has converged to 1e-12 by n_max = 16) by -6.33e-4 in C_ext at
+n_max = 16, -3.18e-4 at 24, -2.15e-4 at 32, -1.35e-4 at 48 and -1.05e-4
+at 64: the error falls about as 1/n_max. TransitionMatrices.jl's
+boundary-conformal IITM gives -6.33e-4, -2.15e-4 and -9.7e-5 at 16, 32
+and 64 (its plain IITM -1.1e-3, -1.3e-3 and +3.1e-4), so this is the
+method, not the implementation: expanding the field inside a
+non-spherical boundary on spherical shells converges slowly in the
+order. BYKM report agreement with the EBCM "up to four decimal"
+places, which is the same.
+
+**The checks, revised** (section 176's checks 2 and 3 at 1e-6 cannot be
+met at any order that can be computed):
+
+1. **A sphere,** as set, but from the inscribed-sphere start of a
+   smaller sphere (x/2) rather than from zero: C_ext and C_sca within
+   1e-10 of `tools/mie.py` at x = 1, 10 and 50, m = 1.05 and 1.5 + 0.01i,
+   with the steps needed reported.
+2. **The same method elsewhere:** spheroids against TransitionMatrices.jl's
+   boundary-conformal IITM at the same n_max, both converged in their
+   radial and angular steps: within 1e-6.
+3. **Against the EBCM, reported:** the ten hardest cases of section 171
+   at the extended-precision code's n_max, the steps converged to 1e-7
+   (the differences are near 1e-4; at twice n_max a case of x = 30 would
+   take hours), against that code; no criterion.
+4. Section 176's x_v = 60, 100 and 150 are not attempted with this
+   method: at 1/n_max convergence they would need orders far beyond what
+   the EBCM in double-double (section 175) already gives exactly.
+
+The non-axisymmetric stage keeps its own later section; there the IITM
+is the only method in the tool, and its checks will be set against the
+same method elsewhere and against the order convergence seen here.

@@ -3183,6 +3183,126 @@ def check_dd_quad(path_quad, path_out, log=print):
     return rows
 
 
+# -- the checks of section 177 ------------------------------------------------
+
+def _sphere_cs_from_block(b):
+    """C_ext and C_sca of a sphere (k = 1) from its m = 1 block."""
+    n = np.arange(1, b["T11"].shape[0] + 1)
+    d11, d22 = np.diag(b["T11"]), np.diag(b["T22"])
+    ext = -2 * math.pi * float(np.sum((2 * n + 1) * (d11 + d22).real))
+    sca = 2 * math.pi * float(np.sum((2 * n + 1) * (abs(d11) ** 2 + abs(d22) ** 2)))
+    return ext, sca
+
+
+def check_iitm_sphere(path_out, log=print):
+    """Check 1: a homogeneous sphere by the Riccati equation from the
+    T matrix of the sphere of half its radius, steps doubled from 25
+    until C_ext and C_sca change by less than 1e-12, against the
+    Lorenz-Mie coefficients of tools/mie.py (whose time convention is
+    the conjugate: T11 = -conj(b_n), T22 = -conj(a_n))."""
+    import mie
+    rows = []
+    for x in (1.0, 10.0, 50.0):
+        for mr in (1.05 + 0j, 1.5 + 0.01j):
+            nmax = int(x + 4.05 * x ** (1 / 3)) + 8
+            a, b = mie.coefficients(x, complex(mr.real, -mr.imag))
+            nn = np.arange(1, len(a) + 1)
+            ext0 = 2 * math.pi * float(np.sum((2 * nn + 1) * (a + b).real))
+            sca0 = 2 * math.pi * float(np.sum((2 * nn + 1) * (abs(a) ** 2 + abs(b) ** 2)))
+            r0 = x / 2
+            st = t_matrix(1.0, r0, mr, nmax, 4 * nmax, "volume", mmax=1)
+            starts = {blk["m"]: np.block([[blk["T11"], blk["T12"]],
+                                          [blk["T21"], blk["T22"]]]) for blk in st}
+            prev = None
+            steps = 25
+            while True:
+                bl = _riccati_mapped(nmax, mr, lambda s_: r0 + (x - r0) * s_,
+                                     lambda s_: x - r0, steps,
+                                     lambda r: (0.0, math.pi / 2), 2 * nmax,
+                                     lambda m, nn_: starts[m], 1)
+                ext, sca = _sphere_cs_from_block(bl[1])
+                if prev is not None and max(abs(ext / prev[0] - 1),
+                                            abs(sca / prev[1] - 1)) < 1e-12:
+                    break
+                prev = (ext, sca)
+                steps *= 2
+                if steps > 20000:
+                    break
+            row = {"x": x, "m": f"{mr.real:g}{mr.imag:+g}i", "nmax": nmax,
+                   "steps": steps, "cext_iitm": f"{ext:.15g}", "cext_mie": f"{ext0:.15g}",
+                   "csca_iitm": f"{sca:.15g}", "csca_mie": f"{sca0:.15g}",
+                   "rel_cext": f"{ext / ext0 - 1:.3e}", "rel_csca": f"{sca / sca0 - 1:.3e}"}
+            rows.append(row)
+            log(row)
+            _write(path_out, rows)
+    return rows
+
+
+# TransitionMatrices.jl 0.7.0 (commit e4eedb7), ConformalIITM(n_max, 800,
+# 8 n_max) in Float64, run here on 2026-12-10 (from Nr 400 to 800 C_ext
+# moved by at most 5.5e-11): (eps, x_eq surface, m, n_max, C_ext, C_sca).
+IITM_REFERENCE = (
+    (0.5, 3.0, 1.5 + 0.02j, 16, 80.07653344690006, 73.44954714224349),
+    (0.5, 3.0, 1.5 + 0.02j, 32, 80.11002924452178, 73.47925059568387),
+    (2.0, 5.0, 1.33 + 0j, 18, 235.2845232753791, 235.2845232753784),
+    (2.0, 5.0, 1.33 + 0j, 36, 235.36857939740187, 235.3685793974),
+)
+
+
+def _iitm_converged(eps, x, mr, nmax, tol=1e-11, steps=40):
+    """t_matrix_iitm with the steps doubled until C_ext and C_sca change
+    by less than tol; returns (C_ext, C_sca, steps)."""
+    prev = None
+    while True:
+        e, c = cross_sections(t_matrix_iitm(eps, x, mr, nmax, steps))
+        if prev is not None and max(abs(e / prev[0] - 1), abs(c / prev[1] - 1)) < tol:
+            return e, c, steps
+        prev = (e, c)
+        steps *= 2
+        if steps > 5000:
+            return e, c, steps
+
+
+def check_iitm_reference(path_out, log=print):
+    """Check 2: the spheroids of IITM_REFERENCE, the tool's IITM with its
+    steps converged, against TransitionMatrices.jl's boundary-conformal
+    IITM at the same n_max; and the stable EBCM's values for check 3."""
+    rows = []
+    for eps, x, mr, nmax, ce, cs in IITM_REFERENCE:
+        e, c, steps = _iitm_converged(eps, x, mr, nmax)
+        eb, cb = cross_sections(t_matrix(eps, x, mr, 2 * nmax, 8 * nmax, method="stable"))
+        row = {"eps": eps, "x": x, "m": f"{mr.real:g}{mr.imag:+g}i", "nmax": nmax,
+               "steps": steps, "cext_tool": f"{e:.15g}", "cext_jl": f"{ce:.15g}",
+               "rel_cext": f"{e / ce - 1:.3e}", "rel_csca": f"{c / cs - 1:.3e}",
+               "vs_ebcm_cext": f"{e / eb - 1:.3e}", "vs_ebcm_csca": f"{c / cb - 1:.3e}"}
+        rows.append(row)
+        log(row)
+        _write(path_out, rows)
+    return rows
+
+
+def check_iitm_ebcm(path_quad, path_out, log=print):
+    """Check 3 (reported, no criterion): the ten cases of section 171 by
+    the IITM at the extended-precision code's n_max, the steps converged
+    to 1e-7, against that code."""
+    rows = []
+    cases = []
+    with open(path_quad) as fh:
+        for r in csv.DictReader(fh):
+            cases.append((r["m"], float(r["eps"]), float(r["x"]), int(r["nmax"]),
+                          float(r["quad_cext"]), float(r["quad_csca"])))
+    for label, eps, x, nmax, ce, cs in cases:
+        mr = complex(label.replace("i", "j"))
+        for n in (nmax,):
+            e, c, steps = _iitm_converged(eps, x, mr, n, tol=1e-7)
+            row = {"case": f"{label} a/b={eps} x={x}", "nmax": n, "steps": steps,
+                   "rel_cext": f"{e / ce - 1:.3e}", "rel_csca": f"{c / cs - 1:.3e}"}
+            rows.append(row)
+            log(row)
+            _write(path_out, rows)
+    return rows
+
+
 if __name__ == "__main__":
     import sys
     part = sys.argv[1]
