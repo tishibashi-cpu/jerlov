@@ -13823,3 +13823,77 @@ every printed digit). Section 173's double result there (32381.0565404
 at n_max 105) is within 1.3e-9 of it, not 6.7e-8 as reported. Its x_v =
 30 and 100 references stand (8.1e-14 and 4.6e-11 off the fixed-order
 values). `stable_beyond.csv` keeps the references it was computed with.
+
+## 176. The invariant imbedding T-matrix method in tools (1.43.5): the plan
+
+Step 3 of the order recorded in NEXT_STEPS.md (non-rotational particles
+and x > 150) was taken up on 2026-12-10. Of the three methods surveyed
+(the invariant imbedding T-matrix method, the discrete dipole
+approximation, the physical-geometric optics hybrid), the user chose the
+IITM first: it yields a T matrix, so the orientation average, the
+expansion coefficients and every check after them are reused. The user
+asked to use both the open sources and the PDFs they can supply. The
+package does not change.
+
+### The sources
+
+- L. Bi, P. Yang, G. W. Kattawar and M. I. Mishchenko (2013), "Efficient
+  implementation of the invariant imbedding T-matrix method and the
+  separation of variables method applied to large nonspherical
+  inhomogeneous particles", J. Quant. Spectrosc. Radiat. Transfer 116,
+  169-183, doi:10.1016/j.jqsrt.2012.11.014, read in the copy NASA's
+  Technical Reports Server makes available (20140010884; not shipped):
+  the recurrence of Eq. (17) with Eqs. (18) to (25), its derivation in
+  Appendix A (Eqs. 39 to 68), the U matrix for a particle with an axis
+  and a plane of symmetry (Eqs. 30 and 31), its separation in m (Eq. 38),
+  the start from the Lorenz-Mie T matrix of the inscribed sphere (Eq. 16
+  and Fig. 1b), and the conventions (Eqs. 1 to 8), which follow
+  Mishchenko et al. (2002) as the tool does.
+- A. Doicu, T. Wriedt and N. Khebbache (2019), "An overview of the
+  methods for deriving recurrence relations for T-matrix calculation",
+  J. Quant. Spectrosc. Radiat. Transfer 224, 289-302,
+  doi:10.1016/j.jqsrt.2018.11.029, read in the copy at elib.dlr.de (not
+  shipped): an independent derivation of the same recurrence, and the
+  treatment of overflow at large n.
+- B. R. Johnson (1988), Appl. Opt. 27, 4861-4873, doi:10.1364/AO.27.004861,
+  the original, if the user supplies it; otherwise recorded as not read.
+
+### The tool, in two stages
+
+1. **Rotationally symmetric particles with a plane of symmetry** (this
+   section, 1.43.5): `t_matrix(..., method="iitm")` for spheroids,
+   giving the tool's T blocks so that everything after them is unchanged.
+   The radius from the inscribed to the circumscribed sphere is divided
+   into layers by Gauss-Legendre points (the weights w_p of Eq. 53); at
+   each the U matrix of Eq. (30) is integrated over theta, split where
+   the layer's sphere crosses the surface, so that the step function of
+   [epsilon(r, theta) - 1] is integrated exactly up to the quadrature's
+   own error; the recurrence of Eq. (38) runs per m. Where it needs
+   it, the double-double arithmetic of section 175 is available.
+2. **Particles without an axis of symmetry** (a later section of its own,
+   after this one): the full recurrence of Eq. (17) with the U matrix of
+   Eq. (27), and the orientation average for a T matrix that couples m,
+   checked against TransitionMatrices.jl's arbitrary-shape IITM and, if
+   it can be built here, ADDA.
+
+### Checks, set now
+
+1. **A sphere.** The recurrence over a homogeneous sphere (from T = 0 at
+   a small radius, without the Lorenz-Mie start) against `tools/mie.py`
+   at x = 1, 10 and 50, m = 1.05 and 1.5 + 0.01i: C_ext and C_sca within
+   1e-10 relative once the number of layers has converged.
+2. **Spheroids against the stable EBCM.** The ten hardest cases of
+   section 171 against the extended-precision code and the stable method
+   (section 175): C_ext, C_sca and the mean cosine within 1e-6; the
+   paper's Table 2 and Table 1 B of section 172 within 1e-6 of the
+   arbitrary-precision values.
+3. **Large spheroids.** m = 1.05, a/b = 2, x_v = 60 and 100 against
+   section 175's fixed-order references: within 1e-6, with the layers
+   and points needed and the time reported; x_v = 150 reported, against
+   TransitionMatrices.jl in Double64 if that can be run here in
+   reasonable time.
+4. **The same method elsewhere.** One spheroid against TransitionMatrices.jl's
+   axisymmetric IITM at the same orders (an implementation check, not of
+   the method): within 1e-8.
+
+A patch release, 1.43.5, tools and data only; the default author.
