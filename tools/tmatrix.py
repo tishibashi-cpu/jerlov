@@ -32,6 +32,15 @@ Somerville, B. Auguie and E. C. Le Ru (2013), J. Quant. Spectrosc.
 Radiat. Transfer 123, 153-168, doi:10.1016/j.jqsrt.2013.01.023, written
 from its equations with two misprints corrected (DATA.md section 60).
 
+t_matrix_iitm (DECISIONS.md sections 176 to 178) gives the same blocks
+by the invariant imbedding T-matrix method: the matrix Riccati equation
+of A. Doicu, T. Wriedt and N. Khebbache (2019), J. Quant. Spectrosc.
+Radiat. Transfer 224, 289-302, doi:10.1016/j.jqsrt.2018.11.029 (their
+Eq. 66), with the U matrix of L. Bi, P. Yang, G. W. Kattawar and M. I.
+Mishchenko (2013), ibid. 116, 169-183, doi:10.1016/j.jqsrt.2012.11.014
+(their Eqs. 30, 31 and 38), integrated by the fourth-order Runge-Kutta
+method from the inscribed sphere to the circumscribed one.
+
 The relative refractive index is m = n + ik with k >= 0 for absorption
 (the book's sign). Sizes are in units of the wavelength in the medium
 divided by 2 pi unless a wavelength is given.
@@ -3199,14 +3208,17 @@ def check_iitm_sphere(path_out, log=print, cases=None, max_steps=102400):
     T matrix of the sphere of half its radius, steps doubled from 25
     until C_ext and C_sca change by less than 1e-12, against the
     Lorenz-Mie coefficients of tools/mie.py (whose time convention is
-    the conjugate: T11 = -conj(b_n), T22 = -conj(a_n))."""
+    the conjugate: T11 = -conj(b_n), T22 = -conj(a_n)), summed to the
+    same n_max."""
     import mie
     rows = []
     if cases is None:
         cases = [(x, mr) for x in (1.0, 10.0, 50.0) for mr in (1.05 + 0j, 1.5 + 0.01j)]
     for x, mr in cases:
         nmax = int(x + 4.05 * x ** (1 / 3)) + 8
-        a, b = mie.coefficients(x, complex(mr.real, -mr.imag))
+        # summed to the same order: Wiscombe's N (66 at x = 50) leaves out
+        # terms the T matrix keeps (4.1e-10 of C_ext there)
+        a, b = mie.coefficients(x, complex(mr.real, -mr.imag), nmax)
         nn = np.arange(1, len(a) + 1)
         ext0 = 2 * math.pi * float(np.sum((2 * nn + 1) * (a + b).real))
         sca0 = 2 * math.pi * float(np.sum((2 * nn + 1) * (abs(a) ** 2 + abs(b) ** 2)))
@@ -3335,5 +3347,9 @@ if __name__ == "__main__":
         check_stable_grid(out / "grid.csv", out / "stable_grid.csv")
         check_stable_beyond(out / "stable_beyond.csv")
         check_stable_fplus(out / "stable_fplus.csv")
+    elif part == "iitm":          # tmatrix.py iitm OUT_DIR
+        check_iitm_sphere(out / "iitm_sphere.csv")
+        check_iitm_reference(out / "iitm_reference.csv")
+        check_iitm_ebcm(out / "quad.csv", out / "iitm_ebcm.csv")
     else:
         raise SystemExit(f"unknown part {part}")

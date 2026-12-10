@@ -114,9 +114,13 @@ def _psi_down(x: float, nmax: int) -> np.ndarray:
     return u[:nmax + 1] * scale
 
 
-def coefficients(x: float, m: complex) -> tuple[np.ndarray, np.ndarray]:
-    """a_n and b_n, n = 1 .. N (Wiscombe's Eqs. 16)."""
-    nmax = n_terms(x)
+def coefficients(x: float, m: complex,
+                 nmax: int | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """a_n and b_n, n = 1 .. N (Wiscombe's Eqs. 16); N is Wiscombe's
+    Eq. (50) unless nmax is given (to compare with a T matrix of that
+    order)."""
+    if nmax is None:
+        nmax = n_terms(x)
     z = m * x
     # A_n(z) by downward recurrence (Eq. 22) from A_N by Lentz's method.
     a = np.zeros(nmax + 1, dtype=complex)
