@@ -4,6 +4,32 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.43.4 — 2026-12-10
+
+The stable T-matrix method in double-double precision, in tools
+(DECISIONS.md sections 174 and 175). Tools and data only; no shipped
+value changed.
+
+**Added, in tools.** `tools/ddfloat.py`, double-double arithmetic (about
+32 digits) on NumPy arrays, written from Dekker (1971), and
+`precision="double-double"` for the stable method in `tools/tmatrix.py`.
+At large sizes nearly every integral of the method cancels, so the
+quadrature, the particle's surface and every function enter in
+double-double; each integral is recomputed in double-double only where
+it loses more than two digits (29 percent of them at x_v = 100).
+
+**Checks.** A spheroid of x_v = 100 (m = 1.05, a/b = 2), out of reach in
+double precision (8.1e-5 off), now within 1.5e-14 of an independent
+implementation in double-double, x_v = 30 and 60 within 6e-16; the
+paper's arbitrary-precision values within 8.7e-15 and 8.0e-10; the ten
+hardest cases within 4.0e-10 of Mishchenko's extended-precision code.
+x_v = 100 takes about 21 minutes here.
+
+**Corrected.** 1.43.3's reference at x_v = 60 was itself 6.9e-8 off,
+because the reference code chose its own order; with the order fixed it
+agrees with the tool to every printed digit, and 1.43.3's
+double-precision result there was within 1.3e-9, not 6.7e-8.
+
 ## 1.43.3 — 2026-12-10
 
 The cancellation-free T-matrix method for spheroids of Somerville,

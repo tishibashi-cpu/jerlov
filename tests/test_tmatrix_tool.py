@@ -402,3 +402,73 @@ def test_section_172_checks_as_recorded():
     assert all(int(r["within_1e-8"]) == int(r["entries"]) for r in fplus)
     misses = [r for r in fplus if int(r["within_1e-10"]) < int(r["entries"])]
     assert all(float(r["x"]) == 35.0 for r in misses)
+
+
+# -- section 174: double-double -------------------------------------------------
+
+def _section175():
+    text = (ROOT / "DECISIONS.md").read_text()
+    return " ".join(text.split("## 175. ")[1].split("\n## ")[0].split())
+
+
+@pytest.fixture(scope="module")
+def ddm():
+    sys.path.insert(0, str(TOOLS))
+    try:
+        import ddfloat as module
+        yield module
+    finally:
+        sys.path.remove(str(TOOLS))
+
+
+def test_dd_arithmetic_live(ddm):
+    """Dekker's operations against exact rational arithmetic."""
+    from fractions import Fraction as F
+    rng = np.random.default_rng(175)
+    x = rng.uniform(-1e3, 1e3, 200)
+    y = rng.uniform(0.5, 2e3, 200)
+    a, b = ddm.DD(x, x * 1e-17), ddm.DD(y, -y * 3e-17)
+    for i in range(200):
+        u = F(float(a.hi[i])) + F(float(a.lo[i]))
+        v = F(float(b.hi[i])) + F(float(b.lo[i]))
+        for got, exact in ((a * b, u * v), (a / b, u / v)):
+            g = F(float(got.hi[i])) + F(float(got.lo[i]))
+            assert abs(g - exact) <= F(1, 10 ** 30) * abs(exact)
+        s = a + b
+        g = F(float(s.hi[i])) + F(float(s.lo[i]))
+        assert abs(g - (u + v)) <= F(1, 10 ** 30) * (abs(u) + abs(v))
+
+
+def test_dd_gives_the_double_blocks_where_double_suffices(tm):
+    a = tm.t_matrix(0.5, 3.0, 1.5 + 0.02j, 16, 64, method="stable")
+    b = tm.t_matrix(0.5, 3.0, 1.5 + 0.02j, 16, 64, method="stable",
+                    precision="double-double")
+    for ba, bb in zip(a, b):
+        for k in ("T11", "T12", "T21", "T22"):
+            scale = np.max(np.abs(ba[k])) if ba[k].size else 0.0
+            if scale:
+                assert np.max(np.abs(ba[k] - bb[k])) <= 1e-12 * scale
+
+
+def test_section_174_checks_as_recorded():
+    s = _section175()
+    arith = _rows("dd_arithmetic.csv")
+    assert len(arith) == 4
+    assert all(float(r["max_rel"]) <= 1e-30 for r in arith)
+    paper = {r["table"]: r for r in _rows("dd_paper.csv")}
+    t2, t1 = paper["Table 2, AP"], paper["Table 1 B, AP"]
+    assert max(abs(float(t2[k])) for k in ("rel_qsca", "rel_qext")) <= 1e-12
+    assert max(abs(float(t1[k])) for k in ("rel_qsca", "rel_qext")) <= 1e-8
+    quad = _rows("dd_quad.csv")
+    assert len(quad) == 10
+    assert max(abs(float(r[f"dd_rel_{k}"])) for r in quad
+               for k in ("cext", "csca", "g")) <= 1e-7
+    beyond = _rows("dd_beyond.csv")
+    assert {float(r["x_v"]) for r in beyond} == {30.0, 60.0, 100.0}
+    for r in beyond:
+        assert max(abs(float(r["rel_cext"])), abs(float(r["rel_csca"]))) <= 1e-8
+        if r.get("vs_double"):
+            assert float(r["vs_double"]) <= 1e-12
+    worst = max(max(abs(float(r["rel_cext"])), abs(float(r["rel_csca"])))
+                for r in beyond)
+    assert f"{worst:.1e}".replace("e-0", "e-") in s
