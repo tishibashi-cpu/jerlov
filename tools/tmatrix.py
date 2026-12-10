@@ -2960,7 +2960,8 @@ def _ellipsoid_points(Minv2, r, ntheta, nphi):
     For each phi, u^T M u = P + rho cos(2 theta - delta) in theta, so the
     part inside is one arc of 2 theta in closed form; phi is cut where
     that arc appears, disappears or covers everything (P +- rho = 1/r^2,
-    found by bisection), and each piece is integrated by _smooth_gauss."""
+    found by bisection), each piece mapped as in _smooth_gauss and cut
+    into panels where the part inside changes fast (see below)."""
     q = 1.0 / (r * r)
     M = Minv2
 
@@ -3026,13 +3027,67 @@ def _ellipsoid_points(Minv2, r, ntheta, nphi):
                 th_all.append(th)
                 ph_all.append(np.full(ntheta, phi % (2 * math.pi)))
                 w_all.append(wp * 0.5 * (t1 - t0) * wg * np.sin(th))
+    def area(phis):
+        """The measure of the theta inside, int sin theta dtheta, per phi."""
+        P, rho, delta = coef(phis)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            c = np.where(rho > 0, (q - P) / np.where(rho > 0, rho, 1.0),
+                         np.where(q >= P, 2.0, -2.0))
+        cc = np.clip(c, -1.0, 1.0)
+        a0 = np.arccos(cc)
+        lo = ((delta + a0) / 2) % math.pi
+        hi = lo + math.pi - a0
+        one = np.cos(lo) - np.cos(np.minimum(hi, math.pi))
+        two = np.where(hi > math.pi, 1.0 - np.cos(hi - math.pi), 0.0)
+        return np.where(c >= 1, 2.0, np.where(c <= -1, 0.0, one + two))
+
+    # Panels in phi: where the part inside nearly closes or nearly opens
+    # without doing so (near a semi-axis), the measure inside changes on a
+    # scale of the square root of the distance; the panels are halved
+    # until the measure is integrated to 1e-13 by 16 Gauss points, and
+    # each panel then gets 8 points and nphi more per 2 pi.
     if pieces is None:
-        phis = 2 * math.pi * np.arange(nphi) / nphi    # periodic: trapezoid
-        add(phis, np.full(nphi, 2 * math.pi / nphi))
+        # periodic: the trapezoidal rule, unless the measure inside needs
+        # panels (it changes fast somewhere)
+        ph_t = 2 * math.pi * np.arange(nphi) / nphi
+        ph_2 = 2 * math.pi * np.arange(2 * nphi) / (2 * nphi)
+        if abs(np.mean(area(ph_t)) - np.mean(area(ph_2))) * 2 * math.pi < 1e-13:
+            add(ph_t, np.full(nphi, 2 * math.pi / nphi))
+            pieces_m = []
+        else:
+            pieces_m = [(0.0, 2 * math.pi, False)]
     else:
-        for a, b in pieces:
-            phis, wphi = _smooth_gauss(a, b, nphi)
-            add(phis, wphi)
+        pieces_m = [(a, b, True) for a, b in pieces]
+    x8, w8 = _gauss_cached(8)
+    x16, w16 = _gauss_cached(16)
+    for a, b, smooth in pieces_m:
+        def phi_of(s_, a=a, b=b, smooth=smooth):
+            if smooth:
+                return a + (b - a) * (3 * s_ * s_ - 2 * s_ ** 3), \
+                    (b - a) * (6 * s_ - 6 * s_ * s_)
+            return a + (b - a) * s_, np.full_like(s_, b - a)
+
+        def quad(s0, s1, xg, wg):
+            s_ = 0.5 * (s1 - s0) * xg + 0.5 * (s1 + s0)
+            ph_, jac = phi_of(s_)
+            return 0.5 * (s1 - s0) * float(np.sum(wg * area(ph_) * jac))
+        stack = [(0.0, 1.0, 0)]
+        panels = []
+        while stack:
+            s0, s1, depth = stack.pop()
+            if depth < 24 and abs(quad(s0, s1, x16, w16) - quad(s0, s1, x8, w8)) > 1e-13:
+                mid = 0.5 * (s0 + s1)
+                stack += [(s0, mid, depth + 1), (mid, s1, depth + 1)]
+            else:
+                panels.append((s0, s1))
+        for s0, s1 in panels:
+            f0, _ = phi_of(np.array([s0]))
+            f1, _ = phi_of(np.array([s1]))
+            npts = 8 + math.ceil(nphi * abs(f1[0] - f0[0]) / (2 * math.pi))
+            xg_, wg_ = _gauss_cached(npts)
+            s_ = 0.5 * (s1 - s0) * xg_ + 0.5 * (s1 + s0)
+            ph_, jac = phi_of(s_)
+            add(ph_, 0.5 * (s1 - s0) * wg_ * jac)
     if not th_all:
         return None
     return np.concatenate(th_all), np.concatenate(ph_all), np.concatenate(w_all)
@@ -3070,7 +3125,6 @@ def _iitm_U_full(r, nmax, mr, pts):
     U = np.zeros((3 * K, 3 * K), dtype=complex)
     if pts is None:
         return U
-    sg = (-1.0) ** mm
     UA = np.zeros((K, K), dtype=complex)
     UB = np.zeros_like(UA)
     UD = np.zeros_like(UA)
@@ -3078,13 +3132,17 @@ def _iitm_U_full(r, nmax, mr, pts):
     for i0 in range(0, len(pts[0]), chunk):
         th, ph, w = (v[i0:i0 + chunk] for v in pts)
         P, Ta, Dd = _full_angular(nmax, th)
-        ea = sg[:, None] * np.exp(-1j * mm[:, None] * ph[None, :])
-        eb = sg[:, None] * np.exp(1j * mm[:, None] * ph[None, :])
-        Pa, Ta_a, Da = P * ea * w, Ta * ea * w, Dd * ea * w
-        Pb, Tb, Db = P * eb, Ta * eb, Dd * eb
+        # (-1)^m exp(-i m phi) for m = -nmax .. nmax, then on full_index
+        em = np.exp(-1j * np.arange(-nmax, nmax + 1)[:, None] * ph[None, :])
+        em *= ((-1.0) ** np.arange(-nmax, nmax + 1))[:, None]
+        eb = em[mm + nmax]
+        ea = eb * w
+        eb = eb.conj()
+        Pa, Ta_a = P * ea, Ta * ea
+        Pb, Tb = P * eb, Ta * eb
         UA += Pa @ Pb.T + Ta_a @ Tb.T
         UB += Pa @ Tb.T + Ta_a @ Pb.T
-        UD += Da @ Db.T
+        UD += (Dd * ea) @ (Dd * eb).T
     f = np.sqrt((2 * nn + 1) / (4 * math.pi * nn * (nn + 1.0)))
     pref = r * r * np.outer(f, f) * (mr * mr - 1)
     root = np.sqrt(nn * (nn + 1.0))
@@ -3108,9 +3166,9 @@ def t_matrix_iitm_general(semi_axes, mr, nmax, nsteps, ntheta=None,
     r_i)(3 s^2 - 2 s^3), since the set of angles inside changes like a
     square root of r at each semi-axis."""
     if ntheta is None:
-        ntheta = 2 * nmax
+        ntheta = 3 * nmax
     if nphi is None:
-        nphi = 2 * nmax
+        nphi = 6 * nmax
     R = euler_matrix(*euler)
     M = R @ np.diag([1.0 / s ** 2 for s in semi_axes]) @ R.T
     radii = sorted(set(float(s) for s in semi_axes))
@@ -3133,8 +3191,11 @@ def t_matrix_iitm_general(semi_axes, mr, nmax, nsteps, ntheta=None,
                 drds = (r1 - r0) * (6 * s_ - 6 * s_ * s_)
                 J, H = _iitm_radial(r, nn)
                 Jm, Hm = _iitm_JH(J, H, K)
-                pts = _ellipsoid_points(M, r, ntheta, nphi)
-                U = _iitm_U_full(r, nmax, mr, pts) * drds
+                if drds == 0.0:         # the ends of a stretch: no contribution
+                    U = np.zeros((3 * K, 3 * K), dtype=complex)
+                else:
+                    pts = _ellipsoid_points(M, r, ntheta, nphi)
+                    U = _iitm_U_full(r, nmax, mr, pts) * drds
                 memo.clear()
                 memo[key] = (Jm, Hm, U)
             Jm, Hm, U = memo[key]
@@ -3705,28 +3766,28 @@ def ellipsoid_nmax(semi):
 
 def _iitm_general_converged(semi, mr, nmax, tol=1e-8, steps=20, log=None):
     """C_ext and C_sca in random orientation by t_matrix_iitm_general: the
-    steps (per stretch between semi-axes) doubled at 4 n_max angular points
-    until both change by less than tol, then the angular points doubled
-    once to confirm. Returns (ext, sca, steps, angular, T)."""
+    steps (per stretch between semi-axes) doubled at 3 n_max theta and 6
+    n_max phi points until both change by less than tol, then the angular
+    points doubled to confirm. Returns (ext, sca, steps, angular, T)."""
     prev = None
-    ang = 4 * nmax
+    nt, npf = 3 * nmax, 6 * nmax
     while True:
-        T = t_matrix_iitm_general(semi, mr, nmax, steps, ntheta=ang, nphi=ang)
+        T = t_matrix_iitm_general(semi, mr, nmax, steps, ntheta=nt, nphi=npf)
         cs = full_cross_sections(T)
         if log:
-            log(f"  steps {steps} angular {ang}: {cs[0]!r} {cs[1]!r}")
+            log(f"  steps {steps} angular {nt}x{npf}: {cs[0]!r} {cs[1]!r}")
         if prev is not None and max(abs(cs[0] / prev[0] - 1),
                                     abs(cs[1] / prev[1] - 1)) < tol:
             break
         prev = cs
         steps *= 2
-    T2 = t_matrix_iitm_general(semi, mr, nmax, steps, ntheta=2 * ang, nphi=2 * ang)
+    T2 = t_matrix_iitm_general(semi, mr, nmax, steps, ntheta=2 * nt, nphi=2 * npf)
     cs2 = full_cross_sections(T2)
     if log:
-        log(f"  steps {steps} angular {2 * ang}: {cs2[0]!r} {cs2[1]!r}")
+        log(f"  steps {steps} angular {2 * nt}x{2 * npf}: {cs2[0]!r} {cs2[1]!r}")
     if max(abs(cs2[0] / cs[0] - 1), abs(cs2[1] / cs[1] - 1)) >= tol:
         raise RuntimeError("angular points not converged")
-    return cs2[0], cs2[1], steps, 2 * ang, T2
+    return cs2[0], cs2[1], steps, f"{2 * nt}x{2 * npf}", T2
 
 
 def check_iitm_ellipsoids(path_out, log=print):
