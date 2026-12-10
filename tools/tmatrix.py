@@ -2842,27 +2842,41 @@ def check_dd_paper(path_out, log=print):
     return rows
 
 
-def check_dd_beyond(path_out, orders=((30.0, 55), (60.0, 105), (60.0, 125),
-                                      (60.0, 145), (100.0, 175)), log=print):
-    """Check 3 (and 5 at x_v = 30): the stable method in double-double
-    against the references in BEYOND, ng = 4 n_max, with the time; at
-    x_v = 30 also against the double result at the same orders."""
+# The same spheroids by TransitionMatrices.jl 0.7.0 (commit e4eedb7) in
+# Double64 at a fixed order, EBCM(n_max, ng; stable = true), run here on
+# 2026-12-10: (x_v, n_max, ng, C_ext, C_sca). BEYOND's x_v = 60 value
+# came from its iterative order and is 6.9e-8 off these (DECISIONS.md
+# section 175).
+BEYOND_FIXED = (
+    (30.0, 55, 220, 7603.1777894340852489802867766965228,
+     7603.1777894340855324702635384124754),
+    (60.0, 125, 500, 32381.05649804769840118458720540233,
+     32381.056498047698401184587204944715),
+    (60.0, 145, 580, 32381.056498047698401184587205629522,
+     32381.056498047698401184587205147572),
+    (100.0, 175, 700, 68616.546780301672592602830697889136,
+     68616.546780301672592602830695645893),
+)
+
+
+def check_dd_beyond(path_out, log=print):
+    """Check 3 (and 5 at x_v = 30): the stable method in double-double at
+    the orders of BEYOND_FIXED, against it, with the time; at x_v = 30
+    also against the double result at the same orders."""
     import time
-    refs = {xv: (ce, cs) for xv, _, ce, cs in BEYOND}
     rows = []
-    for xv, nm in orders:
+    for xv, nm, ng, ce, cs in BEYOND_FIXED:
         t0 = time.time()
-        b = t_matrix(2.0, xv, 1.05, nm, 4 * nm, "volume", method="stable",
+        b = t_matrix(2.0, xv, 1.05, nm, ng, "volume", method="stable",
                      precision="double-double")
         secs = time.time() - t0
         ext, sca = cross_sections(b)
-        ce, cs = refs[xv]
-        row = {"x_v": xv, "nmax": nm, "ng": 4 * nm,
+        row = {"x_v": xv, "nmax": nm, "ng": ng,
                "cext_tool": f"{ext:.15g}", "csca_tool": f"{sca:.15g}",
                "rel_cext": f"{ext / ce - 1:.3e}", "rel_csca": f"{sca / cs - 1:.3e}",
                "identity": f"{sca / ext - 1:.3e}", "seconds": f"{secs:.0f}"}
         if xv == 30.0:
-            e2, s2 = cross_sections(t_matrix(2.0, xv, 1.05, nm, 4 * nm, "volume",
+            e2, s2 = cross_sections(t_matrix(2.0, xv, 1.05, nm, ng, "volume",
                                              method="stable"))
             row["vs_double"] = f"{max(abs(ext / e2 - 1), abs(sca / s2 - 1)):.3e}"
         rows.append(row)
