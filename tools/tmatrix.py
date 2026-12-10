@@ -3194,7 +3194,7 @@ def _sphere_cs_from_block(b):
     return ext, sca
 
 
-def check_iitm_sphere(path_out, log=print):
+def check_iitm_sphere(path_out, log=print, cases=None, max_steps=102400):
     """Check 1: a homogeneous sphere by the Riccati equation from the
     T matrix of the sphere of half its radius, steps doubled from 25
     until C_ext and C_sca change by less than 1e-12, against the
@@ -3202,39 +3202,42 @@ def check_iitm_sphere(path_out, log=print):
     the conjugate: T11 = -conj(b_n), T22 = -conj(a_n))."""
     import mie
     rows = []
-    for x in (1.0, 10.0, 50.0):
-        for mr in (1.05 + 0j, 1.5 + 0.01j):
-            nmax = int(x + 4.05 * x ** (1 / 3)) + 8
-            a, b = mie.coefficients(x, complex(mr.real, -mr.imag))
-            nn = np.arange(1, len(a) + 1)
-            ext0 = 2 * math.pi * float(np.sum((2 * nn + 1) * (a + b).real))
-            sca0 = 2 * math.pi * float(np.sum((2 * nn + 1) * (abs(a) ** 2 + abs(b) ** 2)))
-            r0 = x / 2
-            st = t_matrix(1.0, r0, mr, nmax, 4 * nmax, "volume", mmax=1)
-            starts = {blk["m"]: np.block([[blk["T11"], blk["T12"]],
-                                          [blk["T21"], blk["T22"]]]) for blk in st}
-            prev = None
-            steps = 25
-            while True:
-                bl = _riccati_mapped(nmax, mr, lambda s_: r0 + (x - r0) * s_,
-                                     lambda s_: x - r0, steps,
-                                     lambda r: (0.0, math.pi / 2), 2 * nmax,
-                                     lambda m, nn_: starts[m], 1)
-                ext, sca = _sphere_cs_from_block(bl[1])
-                if prev is not None and max(abs(ext / prev[0] - 1),
-                                            abs(sca / prev[1] - 1)) < 1e-12:
-                    break
-                prev = (ext, sca)
-                steps *= 2
-                if steps > 20000:
-                    break
-            row = {"x": x, "m": f"{mr.real:g}{mr.imag:+g}i", "nmax": nmax,
-                   "steps": steps, "cext_iitm": f"{ext:.15g}", "cext_mie": f"{ext0:.15g}",
-                   "csca_iitm": f"{sca:.15g}", "csca_mie": f"{sca0:.15g}",
-                   "rel_cext": f"{ext / ext0 - 1:.3e}", "rel_csca": f"{sca / sca0 - 1:.3e}"}
-            rows.append(row)
-            log(row)
-            _write(path_out, rows)
+    if cases is None:
+        cases = [(x, mr) for x in (1.0, 10.0, 50.0) for mr in (1.05 + 0j, 1.5 + 0.01j)]
+    for x, mr in cases:
+        nmax = int(x + 4.05 * x ** (1 / 3)) + 8
+        a, b = mie.coefficients(x, complex(mr.real, -mr.imag))
+        nn = np.arange(1, len(a) + 1)
+        ext0 = 2 * math.pi * float(np.sum((2 * nn + 1) * (a + b).real))
+        sca0 = 2 * math.pi * float(np.sum((2 * nn + 1) * (abs(a) ** 2 + abs(b) ** 2)))
+        r0 = x / 2
+        st = t_matrix(1.0, r0, mr, nmax, 4 * nmax, "volume", mmax=1)
+        starts = {blk["m"]: np.block([[blk["T11"], blk["T12"]],
+                                      [blk["T21"], blk["T22"]]]) for blk in st}
+        prev = None
+        steps = 25
+        converged = False
+        while True:
+            bl = _riccati_mapped(nmax, mr, lambda s_: r0 + (x - r0) * s_,
+                                 lambda s_: x - r0, steps,
+                                 lambda r: (0.0, math.pi / 2), 2 * nmax,
+                                 lambda m, nn_: starts[m], 1)
+            ext, sca = _sphere_cs_from_block(bl[1])
+            if prev is not None and max(abs(ext / prev[0] - 1),
+                                        abs(sca / prev[1] - 1)) < 1e-12:
+                converged = True
+                break
+            prev = (ext, sca)
+            if 2 * steps > max_steps:
+                break
+            steps *= 2
+        row = {"x": x, "m": f"{mr.real:g}{mr.imag:+g}i", "nmax": nmax,
+               "steps": steps, "converged": converged, "cext_iitm": f"{ext:.15g}", "cext_mie": f"{ext0:.15g}",
+               "csca_iitm": f"{sca:.15g}", "csca_mie": f"{sca0:.15g}",
+               "rel_cext": f"{ext / ext0 - 1:.3e}", "rel_csca": f"{sca / sca0 - 1:.3e}"}
+        rows.append(row)
+        log(row)
+        _write(path_out, rows)
     return rows
 
 
