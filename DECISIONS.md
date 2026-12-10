@@ -14003,3 +14003,78 @@ of Gauss points) does not choose; the steps are converged by doubling
 
 The non-axisymmetric stage, where the IITM will be the tool's only
 method, keeps its own later section.
+
+## 179. The IITM for particles without an axis of symmetry (1.43.6): the plan
+
+The second stage of section 176, taken up on 2026-12-11 at the user's
+request ("おすすめの順番で、③ の続きに"). The package does not change.
+
+### The sources
+
+- Bi, Yang, Kattawar and Mishchenko (2013), section 176: the U matrix
+  of a particle of any shape, their Eq. (27), which couples every m and
+  m' through the azimuthal integral of exp[i(m' - m) phi] over the part
+  of the sphere of radius r inside the particle, and the recurrence of
+  Eq. (17) without the separation in m of Eq. (38).
+- Doicu, Wriedt and Khebbache (2019), section 177: the matrix Riccati
+  equation (their Eq. 66) holds for the full T matrix as it stands; the
+  tool integrates it as for spheroids (fourth-order Runge-Kutta, from
+  the T matrix of the inscribed sphere, the radius substituted so that
+  the integrand stays smooth).
+- Mishchenko, Travis and Lacis (2002), the book of section 170: the T
+  matrix in a rotated frame, Eq. (5.29) with the Wigner D functions of
+  Appendix B; the symmetry of the T matrix from reciprocity, Eq. (5.34);
+  and the orientation averages for a particle of any shape, C_ext by Eq.
+  (5.102) and C_sca by Eq. (5.140).
+
+The book's orientation-averaged scattering matrix (Eqs. 5.117 to 5.137)
+assumes rotational symmetry. For a T matrix that couples m, the analytic
+average is in Mackowski and Mishchenko (1996), J. Opt. Soc. Am. A 13,
+2266-2278, doi:10.1364/JOSAA.13.002266, which is not open; it is left
+for a later section, if the user can supply it. This stage therefore
+gives the T matrix and the orientation-averaged C_ext and C_sca, not
+the phase function.
+
+### The tool
+
+`t_matrix_iitm_general(shape, x, m, n_max, nsteps)` returning the full
+T matrix (all m, m' together, the tool's ordering of n and m within
+each of the four blocks), for a **triaxial ellipsoid** with semi-axes
+a, b, c along x, y, z (and, for the checks, a spheroid whose axis is
+tilted). On each sphere of radius r the part inside the ellipsoid is,
+for each phi, an interval of theta that follows in closed form from the
+ellipsoid's equation; the theta integral is Gauss-Legendre on that
+interval, and the phi integral Gauss-Legendre on the pieces of [0, 2
+pi) between the angles where the interval appears, disappears or
+reaches a pole, so that no step function is integrated across. The
+inscribed sphere has radius min(a, b, c) and the circumscribed one max
+(a, b, c). Mirror symmetries are not used, so that a tilted particle
+can be computed by the same code.
+
+### Checks, set now
+
+1. **A tilted spheroid** (an implementation check, exact in the
+   method): the truncation of the IITM at n_max is invariant under
+   rotation, since a rotation mixes only the m of each n. A spheroid of
+   a/b = 0.5 and 2 (x = 3 and 5) with its axis tilted by 30 and 90
+   degrees, by the general code, against the axisymmetric T matrix of
+   section 178 rotated by Eq. (5.29), both converged in their steps and
+   angular points: every element within 1e-8 of the largest; the
+   orientation-averaged C_ext and C_sca within 1e-10 of the
+   axisymmetric ones.
+2. **Reciprocity** (Eq. 5.34) of the general T matrix of a triaxial
+   ellipsoid: within 1e-10 of its largest element.
+3. **The same method elsewhere:** triaxial ellipsoids (a : b : c = 1 :
+   0.75 : 0.5 and 1 : 2 : 3, x of the volume-equivalent sphere 2 and 5,
+   m = 1.33 and 1.5 + 0.02i) against TransitionMatrices.jl's IITM for
+   arbitrary shapes (its SuperEllipsoid with both exponents 1), the same
+   n_max, both converged: C_ext and C_sca in random orientation within
+   1e-6.
+4. **An independent method:** the same ellipsoids in random orientation
+   by the discrete dipole approximation of ADDA (Yurkin and Hoekstra
+   2011, doi:10.1016/j.jqsrt.2011.01.031, built here from its source),
+   at increasing numbers of dipoles per wavelength: reported, with the
+   differences expected near 1e-3 to 1e-2 from the dipole discretisation
+   and 1e-4 from the IITM's order convergence (section 177); no
+   criterion, but a difference that does not shrink with the dipole
+   size would be a finding.
