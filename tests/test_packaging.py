@@ -173,7 +173,7 @@ _SPELLED = ["zero", "one", "two", "three", "four", "five", "six", "seven",
             "forty-eight", "forty-nine", "fifty", "fifty-one",
             "fifty-two", "fifty-three", "fifty-four",
             "fifty-five", "fifty-six", "fifty-seven", "fifty-eight",
-            "fifty-nine"]
+            "fifty-nine", "sixty"]
 WORDS = {word: value for value, word in enumerate(_SPELLED)}
 WORDS.update({word.capitalize(): value
               for value, word in enumerate(_SPELLED)})

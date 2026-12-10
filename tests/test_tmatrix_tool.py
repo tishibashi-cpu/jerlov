@@ -284,3 +284,121 @@ def test_section_171_quad():
 def _section171():
     text = (ROOT / "DECISIONS.md").read_text()
     return " ".join(text.split("## 171. ")[1].split("\n## ")[0].split())
+
+
+# -- section 172: the cancellation-free EBCM -----------------------------------
+
+def _section173():
+    text = (ROOT / "DECISIONS.md").read_text()
+    return " ".join(text.split("## 173. ")[1].split("\n## ")[0].split())
+
+
+def test_stable_gives_the_classic_blocks_where_both_are_right(tm):
+    """T_SAL = P Q^-1 is minus the book's T, block for block."""
+    for eps, x, mr in ((0.5, 3.0, 1.5 + 0.02j), (2.0, 5.0, 1.33 + 0j)):
+        a = tm.t_matrix(eps, x, mr, 16, 64)
+        b = tm.t_matrix(eps, x, mr, 16, 64, method="stable")
+        for ba, bb in zip(a, b):
+            for k in ("T11", "T12", "T21", "T22"):
+                scale = np.max(np.abs(ba[k])) if ba[k].size else 0.0
+                if scale:
+                    assert np.max(np.abs(ba[k] - bb[k])) <= 1e-8 * scale
+
+
+def test_stable_reproduces_table_2_of_the_paper(tm):
+    sca, ext = tm._q_random(0.25, 10.079368, 1.55 + 0.01j, 31, 124)
+    assert sca == pytest.approx(3.21290554203156, rel=1e-12)
+    assert ext == pytest.approx(3.36721292620922, rel=1e-12)
+
+
+def test_u_recursion_is_twice_the_printed_b16(tm):
+    """(B.10) and (B.11) carry 2^b; the printed (B.16) lacks the 2."""
+    n = 9
+    def u_def(r, b):
+        out = 0.0
+        for i in range(r + 1):
+            num = math.prod(range(2 * n - 2 * i - 1, 0, -2))
+            den = math.prod(range(2 * n - 2 * i - 2 * b - 1, 0, -2))
+            out += (-1) ** i * math.comb(r, i) * num / den
+        return out
+    bmax = 5
+    printed = np.zeros((bmax + 3, bmax + 3))
+    printed[0, 0] = 1.0
+    for b in range(bmax):
+        for r in range(b + 2):
+            up = printed[r + 1, b]
+            um = printed[r - 1, b] if r else 0.0
+            printed[r, b + 1] = ((n - 0.5 - 2 * r) * printed[r, b]
+                                 - (n - 0.5 - r) * up + r * um)
+    for b in range(1, bmax + 1):
+        for r in range(min(b, n - b - 1) + 1):     # (B.11): b <= n - r - 1
+            assert u_def(r, b) == pytest.approx(2 ** b * printed[r, b])
+
+
+def test_eq_65_as_derived_not_as_printed(tm):
+    """psi_n'(x) psi_n(sx) - s psi_n(x) psi_n'(sx) equals s psi_n(x)
+    psi_{n+1}(sx) - psi_{n+1}(x) psi_n(sx); the printed psi_n(s) does
+    not."""
+    n, x, s = 5, 2.3, 1.4 + 0.1j
+    z = np.array([x, s * x, s])
+    p = tm._riccati(z.astype(complex), n + 1)
+    dp = p[n - 1] - n * p[n] / z               # psi_n'(z)
+    lhs = dp[0] * p[n, 1] - s * p[n, 0] * dp[1]
+    derived = s * p[n, 0] * p[n + 1, 1] - p[n + 1, 0] * p[n, 1]
+    printed = s * p[n, 2] * p[n + 1, 1] - p[n + 1, 0] * p[n, 1]
+    assert abs(lhs - derived) <= 1e-13 * abs(lhs)
+    assert abs(lhs - printed) > 0.1 * abs(lhs)
+
+
+def test_fplus_last_row_against_the_exact_series(tm):
+    mp = pytest.importorskip("mpmath")
+    assert mp
+    s, x, n = 1.5 + 0.02j, np.array([0.1, 1.0, 10.0]), 31
+    row = tm.fplus_last_row(n, s, x)
+    for k in (1, 11, 27):
+        for i, xi in enumerate(x):
+            e = tm._fplus_mp(n, k, s, float(xi), dps=200)
+            assert abs(row[k][i] - e) <= 1e-10 * abs(e)
+
+
+def test_section_172_checks_as_recorded():
+    s = _section173()
+    paper = _rows("stable_paper.csv")
+    assert len(paper) == 2
+    assert all(abs(float(r[k])) <= 1e-9 for k in ("rel_qsca", "rel_qext",
+                                                   "rel_albedo")
+               for r in paper if r["table"].startswith("Table 2"))
+    assert all(abs(float(r[k])) <= 1e-4 for k in ("rel_qsca", "rel_qext",
+                                                   "rel_albedo")
+               for r in paper)
+    quad = _rows("stable_quad.csv")
+    assert len(quad) == 10
+    worst = max(abs(float(r[f"stable_rel_{k}"])) for r in quad
+                for k in ("cext", "csca", "g"))
+    assert worst <= 1e-4
+    assert f"{worst:.1e}".replace("e-0", "e-") in s
+    grid = _rows("stable_grid.csv")
+    assert len(grid) == 164
+    off = [r for r in grid
+           if max(float(r["vs_tool"]), float(r["vs_code"])) > 1e-6]
+    assert len(off) == 7 and f"{164 - len(off)} of 164" in s
+    for r in off:              # the code's own Gauss points decide these
+        assert r["eps"] == "3.0" and float(r["x"]) <= 1.0
+        assert max(float(r["vs_tool"]), float(r["vs_code"])) <= 1.1e-5
+        assert float(r["classic_vs_stable_at_4ng"]) <= 1e-11
+    beyond = {float(r["x_v"]): r for r in _rows("stable_beyond.csv")}
+    assert sorted(beyond) == [30.0, 60.0, 100.0]
+    for xv, r in beyond.items():
+        assert abs(float(r["ref_identity"])) <= 1e-9
+        rel = max(abs(float(r["rel_cext"])), abs(float(r["rel_csca"])))
+        if xv < 100:
+            assert rel <= 1e-6
+        else:                  # beyond double precision, as recorded
+            assert rel > 1e-6
+    fplus = _rows("stable_fplus.csv")
+    total = sum(int(r["entries"]) for r in fplus)
+    good = sum(int(r["within_1e-10"]) for r in fplus)
+    assert f"{good} of {total}" in s
+    assert all(int(r["within_1e-8"]) == int(r["entries"]) for r in fplus)
+    misses = [r for r in fplus if int(r["within_1e-10"]) < int(r["entries"])]
+    assert all(float(r["x"]) == 35.0 for r in misses)

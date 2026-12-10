@@ -4,6 +4,34 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.43.3 — 2026-12-10
+
+The cancellation-free T-matrix method for spheroids of Somerville,
+Auguié & Le Ru (2013), in tools (DECISIONS.md sections 172 and 173).
+Tools and data only; no shipped value changed.
+
+**Added, in tools.** `tools/tmatrix.py` builds the T matrix either way:
+`method="classic"` (the default, as before) or `method="stable"`, which
+removes, before integrating, the parts of the integrands that integrate
+to zero and cancel in double precision. Where the paper's form itself
+cancels at large size, each integral takes whichever of the two forms
+rounds less; the inversion uses one LU factorisation per parity group,
+because the paper's block steps lost precision.
+
+**Checks.** The paper's Table 2 to every printed digit and its x = 35
+spheroid within 8.6e-6 of its arbitrary-precision values; the ten
+hardest cases of 1.43.2 within 6.0e-6 of Mishchenko's extended-precision
+code (the classic method missed two, by 1.3e-4 and 3.5e-3); a spheroid
+of x_v = 60 within 6.7e-8 of an independent implementation run in
+double-double precision. Not met as set: at x_v = 100 the method needs
+more than double precision too; 97.9 percent of the cancellation-free
+products within 1e-10 of 500-digit values (all within 1e-8); and 157 of
+the 164 single spheroids within 1e-6 of the classic method at the stored
+orders, the seven others decided by too few quadrature points for both.
+
+**Corrected, in the source.** Two misprinted equations in the paper,
+recorded in DATA.md section 60.
+
 ## 1.43.2 — 2026-12-09
 
 Why the T-matrix tool failed before Mishchenko's own double-precision
