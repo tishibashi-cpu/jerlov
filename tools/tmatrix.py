@@ -2761,6 +2761,127 @@ def check_stable_grid(path_grid, path_out, log=print):
     return rows
 
 
+# -- the checks of section 174 ------------------------------------------------
+
+def check_dd_arithmetic(path_out, n=20000, seed=174, log=print):
+    """Check 1: the double-double sum, product, quotient and square root
+    on n random pairs with exponents from -150 to 150 (so that products
+    and quotients stay in float64's range), against mpmath at 60 digits;
+    the sum's error relative to |x| + |y| (Dekker's bound 7.6), the
+    others relative to the result."""
+    import mpmath as mp
+    dd = _dd()
+    mp.mp.dps = 60
+    rng = np.random.default_rng(seed)
+
+    def rnd():
+        e = rng.uniform(-150, 150, n)
+        hi = rng.uniform(1, 10, n) * rng.choice([-1, 1], n) * 10.0 ** e
+        lo = hi * rng.uniform(-1, 1, n) * 2.0 ** -53
+        t = hi + lo
+        return dd.DD(t, lo - (t - hi))
+    a, b = rnd(), rnd()
+    ops = {"sum": (a + b, lambda u, v: u + v),
+           "product": (a * b, lambda u, v: u * v),
+           "quotient": (a / b, lambda u, v: u / v),
+           "square root": (b.abs().sqrt(), lambda u, v: mp.sqrt(abs(v)))}
+    rows = []
+    for name, (got, ref) in ops.items():
+        worst = 0.0
+        for i in range(n):
+            u = mp.mpf(float(a.hi[i])) + mp.mpf(float(a.lo[i]))
+            v = mp.mpf(float(b.hi[i])) + mp.mpf(float(b.lo[i]))
+            e = ref(u, v)
+            g = mp.mpf(float(got.hi[i])) + mp.mpf(float(got.lo[i]))
+            den = abs(u) + abs(v) if name == "sum" else abs(e)
+            worst = max(worst, float(abs(g - e) / den))
+        rows.append({"operation": name, "pairs": n, "max_rel": f"{worst:.3e}"})
+        log(rows[-1])
+    _write(path_out, rows)
+    return rows
+
+
+# SAL's arbitrary-precision rows: (label, eps, x_max, s, N, Q_sca, Q_ext, albedo)
+SAL_AP = (
+    ("Table 2, AP", 0.25, 10.079368, 1.55 + 0.01j, 31,
+     3.21290554203154, 3.36721292620919, 0.954173559094946),
+    ("Table 1 B, AP", 0.25, 35.0, 1.5 + 0.02j, 81,
+     1.68179883363743, 2.3411277033233, 0.718371249381958),
+)
+
+
+def check_dd_paper(path_out, log=print):
+    """Check 2: SAL's arbitrary-precision rows by the stable method in
+    double-double, at the paper's N, ng = 4 N."""
+    rows = []
+    for label, eps, xmax, mr, nmax, qs, qe, alb in SAL_AP:
+        rv = xmax * eps ** (2 / 3)
+        rs = _surface_radius(eps, rv)
+        b = t_matrix_stable(eps, rv, mr, nmax, 4 * nmax, "volume",
+                            precision="double-double")
+        ext, sca = cross_sections(b)
+        area = math.pi * rs * rs
+        sca, ext = sca / area, ext / area
+        row = {"table": label, "n": nmax, "ng": 4 * nmax,
+               "qsca_paper": f"{qs:.15g}", "qsca_tool": f"{sca:.15g}",
+               "qext_paper": f"{qe:.15g}", "qext_tool": f"{ext:.15g}",
+               "rel_qsca": f"{sca / qs - 1:.3e}", "rel_qext": f"{ext / qe - 1:.3e}",
+               "rel_albedo": f"{sca / ext / alb - 1:.3e}"}
+        rows.append(row)
+        log(row)
+    _write(path_out, rows)
+    return rows
+
+
+def check_dd_beyond(path_out, orders=((30.0, 55), (60.0, 105), (60.0, 125),
+                                      (60.0, 145), (100.0, 175)), log=print):
+    """Check 3 (and 5 at x_v = 30): the stable method in double-double
+    against the references in BEYOND, ng = 4 n_max, with the time; at
+    x_v = 30 also against the double result at the same orders."""
+    import time
+    refs = {xv: (ce, cs) for xv, _, ce, cs in BEYOND}
+    rows = []
+    for xv, nm in orders:
+        t0 = time.time()
+        b = t_matrix(2.0, xv, 1.05, nm, 4 * nm, "volume", method="stable",
+                     precision="double-double")
+        secs = time.time() - t0
+        ext, sca = cross_sections(b)
+        ce, cs = refs[xv]
+        row = {"x_v": xv, "nmax": nm, "ng": 4 * nm,
+               "cext_tool": f"{ext:.15g}", "csca_tool": f"{sca:.15g}",
+               "rel_cext": f"{ext / ce - 1:.3e}", "rel_csca": f"{sca / cs - 1:.3e}",
+               "identity": f"{sca / ext - 1:.3e}", "seconds": f"{secs:.0f}"}
+        if xv == 30.0:
+            e2, s2 = cross_sections(t_matrix(2.0, xv, 1.05, nm, 4 * nm, "volume",
+                                             method="stable"))
+            row["vs_double"] = f"{max(abs(ext / e2 - 1), abs(sca / s2 - 1)):.3e}"
+        rows.append(row)
+        log(row)
+        _write(path_out, rows)
+    return rows
+
+
+def check_dd_quad(path_quad, path_out, log=print):
+    """Check 4: the ten cases of section 171, the stable method in
+    double-double at the extended-precision code's orders."""
+    rows = []
+    with open(path_quad) as fh:
+        for r in csv.DictReader(fh):
+            mr = complex(r["m"].replace("i", "j"))
+            p = particle(float(r["eps"]), float(r["x"]), mr, nmax=int(r["nmax"]),
+                         ng=int(r["ng"]), ntilde=int(r["ntilde"]),
+                         method="stable", precision="double-double")
+            g = expansion(p["d"], p["csca"], p["nt"])["alpha1"][1] / 3
+            row = {"m": r["m"], "eps": r["eps"], "x": r["x"]}
+            for k, v in (("cext", p["cext"]), ("csca", p["csca"]), ("g", g)):
+                row[f"dd_rel_{k}"] = f"{v / float(r['quad_' + k]) - 1:.3e}"
+            rows.append(row)
+            log(row)
+            _write(path_out, rows)
+    return rows
+
+
 if __name__ == "__main__":
     import sys
     part = sys.argv[1]
@@ -2779,6 +2900,11 @@ if __name__ == "__main__":
         check_quad(sys.argv[2], sys.argv[3], out / "quad.csv")
     elif part == "backscatter":   # tmatrix.py backscatter OUT_DIR
         report_backscatter(out / "backscatter.csv")
+    elif part == "dd":            # tmatrix.py dd OUT_DIR
+        check_dd_arithmetic(out / "dd_arithmetic.csv")
+        check_dd_paper(out / "dd_paper.csv")
+        check_dd_quad(out / "quad.csv", out / "dd_quad.csv")
+        check_dd_beyond(out / "dd_beyond.csv")
     elif part == "stable":        # tmatrix.py stable OUT_DIR
         check_stable_paper(out / "stable_paper.csv")
         check_stable_quad(out / "quad.csv", out / "stable_quad.csv")
