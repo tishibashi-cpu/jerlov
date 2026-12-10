@@ -472,3 +472,50 @@ def test_section_174_checks_as_recorded():
     worst = max(max(abs(float(r["rel_cext"])), abs(float(r["rel_csca"])))
                 for r in beyond)
     assert f"{worst:.1e}".replace("e-0", "e-") in s
+
+
+# -- section 177: the invariant imbedding T-matrix method ------------------------
+
+def _section178():
+    text = (ROOT / "DECISIONS.md").read_text()
+    return " ".join(text.split("## 178. ")[1].split("\n## ")[0].split())
+
+
+def test_iitm_sphere_live(tm, tmp_path):
+    """Check 1 at x = 1: the Riccati equation from the sphere of half the
+    radius gives the Lorenz-Mie cross sections."""
+    (row,) = tm.check_iitm_sphere(tmp_path / "s.csv", log=lambda r: None,
+                                  cases=[(1.0, 1.5 + 0.01j)])
+    assert row["converged"]
+    assert max(abs(float(row["rel_cext"])), abs(float(row["rel_csca"]))) <= 1e-10
+
+
+def test_iitm_matches_transitionmatrices_jl_live(tm):
+    """Check 2 at n_max = 16 with few steps: within 1e-7 of the
+    boundary-conformal IITM of TransitionMatrices.jl."""
+    eps, x, mr, nmax, ext0, sca0 = tm.IITM_REFERENCE[0]
+    ext, sca = tm.cross_sections(tm.t_matrix_iitm(eps, x, mr, nmax, 160))
+    assert abs(ext / ext0 - 1) <= 1e-7
+    assert abs(sca / sca0 - 1) <= 1e-7
+
+
+def test_section_177_checks_as_recorded():
+    s = _section178()
+    sphere = _rows("iitm_sphere.csv")
+    assert len(sphere) == 6
+    assert all(r["converged"] == "True" for r in sphere)
+    worst = max(max(abs(float(r["rel_cext"])), abs(float(r["rel_csca"])))
+                for r in sphere)
+    assert worst <= 1e-10
+    assert f"{worst:.1e}".replace("e-0", "e-") in s
+    ref = _rows("iitm_reference.csv")
+    assert len(ref) == 4
+    worst = max(max(abs(float(r["rel_cext"])), abs(float(r["rel_csca"])))
+                for r in ref)
+    assert worst <= 1e-6
+    assert f"{worst:.1e}".replace("e-0", "e-") in s
+    ebcm = _rows("iitm_ebcm.csv")
+    assert len(ebcm) == 10
+    worst = max(max(abs(float(r["rel_cext"])), abs(float(r["rel_csca"])))
+                for r in ebcm)
+    assert f"{worst:.1e}".replace("e-0", "e-") in s

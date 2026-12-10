@@ -4,6 +4,26 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.43.5 — 2026-12-10
+
+The invariant imbedding T-matrix method for spheroids, in tools
+(DECISIONS.md sections 176 to 178). Tools and data only; no shipped
+value changed.
+
+**Added, in tools.** `t_matrix_iitm` in `tools/tmatrix.py`: the T
+matrix of a spheroid by the matrix Riccati equation of Doicu, Wriedt
+and Khebbache (2019), with the U matrix of Bi, Yang, Kattawar and
+Mishchenko (2013), integrated by the fourth-order Runge-Kutta method
+from the inscribed sphere to the circumscribed one. It is the first
+step toward particles without an axis of symmetry, where the EBCM does
+not reach. `mie.coefficients` takes an optional number of terms.
+
+**Checks.** A sphere within 4.8e-14 of Lorenz-Mie up to x = 50;
+spheroids within 1.9e-8 of the IITM of TransitionMatrices.jl. For
+spheroids the method itself converges only as 1/n_max: the ten hardest
+cases differ from the extended-precision EBCM by 2.4e-4 to 8.9e-3, so
+the stable EBCM stays the reference there.
+
 ## 1.43.4 — 2026-12-10
 
 The stable T-matrix method in double-double precision, in tools

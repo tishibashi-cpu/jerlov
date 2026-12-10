@@ -13961,3 +13961,45 @@ met at any order that can be computed):
 The non-axisymmetric stage keeps its own later section; there the IITM
 is the only method in the tool, and its checks will be set against the
 same method elsewhere and against the order convergence seen here.
+
+## 178. The invariant imbedding T-matrix method (1.43.5): the result
+
+`t_matrix_iitm(eps, x_eq, m, n_max, nsteps)` in `tools/tmatrix.py`
+gives the blocks of `t_matrix` for a spheroid by the matrix Riccati
+equation of section 177, from the inscribed sphere to the circumscribed
+one. It is a function of its own rather than `t_matrix(...,
+method="iitm")` as section 176 planned, because it takes the number of
+radial steps, which `t_matrix`'s convergence procedure (on the number
+of Gauss points) does not choose; the steps are converged by doubling
+(`_iitm_converged`). The checks (section 177's revised list) run with
+`python tools/tmatrix.py iitm OUT_DIR`.
+
+1. **A sphere: met, within 4.8e-14.** At x = 1, 10 and 50, m = 1.05 and
+   1.5 + 0.01i, from the T matrix of the sphere of half the radius, the
+   steps doubled from 25 until C_ext and C_sca changed by less than
+   1e-12 (400 to 51 200 steps; all converged), C_ext and C_sca agree
+   with `tools/mie.py` within 4.8e-14 (`iitm_sphere.csv`). The first run
+   gave 4.1e-10 in C_ext at x = 50, m = 1.5 + 0.01i: not the IITM but the
+   Lorenz-Mie series, which `mie.py` sums to Wiscombe's N (66 there)
+   while the T matrix keeps 72 orders. `mie.coefficients` now takes an
+   optional order, and the check sums both to the same n_max. The same
+   run had also stopped that case at 12 800 steps unconverged while
+   recording 25 600 (the cap was tested after doubling); the check now
+   records whether the steps converged. The x = 50 cases take about an
+   hour here.
+2. **TransitionMatrices.jl's boundary-conformal IITM: met, within
+   1.9e-8** (`iitm_reference.csv`): a/b = 0.5, x = 3, m = 1.5 + 0.02i at
+   n_max = 16 and 32, and a/b = 2, x = 5, m = 1.33 at 18 and 36, both
+   codes converged in their steps. Against the stable EBCM the same runs
+   differ by -6.3e-4 to -1.9e-4, falling as 1/n_max (section 177).
+3. **The ten hardest cases of section 171, reported** (`iitm_ebcm.csv`),
+   at the extended-precision code's n_max, steps converged to 1e-7:
+   C_ext and C_sca differ from that code by 2.4e-4 to 8.9e-3, the most
+   for a/b = 3 (2.7e-3 to 8.9e-3) and the least for a/b = 2 with a small
+   index (2.4e-4 at m = 1.05). This is the method's order convergence of
+   section 177, larger for the more elongated particles; for spheroids
+   the stable EBCM (section 175) stays the tool's reference.
+4. Not attempted, as section 177 decided.
+
+The non-axisymmetric stage, where the IITM will be the tool's only
+method, keeps its own later section.
