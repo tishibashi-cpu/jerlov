@@ -13670,3 +13670,64 @@ An element-by-element comparison of U with a 60-digit sum on the same
 points, tried during the work, is no reference at n near 60: its angular
 functions are in double precision, so the analytic cancellation is not
 exact in it. The checks above are made on T and on F+.
+
+## 174. Double-double precision for the stable T matrix (1.43.4): the plan
+
+Section 173 left the stable method short at x_v = 100 (m = 1.05, a/b =
+2: 8.1e-5 in C_ext, 12 percent in C_sca), where double precision does
+not suffice and TransitionMatrices.jl in Double64 does. The survey's
+order (NEXT_STEPS.md) put double-double second, and the user asked on
+2026-12-10 to go on with it. The package does not change.
+
+### The arithmetic
+
+A double-double number is a pair of float64, head and tail, whose sum is
+the value, about 32 significant digits. The operations are written from
+T. J. Dekker (1971), "A floating-point technique for extending the
+available precision", Numer. Math. 18, 224-242, doi:10.1007/BF01397083:
+the exact sum of Moller and Knuth (his 4.16), the split into half-length
+numbers (6.5) with c = 2^27 + 1, the exact product (5.12), and the
+double-length sum, product, quotient and square root of his Section 7.
+Complex numbers are pairs of them. They are vectorised over NumPy
+arrays; no dependency is added. Measured here, a double-double product
+of arrays of the size of one block's integrands (150 by 150 by 290)
+takes 0.40 s against 0.016 s in double: everything in double-double
+would cost about an hour per particle.
+
+### The stages
+
+Precision is raised one stage at a time, and the tool keeps only the
+stages the checks show are needed (the lesson of section 171):
+
+1. F+ (the last row's series and the recursion) in double-double, the
+   rest in double.
+2. Also the radial functions and the integrals (products and sums).
+3. Also the angular functions, the Gauss points and weights, and the
+   inversion.
+
+The stages taken become `precision="double-double"` of `method="stable"`
+(default "double", so nothing stored moves); T is rounded to double
+after the inversion, and the orientation average is unchanged.
+
+### Checks, set now
+
+1. **The arithmetic.** Sum, product, quotient and square root on 10^5
+   random pairs spanning 1e-200 to 1e200, against mpmath at 60 digits:
+   within 1e-30 relative.
+2. **The paper's tables.** Table 1 B within 1e-8 of the paper's
+   arbitrary-precision values (section 173: 8.6e-6 in double); Table 2
+   within 1e-12 of its arbitrary-precision row.
+3. **x_v = 60 and 100** (m = 1.05, a/b = 2) against TransitionMatrices.jl
+   in Double64 (section 173's references): C_ext and C_sca within 1e-8.
+   Also reported: the tool's own convergence at x_v = 100 and the time.
+4. **The ten hardest cases** of section 171 against the
+   extended-precision code at its orders: within 1e-7 (section 173:
+   6.0e-6).
+5. **Unchanged where double suffices.** At x_v = 30 and for Table 2 the
+   double-double result agrees with the double one within the double
+   one's accuracy (1e-12).
+6. **Reported, not judged:** how far it reaches, at x_v = 150 if the
+   reference can be run here in reasonable time, and the cost per
+   particle at each stage.
+
+A patch release, 1.43.4, tools and data only; the default author.
