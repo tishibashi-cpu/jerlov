@@ -26,6 +26,12 @@ www.giss.nasa.gov/staff/mmishchenko/books/), not from any code:
 - averaging over sizes by Eqs. (5.272) to (5.275), and the power law of
   Hansen and Travis (Eqs. 5.244, 5.248 to 5.250).
 
+With method="stable" (DECISIONS.md sections 172 and 173) the T matrix of
+a spheroid is built instead by the cancellation-free EBCM of W. R. C.
+Somerville, B. Auguie and E. C. Le Ru (2013), J. Quant. Spectrosc.
+Radiat. Transfer 123, 153-168, doi:10.1016/j.jqsrt.2013.01.023, written
+from its equations with two misprints corrected (DATA.md section 60).
+
 The relative refractive index is m = n + ik with k >= 0 for absorption
 (the book's sign). Sizes are in units of the wavelength in the medium
 divided by 2 pi unless a wavelength is given.
@@ -35,6 +41,7 @@ This is a tool for the checks, not part of the package.
 
 from __future__ import annotations
 
+import csv
 import functools
 import math
 import pathlib
@@ -212,12 +219,19 @@ def _gauss_cached(ng: int):
 
 
 def t_matrix(eps: float, x_eq: float, mr: complex, nmax: int, ng: int,
-             equal: str = "surface", mmax: int | None = None):
+             equal: str = "surface", mmax: int | None = None,
+             method: str = "classic"):
     """The T matrix in the particle's frame, a list of blocks by m = 0 ..
     mmax, each a dict of the four (nmax - max(1, m) + 1)-square
     sub-blocks 'T11', 'T12', 'T21', 'T22' indexed from n = max(1, m).
     eps = a / b; x_eq = k1 r of the equal-surface or equal-volume
-    sphere; k1 = 1; ng Gauss points on [-1, 1]."""
+    sphere; k1 = 1; ng Gauss points on [-1, 1]. method='stable' computes
+    the same blocks by the cancellation-free EBCM (t_matrix_stable,
+    DECISIONS.md sections 172 and 173)."""
+    if method == "stable":
+        return t_matrix_stable(eps, x_eq, mr, nmax, ng, equal, mmax)
+    if method != "classic":
+        raise ValueError(method)
     if mmax is None:
         mmax = nmax
     if equal == "surface":
@@ -324,7 +338,7 @@ def _c12(t, nmax):
 
 
 def converge(eps, x_eq, mr, ddelt=1e-3, ndgs=2, equal="surface",
-             nstart=None, nlimit=200, nglimit=1000):
+             nstart=None, nlimit=200, nglimit=1000, method="classic"):
     """The convergence procedure of Eqs. (5.266) to (5.269): n_max is
     raised one at a time, from x + 4.05 x^(1/3) of the largest semi-axis
     and for at most 40 steps, until C1 and C2 of the m = 0 block change
@@ -345,7 +359,8 @@ def converge(eps, x_eq, mr, ddelt=1e-3, ndgs=2, equal="surface",
         ng = ndgs * n
         if ng % 2:
             ng += 1
-        t = t_matrix(eps, x_eq, mr, n, ng, equal, mmax=0)
+        t = t_matrix(eps, x_eq, mr, n, ng, equal, mmax=0,
+                     method=method)
         c1, c2 = _c12(t, n)
         cur = (c1[-1], c2[-1])
         if prev is not None:
@@ -360,7 +375,8 @@ def converge(eps, x_eq, mr, ddelt=1e-3, ndgs=2, equal="surface",
     nmax = n
     # recompute at nmax for n~ and the Gauss points
     ng = ndgs * nmax + (ndgs * nmax) % 2
-    t = t_matrix(eps, x_eq, mr, nmax, ng, equal, mmax=0)
+    t = t_matrix(eps, x_eq, mr, nmax, ng, equal, mmax=0,
+                     method=method)
     c1, c2 = _c12(t, nmax)
     ntilde = nmax
     for k in range(1, nmax + 1):
@@ -371,7 +387,8 @@ def converge(eps, x_eq, mr, ddelt=1e-3, ndgs=2, equal="surface",
     base = (c1[-1], c2[-1])
     while True:
         ng2 = ng + 4
-        t = t_matrix(eps, x_eq, mr, nmax, ng2, equal, mmax=0)
+        t = t_matrix(eps, x_eq, mr, nmax, ng2, equal, mmax=0,
+                     method=method)
         c1, c2 = _c12(t, nmax)
         e = max(abs(c1[-1] - base[0]) / abs(c1[-1]),
                 abs(c2[-1] - base[1]) / abs(c2[-1]))
@@ -657,15 +674,16 @@ def scattering_matrix_elements(coef, angles_deg):
 
 
 def particle(eps, x_eq, mr, equal="surface", ddelt=1e-3, ndgs=2,
-             nmax=None, ng=None, ntilde=None):
+             nmax=None, ng=None, ntilde=None, method="classic"):
     """One particle in random orientation: C_ext, C_sca (k1 = 1), the D
     sums, and the orders used. With nmax and ng given, no convergence
     procedure is run (ntilde defaults to nmax)."""
     if nmax is None:
-        nmax, nt, ng = converge(eps, x_eq, mr, ddelt, ndgs, equal)
+        nmax, nt, ng = converge(eps, x_eq, mr, ddelt, ndgs, equal,
+                                method=method)
     else:
         nt = ntilde or nmax
-    blocks = t_matrix(eps, x_eq, mr, nmax, ng, equal)
+    blocks = t_matrix(eps, x_eq, mr, nmax, ng, equal, method=method)
     # C_ext by Eq. (5.107) over n <= n_max and m <= n~_max; C_sca by
     # Eq. (5.141) over the n, n', m <= n~_max the averaging uses, so
     # that alpha_1 at s = 0 is one (the built code does the same).
@@ -700,7 +718,8 @@ def power_law_limits(reff: float, veff: float) -> tuple[float, float]:
 
 
 def ensemble(eps, radii, weights, wavelength, mr, equal="surface",
-             ddelt=1e-3, ndgs=2, orders=None, log=None, all_orders=False):
+             ddelt=1e-3, ndgs=2, orders=None, log=None, all_orders=False,
+             method="classic"):
     """Sum over particles of equivalent-sphere radii with number weights
     (Eqs. 5.272 to 5.275): C_ext and C_sca per particle (the weights
     normalised to sum to one; units of the wavelength squared), the
@@ -714,11 +733,13 @@ def ensemble(eps, radii, weights, wavelength, mr, equal="surface",
         if orders is not None:
             o = orders[i]
         elif all_orders:
-            nm, _, ng = converge(eps, k1 * r, mr, ddelt, ndgs, equal)
+            nm, _, ng = converge(eps, k1 * r, mr, ddelt, ndgs, equal,
+                                 method=method)
             o = (nm, ng, nm)
         else:
             o = (None, None, None)
-        p = particle(eps, k1 * r, mr, equal, ddelt, ndgs, *o)
+        p = particle(eps, k1 * r, mr, equal, ddelt, ndgs, *o,
+                     method=method)
         parts.append(p)
         if log:
             log(f"r={r:.6f} nmax={p['nmax']} nt={p['nt']} ng={p['ng']}")
@@ -1546,6 +1567,614 @@ def check_quad(quad_dir, double_dir, path_out, log=print):
     _write(path_out, rows)
     return rows
 
+# -- the cancellation-free EBCM for spheroids (DECISIONS.md section 172) ------
+#
+# Somerville, Auguie and Le Ru (2013), J. Quant. Spectrosc. Radiat. Transfer
+# 123, 153-168 ("SAL"). F+_nk(x) is the part of F_nk(x) = x chi_n(x)
+# psi_k(sx) with non-negative powers of x (their Eqs. 42 to 46), with
+# psi_n(x) = x j_n(x) and chi_n(x) = x y_n(x) (their Eq. A.1).
+
+def _riccati(z, nmax):
+    """psi_n(z) = z j_n(z) for n = 0 .. nmax (rows), z real or complex."""
+    z = np.asarray(z)
+    extra = int(np.max(np.abs(z))) + 40
+    return z * bessel_j(z.astype(complex), nmax, extra)
+
+
+def _riccati_chi(x, nmax):
+    """chi_n(x) = x y_n(x) for n = 0 .. nmax, x real."""
+    return x * bessel_y(np.asarray(x, dtype=float), nmax)
+
+
+def fplus_last_row(n, s, x, kmax=None, loss=None):
+    """F+_nk(x) for one row n and k = n - 4, n - 6, ... >= 0 by the
+    series of SAL's Appendix B (Eqs. B.1 to B.24): gamma_qnk by B.13 to
+    B.16 for q_min <= q <= n - k - 1 and by B.17 to B.19 for q >= n - k,
+    alpha_qnk by B.21 to B.24. Returns {k: array over x}. If loss is a
+    list, the largest ratio of a term to the sum, over k and x, is
+    appended to it: about the factor by which rounding grows."""
+    x = np.asarray(x, dtype=float)
+    s = complex(s)
+    s2 = s * s
+    s2m1 = s2 - 1
+    out = {}
+    # u_rb for 0 <= b <= n/2, 0 <= r <= b (B.16), each column b kept
+    # scaled by 2^-uexp[b] so that large n cannot overflow
+    bmax = n // 2 + 1
+    u = np.zeros((bmax + 2, bmax + 2))
+    uexp = np.zeros(bmax + 2, dtype=int)
+    u[0, 0] = 1.0
+    for b in range(bmax):
+        for r in range(0, b + 2):
+            up = u[r + 1, b] if r + 1 <= bmax else 0.0
+            um = u[r - 1, b] if r >= 1 else 0.0
+            u[r, b + 1] = ((2 * n - 1 - 4 * r) * u[r, b]
+                           - (2 * n - 1 - 2 * r) * up + 2 * r * um)
+        e = math.frexp(float(np.max(np.abs(u[:, b + 1]))))[1]
+        u[:, b + 1] = np.ldexp(u[:, b + 1], -e)
+        uexp[b + 1] = uexp[b] + e
+    # alpha (B.21 to B.24), alpha-bar and the coefficients of B.2 are
+    # carried as a mantissa and a power of two: at large x alpha alone,
+    # and at large n alpha-bar and c_qq, leave the range of double
+    # precision while the terms stay near the result's scale. Scaling by
+    # powers of two is exact.
+    abar, abexp = 1.0, 0            # alpha-bar at k = n - 2 (B.23)
+    for k in range(n - 2, -1, -2):
+        if k < n - 2:
+            abar, e = math.frexp(abar * -1.0 / (n - k - 2))  # (B.24)
+            abexp += e
+        if k > n - 4:
+            continue
+        if kmax is not None and k > kmax:
+            continue
+        qmin = (n - k) // 2 - 1
+        qint = n - k
+        total = np.zeros(x.shape, dtype=complex)
+        biggest = np.zeros(x.shape)
+        alpha = np.full(x.shape, abar)              # x^0 at q = qmin
+        aexp = np.full(x.shape, abexp, dtype=int)
+        small = 0
+        q = qmin
+        cqq = None
+        while True:
+            if q > qmin:                                 # (B.22)
+                alpha, e = np.frexp(alpha * (-x * x / (2 * q)))
+                aexp = aexp + e
+            if q <= qint - 1:                            # B.1: (B.13)
+                gam = 0j
+                beta = 1.0 + 0j                          # beta_{0,q}
+                betas = [beta]
+                for j in range(1, q + 1):                # (B.15)
+                    beta = beta * (q - j + 1) / j * s2m1
+                    betas.append(beta)
+                b = n - k - q - 1
+                for j in range(max(0, 2 * (q - qmin) - 1), q + 1):
+                    r = q - j
+                    if r <= b and b <= bmax:
+                        gam += betas[j] * u[r, b]
+                gexp = int(uexp[b])
+            else:                                        # B.2
+                if cqq is None:
+                    cqq, cexp = 1.0 / (2 * k + 1), 0     # (B.19) at q = n - k
+                    qq = qint
+                while qq < q:
+                    cqq, e = math.frexp(cqq / (2 * qq + 1 - 2 * n))  # (B.18)
+                    cexp += e
+                    qq += 1
+                # (B.17), downward: the products P_j of the first j
+                # ratios, each rescaled by an exact power of two
+                i = np.arange(q - 1, -1, -1)
+                ratio = s2 * (i + 1) * (2 * i + 1 - 2 * n) / (
+                    (q - i) * (2 * k + 2 * q - 2 * i + 1))
+                ej = np.floor(np.cumsum(np.log2(np.abs(ratio)))).astype(int)
+                de = np.diff(np.concatenate([[0], ej]))
+                pj = np.cumprod(ratio.real * np.ldexp(1.0, -de)
+                                + 1j * ratio.imag * np.ldexp(1.0, -de))
+                emax = max(0, int(np.max(ej)))
+                ssum = np.ldexp(1.0, -emax) + np.sum(
+                    np.ldexp(pj.real, ej - emax) + 1j * np.ldexp(pj.imag, ej - emax))
+                gam = cqq * ssum
+                gexp = cexp + emax
+            prod = gam * alpha
+            ex = aexp + gexp
+            term = np.ldexp(prod.real, ex) + 1j * np.ldexp(prod.imag, ex)
+            biggest = np.maximum(biggest, np.abs(term))
+            new = total + term
+            if q >= qint:
+                if np.all(new == total):
+                    small += 1
+                else:
+                    small = 0
+                if small >= 3:
+                    total = new
+                    break
+            total = new
+            q += 1
+            if q > qint + 4000 or not np.all(np.isfinite(total)):
+                raise RuntimeError("the series for F+ did not converge")
+        out[k] = -(s ** (k + 1)) * total
+        if loss is not None:
+            loss.append(float(np.max(biggest / np.maximum(np.abs(total),
+                                                          1e-300))))
+    return out
+
+
+def fplus_matrix(nf, s, x, loss=None):
+    """F+_nk(x) for 0 <= n, k <= nf + 1 and n + k even (other entries 0),
+    array (len(x), nf + 2, nf + 2): F_nk itself where n <= k + 2, the
+    last row n = nf + 1 by the series (fplus_last_row), and the rest by
+    the recursion of SAL's Eq. (51) solved for F+_{n,k-1} (their
+    direction (c), Fig. 3), column by column from the right. loss as in
+    fplus_last_row."""
+    x = np.asarray(x, dtype=float)
+    s = complex(s)
+    top = nf + 1
+    chi = _riccati_chi(x, top)                    # (top + 1, len(x))
+    psi = _riccati(s * x, top)
+    f = np.zeros((len(x), top + 1, top + 1), dtype=complex)
+    n_idx, k_idx = np.meshgrid(np.arange(top + 1), np.arange(top + 1),
+                               indexing="ij")
+    direct = (n_idx <= k_idx + 2) & ((n_idx + k_idx) % 2 == 0)
+    full = x[:, None, None] * chi.T[:, :, None] * psi.T[:, None, :]
+    f[:, direct] = full[:, direct]
+    for k, v in fplus_last_row(top, s, x, loss=loss).items():
+        f[:, top, k] = v
+    for k in range(top - 3, 0, -1):               # centre column k
+        for n in range(k + 3, top):               # target (n, k - 1)
+            if (n + k) % 2 == 0:
+                continue
+            f[:, n, k - 1] = ((2 * k + 1) / (s * (2 * n + 1))
+                              * (f[:, n + 1, k] + f[:, n - 1, k])
+                              - f[:, n, k + 1])
+    return f
+
+
+def fplus_auto(nmax, s, x, nf=None):
+    """fplus_matrix(nf, s, x) and nf. With nf None: the last row's series
+    needs n well above |s| x (SAL Fig. 4), so nf starts at the larger of
+    nmax and |s| x_max + 4.05 (|s| x_max)^(1/3) + 10 and is raised by 10
+    until the series loses at most a factor 100 to rounding (DECISIONS.md
+    section 173)."""
+    x = np.asarray(x, dtype=float)
+    auto = nf is None
+    if auto:
+        sx = abs(complex(s)) * float(np.max(x))
+        nf = math.ceil(sx + 4.05 * sx ** (1 / 3)) + 10
+    nf = max(nf, nmax)
+    while True:
+        loss: list[float] = []
+        try:
+            fp = fplus_matrix(nf, s, x, loss)
+        except RuntimeError:
+            if not auto:
+                raise
+            loss = [math.inf]
+        if not auto or max(loss, default=0.0) <= 100:
+            return fp, nf
+        nf += 10
+
+
+def _integrate(ang, r, g):
+    """sum_p ang[a, b, p] r[a, b, p] g[p] and its rounding bound sum_p
+    |ang r g|."""
+    return (np.einsum("abp,abp,p->ab", ang, r, g),
+            np.einsum("abp,abp,p->ab", np.abs(ang), np.abs(r), np.abs(g)))
+
+
+def _mrdivide(a, b):
+    """a b^-1 by LU with partial pivoting (SAL's '/', Section 4.5)."""
+    return np.linalg.solve(b.T, a.T).T
+
+
+def _invert_group(p, q):
+    """T = P Q^-1 for one parity group, the group's P and Q assembled
+    from their four sub-blocks and solved by one LU factorisation with
+    partial pivoting (SAL Section 4.5). The block steps of SAL's Eq.
+    (70) lost precision for m = 1 to 3 at x = 35 (DECISIONS.md section
+    173)."""
+    k1 = q["11"].shape[0]
+    pm = np.block([[p["11"], p["12"]], [p["21"], p["22"]]])
+    qm = np.block([[q["11"], q["12"]], [q["21"], q["22"]]])
+    t = _mrdivide(pm, qm)
+    return t[:k1, :k1], t[:k1, k1:], t[k1:, :k1], t[k1:, k1:]
+
+
+def sal_matrices(eps, x_eq, mr, nmax, ng, equal="surface", mmax=None,
+                 nf=None):
+    """P and U of SAL's Eqs. (11) to (28) for m = 0 .. mmax, n, k = max(1,
+    m) .. nmax: P with psi_n(x) in place of xi_n(x), U with chi_n(x),
+    the products in U that cancel on integration replaced by the
+    cancellation-free forms of Eqs. (52) and (59) to (62) built from
+    F+_nk (fplus_matrix, computed up to nf + 1 >= nmax + 1; by default
+    nf from |s| x_max), and the
+    diagonal of P11 by Eq. (65). Gauss points on cos theta in (0, 1),
+    twice the half-range integral (Eq. 66). Returns a list of dicts
+    {'m', 'n0', 'P': {...}, 'U': {...}} with sub-blocks '11', '12',
+    '21', '22'."""
+    if mmax is None:
+        mmax = nmax
+    s = complex(mr)
+    if equal == "surface":
+        rv = x_eq / _surface_radius(eps, 1.0)
+    else:
+        rv = x_eq
+    a = rv * eps ** (1 / 3)
+    xg, wg = _gauss_cached(ng)
+    half = xg > 0
+    mu, w = xg[half], 2 * wg[half]
+    x, rt = surface(eps, a, mu)
+    xth = x * rt                                  # dx / dtheta
+    top = nmax + 1
+    psi = _riccati(x.astype(complex), top).real   # psi_n(x)
+    chi = _riccati_chi(x, top)                    # chi_n(x)
+    psis = _riccati(s * x, top)                   # psi_k(sx)
+    nn_all = np.arange(top + 1)[:, None]
+
+    def deriv(f, z, fm1):                         # f'_n(z), n >= 1
+        out = np.zeros_like(f)
+        out[1:] = f[:-1] - nn_all[1:] * f[1:] / z
+        out[0] = fm1
+        return out
+    dpsi = deriv(psi, x, np.cos(x))               # psi_0' = cos x
+    dchi = deriv(chi, x, np.sin(x))               # chi_0 = -cos x
+    dpsis = deriv(psis, s * x, np.cos(s * x))
+    fp, nf = fplus_auto(nmax, s, x, nf)
+    fp = fp[:, :nmax + 2, :nmax + 2]
+    fpt = np.transpose(fp, (1, 2, 0))             # (n, k, pts)
+    out: list[dict] = []
+    for m in range(0, mmax + 1):
+        n0 = max(1, m)
+        nn = np.arange(n0, nmax + 1)
+        if len(nn) == 0:
+            break
+        pi, tau, d = pi_tau_d(mu, m, nmax)
+        pi, tau, d = pi[n0:], tau[n0:], d[n0:]
+        an = np.sqrt((2 * nn + 1) / (2 * nn * (nn + 1.0)))
+        aa = np.outer(an, an)
+        nf1 = nn * (nn + 1.0)
+        dn = nf1[:, None] - nf1[None, :]
+        np.fill_diagonal(dn, 1.0)
+        par = (nn[:, None] + nn[None, :]) % 2
+        sel = slice(n0, nmax + 1)
+        res = {"m": m, "n0": n0}
+        ii = nn[:, None]
+        kk = nn[None, :]
+        for kind in ("P", "U"):
+            xi, dxi = (psi[sel], dpsi[sel]) if kind == "P" \
+                else (chi[sel], dchi[sel])
+            r_xi_dpsi = x * xi[:, None, :] * dpsis[None, sel, :]
+            r_dxi_psi = x * dxi[:, None, :] * psis[None, sel, :]
+            r_xi_psi = x * xi[:, None, :] * psis[None, sel, :]
+            r_7 = x * (dxi[:, None, :] * dpsis[None, sel, :]
+                       + nf1[:, None, None] * xi[:, None, :]
+                       * psis[None, sel, :] / (s * x * x))
+            r_8 = x * (dxi[:, None, :] * dpsis[None, sel, :]
+                       + nf1[None, :, None] * xi[:, None, :]
+                       * psis[None, sel, :] / (s * x * x))
+            lt2 = s * dxi * psis[sel] - xi * dpsis[sel]
+            lt3 = xi * psis[sel] / (s * x * x)
+            if kind == "P":
+                lt1 = (s * psi[sel] * psis[n0 + 1:nmax + 2]
+                       - psi[n0 + 1:nmax + 2] * psis[sel])       # (65)
+            else:
+                lt1 = dxi * psis[sel] - s * xi * dpsis[sel]
+                # the cancellation-free forms, available where
+                # cancellations occur (SAL Section 4.3): n >= k + 4 for
+                # L5, n >= k + 3 for K1 and K2, n >= k + 2 for L7 and L8
+                fnk = fpt                                       # F+[n, k]
+                lo4, lo3, lo2 = ii >= kk + 4, ii >= kk + 3, ii >= kk + 2
+                f52 = fnk[ii, kk]                               # (52)
+                f59 = ((kk + 1)[..., None] * fnk[ii, kk - 1]
+                       - kk[..., None] * fnk[ii, kk + 1]) \
+                    / (2 * kk + 1)[..., None]                   # (59)
+                f60 = ((ii + 1)[..., None] * fnk[ii - 1, kk]
+                       - ii[..., None] * fnk[ii + 1, kk]) \
+                    / (2 * ii + 1)[..., None]                   # (60)
+                c = 1.0 / ((2 * ii + 1) * (2 * kk + 1))[..., None]
+                npk = (ii + kk + 1)[..., None]
+                f61 = c * (npk * ((kk + 1)[..., None] * fnk[ii - 1, kk - 1]
+                                  + kk[..., None] * fnk[ii + 1, kk + 1])
+                           + (kk - ii)[..., None]
+                           * ((kk + 1)[..., None] * fnk[ii + 1, kk - 1]
+                              + kk[..., None] * fnk[ii - 1, kk + 1]))  # (61)
+                f62 = c * (npk * ((ii + 1)[..., None] * fnk[ii - 1, kk - 1]
+                                  + ii[..., None] * fnk[ii + 1, kk + 1])
+                           + (ii - kk)[..., None]
+                           * ((ii + 1)[..., None] * fnk[ii - 1, kk + 1]
+                              + ii[..., None] * fnk[ii + 1, kk - 1]))  # (62)
+            g = xth / x * w                         # x_theta / x, weights
+            pd = pi[:, None, :] * d[None, :, :]
+            ang5 = (nf1[:, None, None] * d[:, None, :] * tau[None, :, :]
+                    - nf1[None, :, None] * tau[:, None, :] * d[None, :, :])
+            ang7 = tau[:, None, :] * d[None, :, :]
+            ang8 = d[:, None, :] * tau[None, :, :]
+            # L6 = n(n+1) L8 - k(k+1) L7 (Eqs. 20 to 22) as one integral
+            a6 = np.concatenate([nf1[:, None, None] * ang8,
+                                 -nf1[None, :, None] * ang7], axis=2)
+            g6 = np.concatenate([g, g])
+            pairs = ((pd, r_xi_dpsi), (pd, r_dxi_psi), (ang5, r_xi_psi),
+                     (a6, np.concatenate([r_8, r_7], axis=2)))
+            k1, k2, l5, l6 = (_integrate(ang, r, g_)[0] for (ang, r), g_
+                              in zip(pairs, (g, g, g, g6)))
+            if kind == "U":
+                # Of the two integrands of the same integral, the direct
+                # product and the cancellation-free form, each element
+                # takes the one whose rounding bound sum |f| w is the
+                # smaller: at large x F+ itself outgrows the integral
+                # (DECISIONS.md section 173). L7 and L8 are not split:
+                # only their combination L6 loses the negative powers.
+                alts = ((f59, lo3), (f60, lo3), (f52, lo4),
+                        (np.concatenate([f61, f62], axis=2), lo2))
+                vals = []
+                for (ang, r), (alt, mask), val, g_ in zip(
+                        pairs, alts, (k1, k2, l5, l6), (g, g, g, g6)):
+                    _, bd = _integrate(ang, r, g_)
+                    va, ba = _integrate(ang, alt, g_)
+                    vals.append(np.where(mask & (ba < bd), va, val))
+                k1, k2, l5, l6 = vals
+            ppt = pi * pi + tau * tau
+            lt1 = np.sum(ppt * lt1 * w, axis=1)                     # (25)
+            lt2 = np.sum(ppt * lt2 * w, axis=1)                     # (26)
+            lt3 = np.sum(tau * d * xth * lt3 * w, axis=1)           # (27)
+            q12 = aa * (s * s - 1) / s * k1                         # (15)
+            q21 = aa * (1 - s * s) / s * k2                         # (16)
+            q11 = 1j * aa * (s * s - 1) / s / dn * l5               # (17)
+            q22 = 1j * aa * (s * s - 1) / s / dn * l6               # (19)
+            diag = np.arange(len(nn))
+            q11[diag, diag] = -1j / s * an ** 2 * lt1               # (23)
+            q22[diag, diag] = -1j / s * an ** 2 * (
+                lt2 + (s * s - 1) * nf1 * lt3)                      # (24)
+            q11[par == 1] = 0                                       # (30)
+            q22[par == 1] = 0
+            q12[par == 0] = 0
+            q21[par == 0] = 0
+            res[kind] = {"11": q11, "12": q12, "21": q21, "22": q22}
+        out.append(res)
+    return out
+
+
+def t_matrix_sal(eps, x_eq, mr, nmax, ng, equal="surface", mmax=None,
+                 nf=None):
+    """T = P Q^-1 with Q = P + iU (SAL's Eqs. 7, 28), each parity group
+    inverted by _invert_group; SAL's sub-blocks, n, k from max(1, m)."""
+    blocks = []
+    for res in sal_matrices(eps, x_eq, mr, nmax, ng, equal, mmax, nf):
+        p, u = res["P"], res["U"]
+        q = {key: p[key] + 1j * u[key] for key in p}
+        k = p["11"].shape[0]
+        nn = np.arange(res["n0"], res["n0"] + k)
+        t = {key: np.zeros((k, k), dtype=complex) for key in p}
+        for even in (0, 1):
+            r1 = np.where(nn % 2 == even)[0]      # block-1 indices
+            r2 = np.where(nn % 2 != even)[0]      # block-2 indices
+            sub = {}
+            for name, mat in (("p", p), ("q", q)):
+                sub[name] = {"11": mat["11"][np.ix_(r1, r1)],
+                             "12": mat["12"][np.ix_(r1, r2)],
+                             "21": mat["21"][np.ix_(r2, r1)],
+                             "22": mat["22"][np.ix_(r2, r2)]}
+            if len(r1) + len(r2) == 0:
+                continue
+            t11, t12, t21, t22 = _invert_group(sub["p"], sub["q"])
+            t["11"][np.ix_(r1, r1)] = t11
+            t["12"][np.ix_(r1, r2)] = t12
+            t["21"][np.ix_(r2, r1)] = t21
+            t["22"][np.ix_(r2, r2)] = t22
+        blocks.append({"m": res["m"], "n0": res["n0"], "T": t})
+    return blocks
+
+
+def t_matrix_stable(eps, x_eq, mr, nmax, ng, equal="surface", mmax=None,
+                    nf=None):
+    """t_matrix's blocks by the cancellation-free EBCM (t_matrix_sal);
+    SAL's T = P Q^-1 is minus the T = -RgQ Q^-1 of Mishchenko et al.
+    (Eq. 5.115), with the same sub-block layout."""
+    out = []
+    for b in t_matrix_sal(eps, x_eq, mr, nmax, ng, equal, mmax, nf):
+        t = b["T"]
+        out.append({"m": b["m"], "n0": b["n0"], "T11": -t["11"],
+                    "T12": -t["12"], "T21": -t["21"], "T22": -t["22"]})
+    return out
+
+
+# -- the checks of section 172 -------------------------------------------------
+
+def _fplus_mp(n, k, s, x, dps=500):
+    """F+_nk(s, x) = F - F- at dps digits (mpmath): F from the Bessel
+    functions, F- the finite sum of the series terms with negative powers
+    of x (SAL Eqs. A.3 to A.6, 39, 40), so that F- is exact."""
+    import mpmath as mp
+    with mp.workdps(dps):
+        x = mp.mpf(x)
+        s = mp.mpc(s.real, s.imag)
+        chi = x * mp.sqrt(mp.pi / (2 * x)) * mp.bessely(n + mp.mpf(1) / 2, x)
+        z = s * x
+        psi = z * mp.sqrt(mp.pi / (2 * z)) * mp.besselj(k + mp.mpf(1) / 2, z)
+        fm = 0
+        for q in range(0, n):
+            if 2 * q + k - n + 2 >= 0:
+                break
+            g = sum(mp.binomial(q, i) * (-1) ** i * mp.fac2(2 * n - 2 * i - 1)
+                    * s ** (2 * (q - i)) / mp.fac2(2 * k + 2 * (q - i) + 1)
+                    for i in range(q + 1))
+            fm += -(s ** (k + 1)) * g * (-1) ** q / (2 ** q * mp.factorial(q)) \
+                * x ** (2 * q + k - n + 2)
+        return complex(x * chi * psi - fm)
+
+
+STABLE_S = (1.05 + 0j, 1.1 + 0j, 1.2 + 0.01j, 1.5 + 0.02j)
+STABLE_X = (0.1, 1.0, 10.0, 35.0)
+
+
+def _fplus_rows(s, nmax=60):
+    rows = []
+    for x in STABLE_X:
+        f, nf = fplus_auto(nmax, s, np.array([x]))
+        f = f[0]
+        rel = []
+        for n in range(4, nmax + 2):
+            for k in range(n % 2, n - 3, 2):
+                e = _fplus_mp(n, k, s, x)
+                rel.append(abs(f[n, k] - e) / abs(e))
+        r = np.array(rel)
+        rows.append({"s": f"{s.real:g}{s.imag:+g}i", "x": x, "nf": nf,
+                     "entries": len(r), "max_rel": f"{r.max():.3e}",
+                     "within_1e-10": int((r <= 1e-10).sum()),
+                     "within_1e-8": int((r <= 1e-8).sum())})
+    return rows
+
+
+def check_stable_fplus(path_out, nmax=60, log=print):
+    """Check 1: F+_nk for n <= nmax + 1, n >= k + 4, n + k even (the
+    entries where F+ differs from F), from fplus_auto(nmax), against
+    500-digit values."""
+    from multiprocessing import Pool
+    with Pool(len(STABLE_S)) as pool:
+        parts = pool.starmap(_fplus_rows, [(s, nmax) for s in STABLE_S])
+    rows = [r for part in parts for r in part]
+    for r in rows:
+        log(r)
+    _write(path_out, rows)
+    return rows
+
+
+def _q_random(eps, xmax, mr, nmax, ng, nf=None):
+    """Q_sca, Q_ext of SAL's tables: random orientation, all m, cross
+    sections over the mean projected area (a quarter of the surface,
+    the equal-surface sphere's pi r^2); xmax = k1 times the semi-axis of
+    symmetry."""
+    rv = xmax * eps ** (2 / 3)                    # c = a / eps
+    rs = _surface_radius(eps, rv)
+    blocks = t_matrix_stable(eps, rv, mr, nmax, ng, "volume", nf=nf)
+    ext, sca = cross_sections(blocks)
+    area = math.pi * rs * rs
+    return sca / area, ext / area
+
+
+# SAL's Tables 1 B and 2: (label, eps, x_max, s, N, Q_sca, Q_ext, albedo)
+SAL_TABLES = (
+    ("Table 2, new DP", 0.25, 10.079368, 1.55 + 0.01j, 31,
+     3.21290554203156, 3.36721292620922, 0.954173559094947),
+    ("Table 1 B, AP", 0.25, 35.0, 1.5 + 0.02j, 81,
+     1.68179883363743, 2.3411277033233, 0.718371249381958),
+)
+
+
+def check_stable_paper(path_out, log=print):
+    """Check 2: SAL's Tables 2 and 1 B at their N, ng = 4 N."""
+    rows = []
+    for label, eps, xmax, mr, nmax, qs, qe, alb in SAL_TABLES:
+        sca, ext = _q_random(eps, xmax, mr, nmax, 4 * nmax)
+        row = {"table": label, "eps": eps, "x_max": xmax,
+               "s": f"{mr.real:g}{mr.imag:+g}i", "n": nmax, "ng": 4 * nmax,
+               "qsca_paper": f"{qs:.15g}", "qsca_tool": f"{sca:.15g}",
+               "qext_paper": f"{qe:.15g}", "qext_tool": f"{ext:.15g}",
+               "albedo_paper": f"{alb:.15g}", "albedo_tool": f"{sca / ext:.15g}",
+               "rel_qsca": f"{sca / qs - 1:.3e}", "rel_qext": f"{ext / qe - 1:.3e}",
+               "rel_albedo": f"{sca / ext / alb - 1:.3e}"}
+        rows.append(row)
+        log(row)
+    _write(path_out, rows)
+    return rows
+
+
+def check_stable_quad(path_quad, path_out, log=print):
+    """Check 3: the ten cases of section 171 (quad.csv), the stable method
+    at the extended-precision code's orders."""
+    rows = []
+    with open(path_quad) as fh:
+        for r in csv.DictReader(fh):
+            mr = complex(r["m"].replace("i", "j"))
+            p = particle(float(r["eps"]), float(r["x"]), mr, nmax=int(r["nmax"]),
+                         ng=int(r["ng"]), ntilde=int(r["ntilde"]), method="stable")
+            g = expansion(p["d"], p["csca"], p["nt"])["alpha1"][1] / 3
+            row = {"m": r["m"], "eps": r["eps"], "x": r["x"], "nmax": r["nmax"],
+                   "ng": r["ng"], "ntilde": r["ntilde"],
+                   "stable_cext": f"{p['cext']:.12g}",
+                   "stable_csca": f"{p['csca']:.12g}", "stable_g": f"{g:.12g}"}
+            for k, v in (("cext", p["cext"]), ("csca", p["csca"]), ("g", g)):
+                row[f"stable_rel_{k}"] = f"{v / float(r['quad_' + k]) - 1:.3e}"
+                row[f"classic_rel_{k}"] = r[f"tool_rel_{k}"]
+            rows.append(row)
+            log(row)
+    _write(path_out, rows)
+    return rows
+
+
+# m = 1.05, a/b = 2, equal-volume x_v: TransitionMatrices.jl 0.7.0
+# (commit e4eedb7), stable EBCM, run here on 2026-12-09 (Double64 for
+# x_v = 60 and 100, Float64 for 30); its C_ext and C_sca (k1 = 1).
+BEYOND = ((30.0, "Float64", 7603.177789433472, 7603.177789432774),
+          (60.0, "Double64", 32381.058721862217, 32381.058724895927),
+          (100.0, "Double64", 68616.54677716608, 68616.54677720382))
+
+
+def check_stable_beyond(path_out, orders=((30.0, 55), (60.0, 105),
+                                          (100.0, 145)), log=print):
+    """Check 4: the stable method at n_max given per x_v, ng = 4 n_max,
+    against the references in BEYOND."""
+    rows = []
+    nmaxs = dict(orders)
+    for xv, prec, ce, cs in BEYOND:
+        nm = nmaxs[xv]
+        ext, sca = cross_sections(t_matrix(2.0, xv, 1.05, nm, 4 * nm,
+                                           "volume", method="stable"))
+        row = {"x_v": xv, "nmax": nm, "ng": 4 * nm, "reference": prec,
+               "cext_ref": f"{ce:.15g}", "csca_ref": f"{cs:.15g}",
+               "ref_identity": f"{cs / ce - 1:.3e}",
+               "cext_tool": f"{ext:.15g}", "csca_tool": f"{sca:.15g}",
+               "rel_cext": f"{ext / ce - 1:.3e}", "rel_csca": f"{sca / cs - 1:.3e}"}
+        rows.append(row)
+        log(row)
+    _write(path_out, rows)
+    return rows
+
+
+def check_stable_grid(path_grid, path_out, log=print):
+    """Check 5: the rows of grid.csv where the classic tool and the
+    double-precision code agree within 1e-6 (cross sections, g, the
+    coefficients and F), the stable method at the same orders; where it
+    differs by more than 1e-6, both methods again at four times the
+    Gauss points."""
+    rows = []
+    with open(path_grid) as fh:
+        grid = [r for r in csv.DictReader(fh) if r["status"] == "ok"]
+    for r in grid:
+        cross = max(abs(float(r[q + "_tool"]) / float(r[q + "_code"]) - 1)
+                    for q in ("cext", "csca", "g"))
+        dev = max(cross, float(r["coef_dev_over_f11_0"]),
+                  float(r["f_dev_over_f11_0"]))
+        if dev > 1e-6:
+            continue
+        mr = complex(r["m"].replace("i", "j"))
+        p = particle(float(r["eps"]), float(r["x"]), mr, nmax=int(r["nmax"]),
+                     ng=int(r["ng"]), ntilde=int(r["ntilde"]), method="stable")
+        g = expansion(p["d"], p["csca"], p["nt"])["alpha1"][1] / 3
+        vals = {"cext": p["cext"], "csca": p["csca"], "g": g}
+        row = {"m": r["m"], "eps": r["eps"], "x": r["x"], "ng": r["ng"]}
+        worst = 0.0
+        for who in ("tool", "code"):
+            dev = max(abs(v / float(r[k + '_' + who]) - 1) for k, v in vals.items())
+            row[f"vs_{who}"] = f"{dev:.3e}"
+            worst = max(worst, dev)
+        if worst > 1e-6:
+            # both methods again with four times the points
+            ng4 = 4 * int(r["ng"])
+            both = []
+            for method in ("classic", "stable"):
+                q = particle(float(r["eps"]), float(r["x"]), mr,
+                             nmax=int(r["nmax"]), ng=ng4,
+                             ntilde=int(r["ntilde"]), method=method)
+                both.append({"cext": q["cext"], "csca": q["csca"],
+                             "g": expansion(q["d"], q["csca"],
+                                            q["nt"])["alpha1"][1] / 3})
+            row["classic_vs_stable_at_4ng"] = f"{max(abs(both[1][k] / both[0][k] - 1) for k in both[0]):.3e}"
+        rows.append(row)
+        log(row)
+    _write(path_out, rows)
+    return rows
+
+
 if __name__ == "__main__":
     import sys
     part = sys.argv[1]
@@ -1564,5 +2193,11 @@ if __name__ == "__main__":
         check_quad(sys.argv[2], sys.argv[3], out / "quad.csv")
     elif part == "backscatter":   # tmatrix.py backscatter OUT_DIR
         report_backscatter(out / "backscatter.csv")
+    elif part == "stable":        # tmatrix.py stable OUT_DIR
+        check_stable_paper(out / "stable_paper.csv")
+        check_stable_quad(out / "quad.csv", out / "stable_quad.csv")
+        check_stable_grid(out / "grid.csv", out / "stable_grid.csv")
+        check_stable_beyond(out / "stable_beyond.csv")
+        check_stable_fplus(out / "stable_fplus.csv")
     else:
         raise SystemExit(f"unknown part {part}")

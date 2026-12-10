@@ -3,7 +3,7 @@
 What every shipped table is, where it came from, what was verified, and what
 is known to be wrong with it.
 
-Fifty-nine entries are recorded below. Seventeen are confirmed defects, three were
+Sixty entries are recorded below. Eighteen are confirmed defects, three were
 open questions that the first edition of Jerlov settled, and the rest are
 notes rather than defects. None of them is repaired silently: values that
 could be recovered carry `status = reconstructed` and say how, values that
@@ -3639,3 +3639,33 @@ book does not state the accuracy its tables were computed with; it says
 the numbers are "accurate to within +-1 in the last decimals given",
 which they are. The data and the checks are in `examples/data/tmatrix/`
 (DECISIONS.md section 170).
+
+## 60. Two misprinted equations in Somerville, Auguié & Le Ru (2013) (confirmed)
+
+W. R. C. Somerville, B. Auguié and E. C. Le Ru (2013), "A new numerically
+stable implementation of the T-matrix method for electromagnetic
+scattering by spheroidal particles", J. Quant. Spectrosc. Radiat.
+Transfer 123, 153-168, doi:10.1016/j.jqsrt.2013.01.023 (given by the
+user, not shipped), is the source of the cancellation-free EBCM in
+`tools/tmatrix.py` (DECISIONS.md sections 172 and 173). Read from the
+PDF's text layer and checked against the page images, two of its
+equations are misprinted; the tool uses the corrected forms.
+
+**Eq. (65).** It rewrites the radial factor of P11's diagonal,
+psi_n'(x) psi_n(sx) - s psi_n(x) psi_n'(sx), with Eqs. (63) and (64), and
+prints the result as s psi_n(s) psi_{n+1}(sx) - psi_{n+1}(x) psi_n(sx).
+Eqs. (63) and (64) give s psi_n(x) psi_{n+1}(sx) - psi_{n+1}(x)
+psi_n(sx): the argument of the first psi_n is x, not s. At n = 5, x =
+2.3, s = 1.4 + 0.1i the left side and the derived form agree to 40
+digits; the printed form differs in sign and magnitude.
+
+**Eq. (B.16).** The recursion that builds u_rb prints
+u_{r,b+1} = (n - 1/2 - 2r) u_rb - (n - 1/2 - r) u_{r+1,b} + r u_{r-1,b}.
+Eq. (B.10) defines u_rb with a factor 2^b, and Eq. (B.11) evaluates it;
+the printed recursion gives 2^-b times Eq. (B.11), so each step lacks a
+factor 2: u_{r,b+1} = (2n - 1 - 4r) u_rb - (2n - 1 - 2r) u_{r+1,b} +
+2r u_{r-1,b}. With the printed form the series of Appendix B for F+ is
+wrong by order one at every k; with the factor it agrees with 500-digit
+values. The paper's own numbers (its Tables 1 and 2) are reproduced by
+the tool with both corrections, so the misprints are in the typesetting,
+not in the authors' code.
