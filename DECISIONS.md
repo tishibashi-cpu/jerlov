@@ -14078,3 +14078,42 @@ can be computed by the same code.
    and 1e-4 from the IITM's order convergence (section 177); no
    criterion, but a difference that does not shrink with the dipole
    size would be a finding.
+
+## 180. The general IITM: what the other code can check, and the angular quadrature
+
+Section 179 is dated 2026-12-11 in error; it was written on 2026-12-10.
+
+**TransitionMatrices.jl's IITM for shapes without an axis does not
+converge in its angular points.** Its arbitrary and n-fold IITM
+integrates theta by Gauss-Legendre over all of [0, pi] and phi by equal
+steps, without dividing either where the sphere crosses the surface
+(read in its source for this purpose only). For the spheroid of section
+178's first reference case (a/b = 0.5, x = 3, m = 1.5 + 0.02i, n_max =
+16), entered as its SuperEllipsoid with both exponents 1, C_ext differs
+from section 178's value (80.0765334469, which its boundary-conformal
+IITM also gives) by -3.9e-3, -4.5e-4 and -2.4e-4 at (N_r, N_theta,
+N_phi) = (100, 32, 32), (200, 64, 64) and (400, 64, 64), and by -1.1e-3
+and +4.2e-4 at (200, 128, 128) and (200, 256, 256): the angular error
+does not fall steadily. Its boundary-conformal IITM, which divides the
+angles, exists for spheroids, cylinders, prisms and bullets but not for
+ellipsoids. Section 179's check 3 (ellipsoids against it within 1e-6)
+therefore cannot be met by any setting; it becomes: **those values,
+reported**, for one ellipsoid, to show the size of that code's angular
+error, with no criterion. Check 1 (exact in the method) and check 4
+(an independent method) carry the verification.
+
+**The angular quadrature, refined.** On spheres just inside the middle
+semi-axis of an ellipsoid the part inside nearly closes at two azimuths
+without closing, so no cut is found there and the measure inside
+changes on a scale of the square root of the distance to the
+semi-axis; the fourth-order Runge-Kutta method samples radii within
+1e-5 of the semi-axes, where 40 equal phi steps left U 5e-3 off. The
+phi integral is therefore cut into panels, halved until the measure
+inside (a scalar) is integrated to 1e-13 by 16 Gauss points, each panel
+then getting 8 points and 6 n_max more per 2 pi; where no panels are
+needed the trapezoidal rule is kept. At the two ends of each stretch,
+where dr/ds = 0, U is not computed (it has no weight; at the inscribed
+sphere of a tilted spheroid the panels would never converge, since the
+sphere touches the surface along a circle there). With 3 n_max theta
+and 6 n_max phi points U is then within 1e-12 of its value at twice
+the points, near the semi-axes as elsewhere.
