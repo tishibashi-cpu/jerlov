@@ -13501,3 +13501,79 @@ rounding that "decides the result: those numbers are unreliable from
 either code". The double-precision code was within 5e-7 to 8e-4 of the
 extended-precision code there; the tool's error came from NumPy's
 weights. Section 170 stands as written; this corrects it.
+
+## 172. The cancellation-free EBCM for spheroids in tools (1.43.3): the plan
+
+Section 171 left two of the ten hardest spheroids beyond 1e-4 and the
+tool's double precision ending near x = 30. Asked what methods reach
+larger particles (2026-12-09), the survey recorded in NEXT_STEPS.md
+recommended, first, the cancellation-free EBCM of Somerville, Auguié and
+Le Ru for spheroids, and the user asked on 2026-12-10 to go on in that
+order, starting with it. The package does not change.
+
+### The sources
+
+- W. R. C. Somerville, B. Auguié and E. C. Le Ru (2013), "A new
+  numerically stable implementation of the T-matrix method for
+  electromagnetic scattering by spheroidal particles", J. Quant.
+  Spectrosc. Radiat. Transfer 123, 153-168, doi:10.1016/j.jqsrt.2013.01.023
+  (given by the user, not shipped): the integrals of P and Q in their
+  form (Eqs. 11 to 27), Q = P + iU (Eq. 28), the cancellation-free
+  integrands of U (Eqs. 52 to 62) built on F+_nk, the part of
+  x chi_n(x) psi_k(sx) with non-negative powers of x (Eq. 45), computed
+  for the last row by the series of their Appendix B (Eqs. B.1 to B.24)
+  and for the rest by the recursion of Eq. (51) in their direction (c),
+  the rewriting of P11's diagonal (Eqs. 63 to 65), and the block
+  inversion of Eq. (70).
+- Their 2012 paper, J. Quant. Spectrosc. Radiat. Transfer 113, 524-535,
+  doi:10.1016/j.jqsrt.2012.01.007 (given by the user), for why the
+  cancellations occur.
+- Read so far, Eq. (65)'s right-hand side prints s psi_n(s) psi_{n+1}(sx);
+  Eqs. (63) and (64), which it says it follows from, give s psi_n(x)
+  psi_{n+1}(sx). The tool uses the derived form; the misprint is to be
+  confirmed numerically and recorded in DATA.md if it holds.
+
+### The tool
+
+`t_matrix(..., method="stable")` in `tools/tmatrix.py`, written from the
+2013 paper: P and Q in its form on the same Newton-Gauss points as now,
+U's integrals from F+ wherever the paper's ranges allow (and the direct
+products elsewhere, as the paper says), T from Eq. (70) with LU on the
+transposed matrices (their footnote 2), and the result mapped onto the
+tool's T blocks so that the orientation average, the expansion
+coefficients and every check of sections 170 and 171 run unchanged. The
+classic method stays the default, so stored values do not move; the new
+method is chosen by the argument.
+
+### Checks, set now
+
+1. **F+ itself.** Against P+ of x chi_n(x) psi_k(sx) evaluated at 60
+   digits (mpmath, a check-only dependency, skipped where it is not
+   installed), for N up to 60, x from 0.1 to 35 and s = 1.05, 1.1, 1.2 +
+   0.01i and 1.5 + 0.02i: within 1e-10 relative wherever |F+| exceeds
+   1e-300 of the largest in its row, in at least 99 percent of the
+   entries, as the paper's Figs. 2 to 4 show for its own code.
+2. **The paper's own numbers.** Table 2 (Kuik et al.'s spheroid, s = 1.55
+   + 0.01i, x_max = 10.079368, prolate h = 4): its new DP Q_sca, Q_ext and
+   albedo within 1e-9 relative. Table 1 B (prolate h = 4, x_max = 35, s =
+   1.5 + 0.02i): within 1e-4 of its arbitrary-precision values, as its
+   own DP code is.
+3. **The ten hardest cases of section 171.** Against the extended-precision
+   code: C_ext, C_sca and the mean cosine within 1e-4 relative in all
+   ten.
+4. **Beyond the classic reach.** m = 1.05, a/b = 2, x_v = 30, 60 and 100,
+   against TransitionMatrices.jl's cancellation-free EBCM in Double64
+   (MIT licence, run here as a reference; it implements the same paper's
+   formulation, so this checks the implementation, not the method):
+   C_ext and C_sca within 1e-6 relative where the reference's C_ext =
+   C_sca holds to 1e-9. What the tool's own convergence reaches is
+   reported.
+5. **Unchanged where the classic tool is right.** For the cases of
+   section 170's check 3 where the classic tool and the double-precision
+   code agree within 1e-6, the new method agrees with both within 1e-6.
+
+### Documents
+
+The tool's docstring; `examples/data/tmatrix/stable_*.csv`; tests;
+DATA.md for the misprint if confirmed; CHANGELOG; NEXT_STEPS. A patch
+release, 1.43.3, tools and data only; the default author.
