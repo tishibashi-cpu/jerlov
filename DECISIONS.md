@@ -13731,3 +13731,95 @@ after the inversion, and the orientation average is unchanged.
    particle at each stage.
 
 A patch release, 1.43.4, tools and data only; the default author.
+
+## 175. Double-double for the stable T matrix (1.43.4): the result
+
+The plan is section 174; this section reports what was built, which
+stages were needed and why, and each check as set.
+
+### What was built
+
+`tools/ddfloat.py`: double-double arrays (DD) and complex ones (CDD) on
+NumPy, written from Dekker (1971) as section 174 says, with sin, cos and
+exp by argument reduction and Taylor series (pi/2 and ln 2 as head and
+tail pairs, within 1.5e-33 of their values). In `tools/tmatrix.py`:
+the Gauss-Legendre points and weights, the spheroid's surface, the
+Wigner d-functions, the Riccati-Bessel functions, the series and the
+recursion for F+ and its forms, all in double-double
+(`gauss_legendre_dd`, `surface_dd`, `pi_tau_d_dd`, `riccati_*_dd`,
+`fplus_*_dd`), and `sal_matrices_dd`. `method="stable"` takes
+`precision="double-double"`; `"double"` stays the default.
+
+### Which stages were needed
+
+Stage 1 (F+ alone) was not enough. With F+ in double-double and
+converged in its order, the blocks m = 0 and 1 at x_v = 100 still
+missed C_ext = C_sca by 6.8e-3 and 1.2e-2 at n_max = 175, and forming
+the cancellation-free forms (Eqs. 59 to 62) in double-double before
+rounding changed nothing. At x_v = 100 nearly every kind of integral
+cancels: the ratio of its rounding bound sum |f| w to its value
+reached 1e8 to 1e19 in P (which the paper found free of cancellation at
+small x) and 1e17 to 1e20 in U. So stage 3 was needed in full: points,
+weights, surface, angular and radial functions and F+ at the same
+double-double points (an integrand up to 1e20 times its integral makes
+even a float64 surface point too coarse). Each integral is first
+computed in float64 from these and recomputed in double-double only
+where its bound exceeds 100 times its value: 29 percent of the elements
+at x_v = 100, about the same in every block m. The inversion in float64
+was enough: Q's elements are then right to double precision, and the
+results below agree with the references to 1.5e-14. It is not done in
+double-double.
+
+**The order of F+.** At large x the order needed is set by the
+recursion of Eq. (51), not by the series: at x = 126, F+ changed by
+1.2e-7 between orders 223 and 263 although the series lost only a
+factor 2.2e6 at 223, and by 2.3e-14 between 343 and 383. The order is
+therefore chosen per chunk of 48 points (ordered by x): it starts at 2
+|s| x_max of the chunk and rises by 40 until F+ for n, k <= n_max + 1
+changes by at most 1e-15, stopping short of an order where chi_n would
+leave float64's range (above about 440 at x = 63). The first version
+raised it to 1e-24 and ran past that range: chi_n overflowed and the
+result was meaningless (C_sca 3e7 times C_ext). At x_v = 100 the orders
+came out 215 to 505; the chunk at the largest x stopped at the range,
+with a last change of 1.6e-15. With the order fixed at 383 and at 423
+the block m = 0 agreed to the 11 digits printed.
+
+### The checks as set
+
+1. **The arithmetic, met.** `dd_arithmetic.csv`, 20000 pairs with
+   exponents from -150 to 150 (the plan's 1e-200 to 1e200 would put
+   products and quotients outside float64's range), against mpmath at
+   60 digits: sum 1.8e-32, product 5.7e-32, quotient 7.0e-32, square
+   root 3.2e-32. Results below 1e-270 are counted apart (80 products,
+   101 quotients, up to 8.1e-27): there the tail falls below float64's
+   normal range, a limit of the format.
+2. **The paper's arbitrary-precision rows, met.** `dd_paper.csv`: Table 2
+   within 8.7e-15, Table 1 B within 8.0e-10 (double: 8.6e-6).
+3. **x_v = 30, 60 and 100, met: within 1.5e-14.** `dd_beyond.csv`,
+   against TransitionMatrices.jl in Double64 at the same fixed orders
+   (`BEYOND_FIXED`): x_v = 30 within 3.3e-16, x_v = 60 within 5.6e-16 at
+   n_max 125 and 145, x_v = 100 within 1.5e-14. C_ext = C_sca within
+   6.7e-16 in all. Time here: 13 s, 243 s (n_max 125) and 1275 s (n_max
+   175), against 9 s, 99 s and 451 s for the Julia code in Double64.
+4. **The ten hardest cases, met.** `dd_quad.csv`: C_ext and C_sca within
+   4.0e-10 of the extended-precision code, the mean cosine within 2.8e-8
+   (double: 6.0e-6).
+5. **Unchanged where double suffices, met.** x_v = 30 within 5.7e-15 of
+   the double result at the same orders, Table 2 within 1e-14 of it.
+6. **Reported.** The tool's own convergence in double-double was not
+   run at x_v = 100: each step of n_max recomputes F+ (several minutes),
+   and the procedure takes tens of steps. x_v = 150 was not attempted:
+   by the costs above (n_max near 260, four times the points' work per
+   block and 1.5 times the blocks) about two hours and several GB, and
+   its order of F+ at the smallest x would reach the edge of float64's
+   range.
+
+### A correction to section 173
+
+Section 173's reference at x_v = 60 (TransitionMatrices.jl in Double64
+with its iterative order, C_ext 32381.0587219) is 6.9e-8 off the value
+both codes give at fixed orders 125 and 145 (32381.0564980477, equal in
+every printed digit). Section 173's double result there (32381.0565404
+at n_max 105) is within 1.3e-9 of it, not 6.7e-8 as reported. Its x_v =
+30 and 100 references stand (8.1e-14 and 4.6e-11 off the fixed-order
+values). `stable_beyond.csv` keeps the references it was computed with.
