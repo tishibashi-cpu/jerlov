@@ -4,6 +4,24 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.43.7 — 2026-12-11
+
+The scattering matrix in random orientation of a particle without an
+axis of symmetry, in tools (DECISIONS.md sections 182 and 183). Tools
+and data only; no shipped value changed.
+
+**Added, in tools.** `full_scattering_matrix` in `tools/tmatrix.py`:
+all sixteen elements of the orientation-averaged scattering matrix of
+any reciprocal T matrix, by Mackowski and Mishchenko (1996), in the
+convention of the tool's F11 to F44; `average_numerical`, the same by
+quadrature over the Euler angles, as its check.
+
+**Checks.** Rotated spheroids within 1.8e-13 of the book's average;
+an ellipsoid and a random reciprocal T matrix within 2.3e-14 of the
+numerical average; ADDA within 2.1e-2. Two misprints in the paper are
+recorded (the sign of c_w in Eq. A11, the labels of Eqs. 35 and 41),
+and the summation limits printed with Eq. (27) are not used.
+
 ## 1.43.6 — 2026-12-11
 
 The invariant imbedding T-matrix method for particles without an axis

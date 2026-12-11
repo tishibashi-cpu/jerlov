@@ -591,3 +591,72 @@ def tm_jl():
         return tmatrix.IITM_GENERAL_JL
     finally:
         sys.path.remove(str(TOOLS))
+
+
+# -- section 182: the orientation-averaged scattering matrix of any T matrix ----
+
+def _section183():
+    text = (ROOT / "DECISIONS.md").read_text()
+    return " ".join(text.split("## 183. ")[1].split("\n## ")[0].split())
+
+
+def test_chat_against_the_recurrence(tm):
+    """C-hat by the Clebsch-Gordan relation of MM96's Appendix A equals
+    their recurrence (A9) to (A14), with c_w's sign corrected."""
+    for n in range(1, 4):
+        for ll in range(1, 4):
+            for m in range(-n, n + 1):
+                for k in range(-ll, ll + 1):
+                    c = tm.chat(m, n, k, ll, n + ll + 1)
+                    for w in range(n + ll + 1):
+                        r = tm.chat_recurrence(m, n, k, ll, w)
+                        assert abs(c[w] - r) <= 1e-12 * max(1.0, abs(r))
+
+
+def test_mm96_spheroid_against_the_book_live(tm):
+    """Check 1 at n_max = 5: a tilted spheroid through MM96 gives the
+    book's average of the same T matrix."""
+    nmax = 5
+    blk = tm.t_matrix_iitm(0.5, 1.2, 1.5 + 0.02j, nmax, 20)
+    ext0, sca0 = tm.cross_sections(blk)
+    ang = np.arange(0.0, 181.0, 15.0)
+    ref = tm.scattering_matrix_elements(
+        tm.expansion(tm.orientation_d(blk, nmax), sca0, nmax), ang)
+    T = tm.rotate_full(tm.full_from_blocks(blk, nmax), nmax, 0.7, 0.5, 0.3)
+    S, csca, cext = tm.full_scattering_matrix(T, nmax, ang)
+    for k in ("11", "22", "33", "44", "12", "34"):
+        assert np.max(np.abs(S[k] - ref["f" + k]) / ref["f11"]) <= 1e-12
+    for k in ("13", "14", "23", "24", "31", "32", "41", "42"):
+        assert np.max(np.abs(S[k]) / ref["f11"]) <= 1e-13
+    assert abs(csca / sca0 - 1) <= 1e-12
+    assert abs(cext / ext0 - 1) <= 1e-12
+
+
+def test_mm96_random_t_against_the_numerical_average_live(tm):
+    """Check 2 at n_max = 4: all sixteen elements of a reciprocal T matrix
+    without symmetry against the quadrature over the Euler angles."""
+    nmax = 4
+    T = tm.reciprocal_random_t(nmax, seed=2)
+    ang = np.array([20.0, 75.0, 130.0])
+    S, _, _ = tm.full_scattering_matrix(T, nmax, ang)
+    Z = tm.average_numerical(T, nmax, ang, 4 * nmax + 4, 2 * nmax + 4, 4 * nmax + 4)
+    for k in Z:
+        assert np.max(np.abs(S[k] - Z[k]) / S["11"]) <= 1e-12
+    assert max(np.max(np.abs(S[k])) for k in ("13", "24", "41")) > 1e-3
+
+
+def test_section_182_checks_as_recorded():
+    s = _section183()
+    sph = _rows("mm96_spheroids.csv")
+    assert len(sph) == 4
+    worst = max(float(r["six_elements"]) for r in sph)
+    assert worst <= 1e-10
+    assert f"{worst:.1e}".replace("e-0", "e-") in s
+    worst = max(float(r["other_elements"]) for r in sph)
+    assert worst <= 1e-12
+    assert f"{worst:.1e}".replace("e-0", "e-") in s
+    num = _rows("mm96_numerical.csv")
+    assert len(num) == 2
+    worst = max(float(r["max_rel_element"]) for r in num)
+    assert worst <= 1e-8
+    assert f"{worst:.1e}".replace("e-0", "e-") in s
