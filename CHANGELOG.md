@@ -4,6 +4,27 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.43.6 — 2026-12-11
+
+The invariant imbedding T-matrix method for particles without an axis
+of symmetry, in tools (DECISIONS.md sections 179 to 181). Tools and
+data only; no shipped value changed.
+
+**Added, in tools.** `t_matrix_iitm_general` in `tools/tmatrix.py`:
+the full T matrix, every m coupled, of a triaxial ellipsoid at any
+orientation, by the same Riccati equation with the general U matrix
+of Bi, Yang, Kattawar and Mishchenko (2013), on an angular quadrature
+cut where each sphere crosses the surface. `rotate_full` turns a T
+matrix by Euler angles and `full_cross_sections` gives C_ext and C_sca
+in random orientation (Mishchenko, Travis and Lacis 2002).
+
+**Checks.** A tilted spheroid within 2.1e-11 (every element) of the
+axisymmetric T matrix rotated; reciprocity within 5.6e-16; four
+ellipsoids against the discrete dipole approximation of ADDA, within
+7.5e-4 to 4.9e-3 at the finest grids used and falling with the dipole
+size. The phase function of such particles is not yet
+given.
+
 ## 1.43.5 — 2026-12-10
 
 The invariant imbedding T-matrix method for spheroids, in tools

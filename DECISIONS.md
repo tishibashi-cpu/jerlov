@@ -14117,3 +14117,71 @@ sphere of a tilted spheroid the panels would never converge, since the
 sphere touches the surface along a circle there). With 3 n_max theta
 and 6 n_max phi points U is then within 1e-12 of its value at twice
 the points, near the semi-axes as elsewhere.
+
+## 181. The IITM without an axis of symmetry (1.43.6): the result
+
+`t_matrix_iitm_general(semi_axes, m, n_max, nsteps, ntheta, nphi,
+euler)` in `tools/tmatrix.py` gives the full T matrix (all m and m'
+coupled) of a triaxial ellipsoid, or of one rotated by Euler angles,
+by the matrix Riccati equation of section 177 with the U matrix of
+BYKM's Eq. (27), integrated on the quadrature of section 180 from the
+inscribed sphere through each semi-axis to the circumscribed one;
+`rotate_full` applies Eq. (5.29) and `full_cross_sections` Eqs.
+(5.102) and (5.140). The checks run with `python tools/tmatrix.py
+iitm_general [ADDA] OUT_DIR`, check 4 when the path of an ADDA
+executable is given.
+
+1. **A tilted spheroid: met, every element within 2.1e-11 of the
+   largest** (`iitm_tilted.csv`). The two spheroids of
+   `IITM_REFERENCE` (a/b = 0.5, x = 3, m = 1.5 + 0.02i, n_max = 16; a/b
+   = 2, x = 5, m = 1.33, n_max = 18), at Euler angles (40, 30, 20) and
+   (0, 90, 0) degrees, 80 steps, the angular points doubled from 2
+   n_max until the T matrix changed by less than 1e-12 of its largest
+   element (or 8 n_max): against the axisymmetric T matrix of the same
+   steps rotated by Eq. (5.29), the elements agree within 1.7e-15 in
+   three cases and 2.1e-11 in the fourth (a/b = 2 at 90 degrees, where
+   8 n_max angular points were reached), and C_ext and C_sca in random
+   orientation within 2.9e-15. The general code is therefore the
+   axisymmetric one wherever both apply, at any orientation, and the
+   rotation and the sign (-1)^(m + m') of BYKM's Eq. (27) agree with the
+   book's convention.
+2. **Reciprocity: met, within 5.6e-16** of the largest element, for
+   the four ellipsoids and the four tilted spheroids.
+3. **TransitionMatrices.jl, reported** (as section 180 revised it):
+   for the ellipsoid a : b : c = 1 : 0.75 : 0.5, x_v = 2, m = 1.33 at
+   n_max = 10, its IITM for arbitrary shapes gives C_ext differing from
+   this tool's by 8.59e-4, -2.56e-4 and 2.21e-5 at (N_r, N_theta,
+   N_phi) = (100, 32, 32), (200, 64, 64) and (200, 128, 128)
+   (`IITM_GENERAL_JL`): it approaches this tool's value, not steadily,
+   as section 180 found for the spheroid.
+4. **ADDA, reported** (`iitm_adda.csv`). The four ellipsoids of
+   section 179 (`iitm_ellipsoids.csv`), each converged in its steps to
+   1e-8 at 3 n_max theta and 6 n_max phi points and confirmed at twice
+   those: C_ext = 8.58707354382, 299.097341751, 20.0516459491 and
+   257.809980701 (n_max 10, 16, 11 and 18 by x + 4.05 x^(1/3) + 2 of the
+   circumscribed sphere). ADDA (orientation average to 1e-6, solver to
+   1e-8) at 10, 20 and 40 dipoles per wavelength for x_v = 2, and at 10
+   and 20 for x_v = 5, where 40 would take about a day here (a change
+   from section 179, which set the same three for all): C_ext differs
+   by 9.2e-3 and 4.9e-3 (1 : 0.75 : 0.5, x_v = 5), 2.7e-2, 3.4e-3 and
+   1.9e-3 (1 : 2 : 3, x_v = 2) and 7.2e-3 and 2.8e-3 (1 : 2 : 3, x_v =
+   5), falling with the dipole size as a discretisation error does; for
+   the smallest ellipsoid it is -8.7e-4, -1.9e-4 and -7.5e-4, within the
+   discretisation error but without a trend at that level. C_sca
+   follows C_ext within 1.1e-3 of the IITM value. No finding.
+
+**The orders.** The method's order convergence of section 177 holds
+here as well: the first ellipsoid gives C_ext = 8.58681038571 at n_max
+= 12 and 8.58639875870 at 14 (160 steps), -3.1e-5 and -7.9e-5 from n_max
+= 10, so the IITM values above carry an error near 1e-4 from the order,
+below ADDA's differences at the dipole sizes used.
+
+**Section 180's quadrature statement, made exact:** U at 3 n_max theta
+and 6 n_max phi points was compared with U at twice the theta and four
+times the phi points (not twice both), and agreed within 8.2e-13.
+
+**What is not done.** The orientation-averaged scattering matrix of a
+T matrix that couples m (Mackowski and Mishchenko 1996) is not in the
+tool, so the phase function of a particle without an axis of symmetry
+is not given; it waits for that paper. x_v = 60 to 150 (section 176)
+stays out of reach of the method, as section 177 found.

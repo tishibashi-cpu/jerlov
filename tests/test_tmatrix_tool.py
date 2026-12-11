@@ -523,6 +523,11 @@ def test_section_177_checks_as_recorded():
 
 # -- section 179: the IITM without an axis of symmetry --------------------------
 
+def _section181():
+    text = (ROOT / "DECISIONS.md").read_text()
+    return " ".join(text.split("## 181. ")[1].split("\n## ")[0].split())
+
+
 def test_iitm_general_tilted_spheroid_live(tm):
     """Check 1 at n_max = 6: the general code on a tilted spheroid gives
     the axisymmetric T matrix rotated by Eq. (5.29)."""
@@ -550,3 +555,39 @@ def test_iitm_general_ellipsoid_reciprocity_live(tm):
     assert abs(ext2 / ext - 1) <= 1e-12
     assert abs(sca2 / sca - 1) <= 1e-12
 
+
+def test_section_179_checks_as_recorded():
+    s = _section181()
+    tilted = _rows("iitm_tilted.csv")
+    assert len(tilted) == 4
+    worst = max(float(r["max_rel_element"]) for r in tilted)
+    assert worst <= 1e-8
+    assert f"{worst:.1e}".replace("e-0", "e-") in s
+    worst = max(max(abs(float(r["rel_cext"])), abs(float(r["rel_csca"])))
+                for r in tilted)
+    assert worst <= 1e-10
+    ell = _rows("iitm_ellipsoids.csv")
+    assert len(ell) == 4
+    worst = max([float(r["reciprocity"]) for r in ell]
+                + [float(r["reciprocity"]) for r in tilted])
+    assert worst <= 1e-10
+    assert f"{worst:.1e}".replace("e-0", "e-") in s
+    for r in ell:
+        assert float(r["csca"]) <= float(r["cext"]) * (1 + 1e-10)
+        assert r["cext"][:8] in s
+    adda = _rows("iitm_adda.csv")
+    assert len(adda) == 10
+    for r in adda:
+        assert f"{float(r['rel_cext']):.1e}".replace("e-0", "e-") in s
+    ref = float(ell[0]["cext"])
+    for _, ext in tm_jl():
+        assert f"{ext / ref - 1:.2e}".replace("e-0", "e-") in s
+
+
+def tm_jl():
+    sys.path.insert(0, str(TOOLS))
+    try:
+        import tmatrix
+        return tmatrix.IITM_GENERAL_JL
+    finally:
+        sys.path.remove(str(TOOLS))
