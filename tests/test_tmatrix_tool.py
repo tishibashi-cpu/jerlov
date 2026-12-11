@@ -519,3 +519,34 @@ def test_section_177_checks_as_recorded():
     worst = max(max(abs(float(r["rel_cext"])), abs(float(r["rel_csca"])))
                 for r in ebcm)
     assert f"{worst:.1e}".replace("e-0", "e-") in s
+
+
+# -- section 179: the IITM without an axis of symmetry --------------------------
+
+def test_iitm_general_tilted_spheroid_live(tm):
+    """Check 1 at n_max = 6: the general code on a tilted spheroid gives
+    the axisymmetric T matrix rotated by Eq. (5.29)."""
+    nmax, steps, eps, x, mr = 6, 40, 0.5, 1.5, 1.5 + 0.02j
+    Ta = tm.full_from_blocks(tm.t_matrix_iitm(eps, x, mr, nmax, steps), nmax)
+    ang = tuple(math.radians(v) for v in (40.0, 30.0, 20.0))
+    Tr = tm.rotate_full(Ta, nmax, *ang)
+    Tg = tm.t_matrix_iitm_general(tm._spheroid_semi_axes(eps, x), mr, nmax, steps,
+                                  euler=ang)
+    scale = float(np.max(np.abs(Ta)))
+    assert float(np.max(np.abs(Tg - Tr))) <= 1e-10 * scale
+    assert tm._reciprocity_error(Tg, nmax) <= 1e-13 * scale
+
+
+def test_iitm_general_ellipsoid_reciprocity_live(tm):
+    """Check 2 on a small triaxial ellipsoid, and the rotation invariance
+    of C_ext and C_sca in random orientation."""
+    nmax = 6
+    semi = tm.ellipsoid_semi_axes((1.0, 0.75, 0.5), 1.0)
+    T = tm.t_matrix_iitm_general(semi, 1.5 + 0.02j, nmax, 20)
+    scale = float(np.max(np.abs(T)))
+    assert tm._reciprocity_error(T, nmax) <= 1e-13 * scale
+    ext, sca = tm.full_cross_sections(T)
+    ext2, sca2 = tm.full_cross_sections(tm.rotate_full(T, nmax, 0.3, 1.1, -0.7))
+    assert abs(ext2 / ext - 1) <= 1e-12
+    assert abs(sca2 / sca - 1) <= 1e-12
+
