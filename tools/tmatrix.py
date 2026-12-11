@@ -3836,6 +3836,17 @@ periodic=true
 """
 
 
+# Check 3 of section 179 as section 180 revised it, reported: the first
+# ellipsoid of ELLIPSOIDS by TransitionMatrices.jl's IITM for arbitrary
+# shapes (its SuperEllipsoid with both exponents 1, n_max = 10, r_min the
+# smallest semi-axis), C_ext at its (N_r, N_theta, N_phi).
+IITM_GENERAL_JL = (
+    ((100, 32, 32), 8.594450137257988),
+    ((200, 64, 64), 8.584876480387218),
+    ((200, 128, 128), 8.587263346991204),
+)
+
+
 def adda_dpls(x_v):
     """Dipoles per wavelength for ADDA in check 4: 10, 20 and 40 at x_v = 2;
     10 and 20 at x_v = 5, where 40 would take about a day here."""
@@ -3921,7 +3932,11 @@ if __name__ == "__main__":
         check_iitm_sphere(out / "iitm_sphere.csv")
         check_iitm_reference(out / "iitm_reference.csv")
         check_iitm_ebcm(out / "quad.csv", out / "iitm_ebcm.csv")
-    elif part == "iitm_general":  # tmatrix.py iitm_general OUT_DIR
+    elif part == "iitm_general":  # tmatrix.py iitm_general [ADDA] OUT_DIR
         check_iitm_tilted(out / "iitm_tilted.csv")
+        check_iitm_ellipsoids(out / "iitm_ellipsoids.csv")
+        if len(sys.argv) > 3:
+            check_iitm_adda(sys.argv[2], out / "iitm_ellipsoids.csv",
+                            out / "iitm_adda.csv")
     else:
         raise SystemExit(f"unknown part {part}")
