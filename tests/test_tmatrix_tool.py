@@ -595,6 +595,11 @@ def tm_jl():
 
 # -- section 182: the orientation-averaged scattering matrix of any T matrix ----
 
+def _section183():
+    text = (ROOT / "DECISIONS.md").read_text()
+    return " ".join(text.split("## 183. ")[1].split("\n## ")[0].split())
+
+
 def test_chat_against_the_recurrence(tm):
     """C-hat by the Clebsch-Gordan relation of MM96's Appendix A equals
     their recurrence (A9) to (A14), with c_w's sign corrected."""
@@ -639,3 +644,19 @@ def test_mm96_random_t_against_the_numerical_average_live(tm):
         assert np.max(np.abs(S[k] - Z[k]) / S["11"]) <= 1e-12
     assert max(np.max(np.abs(S[k])) for k in ("13", "24", "41")) > 1e-3
 
+
+def test_section_182_checks_as_recorded():
+    s = _section183()
+    sph = _rows("mm96_spheroids.csv")
+    assert len(sph) == 4
+    worst = max(float(r["six_elements"]) for r in sph)
+    assert worst <= 1e-10
+    assert f"{worst:.1e}".replace("e-0", "e-") in s
+    worst = max(float(r["other_elements"]) for r in sph)
+    assert worst <= 1e-12
+    assert f"{worst:.1e}".replace("e-0", "e-") in s
+    num = _rows("mm96_numerical.csv")
+    assert len(num) == 2
+    worst = max(float(r["max_rel_element"]) for r in num)
+    assert worst <= 1e-8
+    assert f"{worst:.1e}".replace("e-0", "e-") in s

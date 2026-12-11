@@ -14242,3 +14242,79 @@ they follow.
 3. **ADDA, reported:** the ellipsoid 1 : 0.75 : 0.5, x_v = 2, m = 1.33,
    its scattering matrix in random orientation from ADDA at the finest
    grid of section 181, against the tool; no criterion.
+
+## 183. The orientation-averaged scattering matrix without an axis of symmetry (1.43.7): the result
+
+`full_scattering_matrix(T, n_max, angles_deg)` in `tools/tmatrix.py`
+gives the sixteen elements of the scattering matrix in random
+orientation of any reciprocal T matrix by Mackowski and Mishchenko
+(1996), section 2C and Appendix A, in the book's convention (that of
+F11 to F44 for spheroids, F11 averaging to 1 over directions), with
+C_sca by their Eq. (55) and C_ext by Eq. (57). The checks run with
+`python tools/tmatrix.py mm96 [ADDA] OUT_DIR`.
+
+**The mapping of section 182,** derived from the two sets of
+definitions: the paper's harmonics of mode 1 (TM) and 2 (TE) are the
+book's N_mn and M_mn divided by gamma_mn (the book's Eq. C.22), and the
+book's incident coefficients times gamma_mn are the paper's Eq. (14)
+(verified numerically for incidence along z); the paper's T matrix has
+the opposite sign, as its Eq. (57) shows. The sign does not enter the
+scattering matrix, which is quadratic in T.
+
+**Four places where the paper as printed does not give the result,**
+each found by the checks below and settled by them:
+
+1. **Eq. (A11)** has + c_w S^{w+1}; the C-hat coefficients it then
+   gives differ from the relation to the Clebsch-Gordan coefficients
+   that the same appendix states. With - c_w S^{w+1} the two agree for
+   all 21 792 coefficients with n, l <= 6 (exact rational arithmetic
+   but for the root of Eq. A10). The tool computes C-hat by the
+   Clebsch-Gordan relation (`chat`, through `cg_vec`) and keeps the
+   corrected recurrence as a check (`chat_recurrence`).
+2. **The limits of Eq. (27),** |n - n'| <= w <= n + n', changed C_sca by
+   -2.6e-4 and S11 by up to a third for a spheroid of n_max = 6; summed
+   over every w at which B is not zero, the result is the book's.
+3. **The convention.** The paper follows Bohren and Huffman's
+   definitions (its ref. 16): against the book's Eqs. (2.106) to
+   (2.121) the eight elements with one index in (1, 2) and the other in
+   (3, 4) have the opposite sign. This is a convention, not an error;
+   the tool converts to the book's.
+4. **Eqs. (35) and (41)** are printed as S42 and S41; each gives the
+   other element.
+
+The paper does not list S21 and S43; the tool returns S12 and -S34,
+which the numerical average confirms for reciprocal T matrices (for a
+T matrix that is not reciprocal the paper's series do not hold, as
+expected, and the tool is not for it).
+
+**Check 2 changed:** section 182 named the sum of the T matrices of two
+spheroids tilted differently as a T matrix without a plane of symmetry;
+but a set of centrally symmetric bodies about one centre is centrally
+symmetric, and the eight elements vanished for it (and for three such
+spheroids). A T matrix with random elements, made reciprocal by Eq.
+(5.34) (`reciprocal_random_t`), replaces it; its eight elements reach
+0.33 of F11.
+
+1. **Spheroids against the book: met, within 1.8e-13 of F11**
+   (`mm96_spheroids.csv`). The two spheroids of `IITM_REFERENCE` (n_max
+   16 and 18, 80 steps), untilted and at Euler angles (40, 30, 20)
+   degrees, at 0 to 180 degrees in steps of 1: F11, F22, F33, F44, F12
+   and F34 agree with the book's average (`orientation_d`, `expansion`)
+   within 1.8e-13 of F11, the other ten elements are within 3.8e-14 of
+   F11 of zero, and C_sca and C_ext within 3.7e-15.
+2. **Against the numerical average: met, within 2.3e-14 of F11**
+   (`mm96_numerical.csv`). `average_numerical` (the book's amplitude
+   matrix, Eqs. 5.11 to 5.17, for the T matrix rotated by Eq. 5.29, the
+   Stokes products of Eqs. 2.106 to 2.121 averaged by 48 x 28 x 48
+   points in alpha, cos beta and gamma, changing by at most 5.4e-15 from
+   44 x 24 x 44) at 5 to 175 degrees in steps of 10: all sixteen
+   elements agree within 2.3e-14 of F11 for the ellipsoid 1 : 0.75 :
+   0.5, x_v = 2, m = 1.33 (n_max = 10, 160 steps) and within 3.0e-15 for
+   the random reciprocal T matrix of n_max = 10.
+3. **ADDA, reported** (`mm96_adda.csv`): that ellipsoid by ADDA at 40
+   dipoles per wavelength (orientation average to 1e-6): F11 differs by
+   at most 2.1e-2 (at 143.5 degrees), the ratios F12, F22, F33, F34 and
+   F44 to F11 by at most 1.9e-2, and ADDA's eight off-block elements are
+   2.3e-16 of F11, as for the IITM. No criterion; the differences are
+   larger than ADDA's 7.5e-4 in C_ext (section 181), as expected of a
+   quantity resolved in angle.
