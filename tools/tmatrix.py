@@ -3836,43 +3836,55 @@ periodic=true
 """
 
 
-def check_iitm_adda(adda, path_ell, path_out, dpls=(10, 20, 40), log=print):
+def adda_dpls(x_v):
+    """Dipoles per wavelength for ADDA in check 4: 10, 20 and 40 at x_v = 2;
+    10 and 20 at x_v = 5, where 40 would take about a day here."""
+    return (10, 20, 40) if x_v <= 2 else (10, 20)
+
+
+def check_iitm_adda(adda, path_ell, path_out, dpls=adda_dpls, jobs=4, log=print):
     """Check 4 of section 179 (reported): the ellipsoids of
     check_iitm_ellipsoids in random orientation by ADDA (the executable
     adda; its default wavelength 2 pi makes lengths 1 / k), with the
     orientation average to 1e-6 and the iterative solver to 1e-8, at
-    increasing dipoles per wavelength, against the IITM values."""
+    increasing dipoles per wavelength (dpls(x_v)), against the IITM
+    values; jobs runs of ADDA at a time."""
     import subprocess
     import tempfile
-    rows = []
+    from concurrent.futures import ThreadPoolExecutor
     with open(path_ell) as fh:
         ref = list(csv.DictReader(fh))
+    tasks = [(r, dpl) for r in ref for dpl in dpls(float(r["x_v"]))]
     with tempfile.TemporaryDirectory() as tmp:
         avg = pathlib.Path(tmp) / "avg.dat"
         avg.write_text(ADDA_AVG)
-        for r in ref:
+
+        def run(i):
+            r, dpl = tasks[i]
             ratio = [float(v) for v in r["ratio"].split(":")]
             mr = complex(r["m"].replace("i", "j"))
-            for dpl in dpls:
-                out = pathlib.Path(tmp) / f"run{len(rows)}"
-                cmd = [str(adda), "-shape", "ellipsoid", f"{ratio[1] / ratio[0]:.17g}",
-                       f"{ratio[2] / ratio[0]:.17g}", "-eq_rad", r["x_v"],
-                       "-m", f"{mr.real:.17g}", f"{mr.imag:.17g}", "-dpl", str(dpl),
-                       "-orient", "avg", str(avg), "-scat_matr", "none",
-                       "-eps", "8", "-dir", str(out)]
-                subprocess.run(cmd, check=True, capture_output=True, cwd=tmp)
-                vals = {}
-                for line in (out / "CrossSec").read_text().splitlines():
-                    k, _, v = line.partition("=")
-                    vals[k.strip()] = float(v)
-                ext, absn = vals["Cext"], vals["Cabs"]
-                row = {"ratio": r["ratio"], "x_v": r["x_v"], "m": r["m"], "dpl": dpl,
-                       "cext_adda": f"{ext:.10g}", "csca_adda": f"{ext - absn:.10g}",
-                       "rel_cext": f"{ext / float(r['cext']) - 1:.3e}",
-                       "rel_csca": f"{(ext - absn) / float(r['csca']) - 1:.3e}"}
-                rows.append(row)
-                log(row)
-                _write(path_out, rows)
+            out = pathlib.Path(tmp) / f"run{i}"
+            cmd = [str(adda), "-shape", "ellipsoid", f"{ratio[1] / ratio[0]:.17g}",
+                   f"{ratio[2] / ratio[0]:.17g}", "-eq_rad", r["x_v"],
+                   "-m", f"{mr.real:.17g}", f"{mr.imag:.17g}", "-dpl", str(dpl),
+                   "-orient", "avg", str(avg), "-scat_matr", "none",
+                   "-eps", "8", "-dir", str(out)]
+            subprocess.run(cmd, check=True, capture_output=True, cwd=tmp)
+            vals = {}
+            for line in (out / "CrossSec").read_text().splitlines():
+                k, _, v = line.partition("=")
+                vals[k.strip()] = float(v)
+            ext, absn = vals["Cext"], vals["Cabs"]
+            row = {"ratio": r["ratio"], "x_v": r["x_v"], "m": r["m"], "dpl": dpl,
+                   "cext_adda": f"{ext:.10g}", "csca_adda": f"{ext - absn:.10g}",
+                   "rel_cext": f"{ext / float(r['cext']) - 1:.3e}",
+                   "rel_csca": f"{(ext - absn) / float(r['csca']) - 1:.3e}"}
+            log(row)
+            return row
+
+        with ThreadPoolExecutor(jobs) as pool:
+            rows = list(pool.map(run, range(len(tasks))))
+    _write(path_out, rows)
     return rows
 
 
