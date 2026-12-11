@@ -14185,3 +14185,60 @@ T matrix that couples m (Mackowski and Mishchenko 1996) is not in the
 tool, so the phase function of a particle without an axis of symmetry
 is not given; it waits for that paper. x_v = 60 to 150 (section 176)
 stays out of reach of the method, as section 177 found.
+
+## 182. The orientation-averaged scattering matrix without an axis of symmetry (1.43.7): the plan
+
+Taken up on 2026-12-11 when the user supplied Mackowski and Mishchenko
+(1996), J. Opt. Soc. Am. A 13, 2266-2278, doi:10.1364/JOSAA.13.002266
+(the page range of section 179 is confirmed by the paper itself), as
+section 181 left it. The package does not change.
+
+### The source
+
+The paper is about clusters of spheres, but its section 2C applies to
+any T matrix: the scattering matrix of a particle in random orientation
+in closed form, without the rotational symmetry the book's Eqs. (5.117)
+to (5.137) assume. Its Eq. (21) linearises the product of two rotation
+functions with the coefficients C-hat of Appendix A (Eqs. A9 to A15);
+Eq. (22) is the orthogonality that averages over the Euler angles;
+Eqs. (27) to (30) give the matrix D from the T matrix and the incident
+coefficients of Eq. (14); Eqs. (32) to (45) give all sixteen elements
+as series in the rotation functions of Eq. (A6), with the coefficients
+of Eqs. (46) to (54); Eqs. (55) and (57) give C_sca and C_ext. The
+paper's T matrix T_{mnp klq} uses modes p = 1 (TM) and 2 (TE) and its
+own normalisation of the rotation functions (Eq. A6) and of the
+coefficients (Eq. 14); the tool's full T matrix (the book's T^{11} to
+T^{22}) is converted to it by a mapping derived from the two papers'
+definitions of the outgoing harmonics and the incident field, and the
+mapping is checked by Eqs. (55) and (57) against `full_cross_sections`
+before anything else.
+
+### The tool
+
+`full_scattering_matrix(T, n_max, angles_deg)` in `tools/tmatrix.py`
+returning the sixteen elements of the orientation-averaged scattering
+matrix, normalised as the tool's F11 for spheroids (section 170), and
+the expansion in the rotation functions of Eqs. (32) to (45) from which
+they follow.
+
+### Checks, set now
+
+1. **Spheroids, against the book** (exact in both methods): the T
+   matrices of section 178's two reference spheroids, in the full form
+   and rotated to an arbitrary orientation, through Eqs. (32) to (45),
+   against the tool's axisymmetric average (`orientation_d`,
+   `expansion`, `scattering_matrix_elements`) at 0 to 180 degrees:
+   F11, F22, F33, F44, F12 and F34 within 1e-10 of F11 at the same
+   angle, and the other ten elements within 1e-12 of it (they vanish
+   for a particle with a plane of symmetry).
+2. **Against a numerical average** (independent of the paper's
+   algebra): the fixed-orientation amplitude matrix from the book's Eqs.
+   (5.11) to (5.17), its Stokes products averaged over the Euler angles
+   by Gauss quadrature until converged, for one ellipsoid of section 181
+   and for a T matrix without any plane of symmetry (the sum of the T
+   matrices of two spheroids tilted differently, which the average
+   treats as any other T matrix, so that the elements that vanish for
+   ellipsoids are tested): all sixteen elements within 1e-8 of F11.
+3. **ADDA, reported:** the ellipsoid 1 : 0.75 : 0.5, x_v = 2, m = 1.33,
+   its scattering matrix in random orientation from ADDA at the finest
+   grid of section 181, against the tool; no criterion.
