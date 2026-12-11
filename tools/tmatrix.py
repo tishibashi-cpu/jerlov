@@ -3210,6 +3210,342 @@ def t_matrix_iitm_general(semi_axes, mr, nmax, nsteps, ntheta=None,
     return T
 
 
+# -- the orientation-averaged scattering matrix of any T matrix (DECISIONS.md
+#    section 182): Mackowski and Mishchenko (1996), J. Opt. Soc. Am. A 13,
+#    2266, section 2C and Appendix A ("MM96" below)
+
+def _f(v, w):
+    """MM96 Eq. (23): f_vw = (w + v)! / (w - v)!, for |v| <= w (else 0)."""
+    v, w = np.broadcast_arrays(np.asarray(v), np.asarray(w))
+    ok = np.abs(v) <= w
+    return np.where(ok, np.exp(_lf(w + v) - _lf(np.where(ok, w - v, 0))), 0.0)
+
+
+def chat(m, n, k, ll, length):
+    """MM96 Appendix A: C-hat^w_{mn,kl} = (f_mn f_kl / f_{m+k,w})^(1/2)
+    C^{m+k,w}_{mn,kl} for w = 0 .. length - 1 (last axis), the
+    Clebsch-Gordan coefficients by cg_vec."""
+    m, n, k, ll = np.broadcast_arrays(*(np.asarray(a, dtype=np.int64)
+                                       for a in (m, n, k, ll)))
+    ok = (np.abs(m) <= n) & (np.abs(k) <= ll)
+    c = cg_vec(np.where(ok, n, 0), np.where(ok, m, 0), np.where(ok, ll, 0),
+               np.where(ok, m + k, 0), length)
+    w = np.arange(c.shape[-1])
+    mk = (m + k)[..., None]
+    lg = 0.5 * (_lf(n + m) - _lf(np.where(ok, n - m, 0))
+                + _lf(ll + k) - _lf(np.where(ok, ll - k, 0)))[..., None] \
+        - 0.5 * (_lf(np.clip(w + mk, 0, None)) - _lf(np.clip(w - mk, 0, None)))
+    good = ok[..., None] & (np.abs(mk) <= w)
+    return np.where(good, c * np.exp(np.where(good, lg, 0.0)), 0.0)[..., :length]
+
+
+def chat_recurrence(m, n, k, ll, w):
+    """C-hat^w_{mn,kl} by MM96 Eqs. (A9) to (A14) (the downward recurrence
+    in w, with the sign of c_w corrected), in exact rational arithmetic
+    but for the root of Eq. (A10): a check of chat for small orders."""
+    from fractions import Fraction
+    fa = math.factorial
+    if abs(m) > n or abs(k) > ll or w < max(abs(n - ll), abs(m + k)) or w > n + ll:
+        return 0.0
+    s = {n + ll + 1: Fraction(0),
+         n + ll: Fraction(1, fa(n - m) * fa(ll + k) * fa(n + m) * fa(ll - k))}
+    for x in range(n + ll, w, -1):
+        bw = Fraction((2 * x + 1) * ((m - k) * x * (x + 1)
+                                     - (m + k) * (n * (n + 1) - ll * (ll + 1))),
+                      (x + 1) * (n + ll - x + 1) * (n + ll + x + 1))
+        cw = Fraction(x * (x + n - ll + 1) * (x + ll - n + 1) * (x + m + k + 1)
+                      * (x - m - k + 1),
+                      (x + 1) * (n + ll - x + 1) * (n + ll + x + 1))
+        # Eq. (A11) prints + c_w; with + the values differ from the
+        # Clebsch-Gordan relation the paper also gives, with - they agree
+        # (section 183)
+        s[x - 1] = bw * s[x] - cw * s[x + 1]
+    g2 = Fraction((2 * w + 1) * fa(n + ll - w) * fa(w + n - ll) * fa(w + ll - n),
+                  fa(n + ll + w + 1))
+    val = s[w] * fa(n + m) * fa(ll + k) * fa(w - m - k)
+    return float(val) * math.sqrt(float(g2))
+
+
+def mm96_t(T, nmax):
+    """The full T matrix of the book (Eq. 5.8; blocks T11 to T22 on
+    full_index) in MM96's form, an array [p, n, m + nmax, q, l, k + nmax]
+    for the modes p, q = 1 (TM), 2 (TE) at indices 0, 1. MM96's harmonics
+    (their Eqs. 6, 7, 9, 10) are the book's N_mn (mode 1) and M_mn (mode
+    2) divided by gamma_mn (the book's Eq. C.22), so a_mn1 = gamma_mn
+    q_mn, a_mn2 = gamma_mn p_mn and likewise for the incident
+    coefficients; their T matrix has the opposite sign (their Eq. 57)."""
+    K = T.shape[0] // 2
+    nn, mm = full_index(nmax)
+    lgam = 0.5 * (np.log((2 * nn + 1) / (4 * math.pi * nn * (nn + 1)))
+                  - _lf(nn + mm) + _lf(nn - mm))
+    ratio = np.exp(lgam[:, None] - lgam[None, :])
+    half = {0: 1, 1: 0}          # mode index -> block (TM: N, TE: M)
+    out = np.zeros((2, nmax + 1, 2 * nmax + 1, 2, nmax + 1, 2 * nmax + 1),
+                   dtype=complex)
+    for p in range(2):
+        for q in range(2):
+            blk = T[half[p] * K:(half[p] + 1) * K, half[q] * K:(half[q] + 1) * K]
+            out[p, nn[:, None], mm[:, None] + nmax, q, nn[None, :],
+                mm[None, :] + nmax] = -ratio * blk
+    return out
+
+
+def mm96_incident(nmax):
+    """MM96 Eq. (14): p'_{klq} for k = -1, 1 (indices 0, 1), l, q."""
+    out = np.zeros((2, nmax + 1, 2), dtype=complex)
+    for n in range(1, nmax + 1):
+        p1 = 1j ** (n + 1) / 2 * (2 * n + 1) / (n * (n + 1))
+        pm1 = -(1j ** (n + 1)) / 2 * (2 * n + 1)
+        out[1, n] = (p1, p1)
+        out[0, n] = (pm1, -pm1)
+    return out
+
+
+def mm96_coefficients(T, nmax):
+    """The expansion coefficients a, b, c of MM96 Eqs. (46) to (53), through
+    Eqs. (27) to (29) and (54), for a full T matrix of order nmax (k = 1).
+    Returns a dict of arrays over w = 0 .. 2 nmax: 'a0' and 'b0' [k, w]
+    and 'a2', 'b2' [k, w] (k = -1, 1 at 0, 1), 'a20', 'b20', 'c20', 'cm20'
+    [w], and C_ext by Eq. (57)."""
+    N = nmax
+    W = 2 * N
+    Tm = mm96_t(T, N)
+    pp = mm96_incident(N)
+    ks = np.array([-1, 1])
+    ns = np.arange(1, N + 1)
+    ts = np.arange(-N, N + 1)
+    us = np.arange(-N - 1, N + 2)                  # |u + k| <= n
+    vs = np.arange(-W, W + 1)
+    # X[kk, p, n, t, l, s] = sum_q T_{t n p, s l q} p'_{k l q}
+    X = np.einsum("pntqls,klq->kpntls", Tm, pp)
+    nU, nV = len(us), len(vs)
+    B = np.zeros((nU, nV, W + 1, 2, N, 2), dtype=complex)   # [u, v, w, kk, n, p]
+    l_idx = np.arange(1, N + 1)
+    for n in ns:
+        # Eq. (29): C-hat^w_{t n, (v - t) l}, axes [t, v, l, w]
+        c1 = chat(ts[:, None, None], n, vs[None, :, None] - ts[:, None, None],
+                  l_idx[None, None, :], W + 1)
+        s_of = ts[:, None] - vs[None, :]                  # column degree t - v
+        okts = (np.abs(s_of) <= N)
+        sidx = np.clip(s_of + N, 0, 2 * N)
+        sign_t = np.where(ts % 2 == 0, 1.0, -1.0)
+        # Xtv[kk, p, t, v, l] = X[kk, p, n, t, l, t - v]
+        Xtv = X[:, :, n][:, :, (ts + N)[:, None], :, sidx].transpose(2, 3, 0, 1, 4)
+        Xtv = Xtv * okts[None, None, :, :, None]
+        A = (1j ** (-n)) * np.einsum("t,tvlw,kptvl->kplvw", sign_t, c1, Xtv[..., 1:])
+        # Eq. (28): B = sum_l (-1)^(n+l) A C-hat^w_{(-u-k) n, k l}
+        c2 = chat(-us[:, None, None] - ks[None, :, None], n, ks[None, :, None],
+                  l_idx[None, None, :], W + 1)            # [u, kk, l, w]
+        sl = np.where((n + l_idx) % 2 == 0, 1.0, -1.0)
+        B[:, :, :, :, n - 1, :] = np.einsum("l,kplvw,uklw->uvwkp", sl, A, c2)
+    # Eq. (27)
+    K2 = 2 * N * 2
+    Bf = B.reshape(nU, nV, W + 1, K2)
+    Dm = np.zeros((nU, K2, K2), dtype=complex)
+    # The sum runs over every w at which B is not zero; the limits printed
+    # with Eq. (27), |n - n'| <= w <= n + n', change C_sca and S11 (section
+    # 183).
+    for w in range(W + 1):
+        fw = _f(vs[None, :], w) * _f(-us[:, None], w)           # [u, v]
+        Dm += np.einsum("uv,uvi,uvj->uij", fw, Bf[:, :, w], Bf[:, :, w].conj()) \
+            / (2 * w + 1)
+    D6 = Dm.reshape(nU, 2, N, 2, 2, N, 2)                  # [u, kk, n, p, kk', n', p']
+    # Eq. (54): F^w = 2 sum_u (-1)^u f_{u+k', n'} C-hat^w_{(u+k) n, (-u-k') n'} D^u
+    U = us[:, None, None, None, None]
+    KK = ks[None, :, None, None, None]
+    NN = ns[None, None, :, None, None]
+    KP = ks[None, None, None, :, None]
+    NP = ns[None, None, None, None, :]
+    c3 = chat(U + KK, NN, -U - KP, NP, W + 1)               # [u, kk, n, kk', n', w]
+    fu = _f(U + KP, NP) * np.where(us % 2 == 0, 1.0, -1.0)[:, None, None, None, None]
+    fu = np.broadcast_to(fu, c3.shape[:-1])
+    F = 2 * np.einsum("uknjm,uknjmw,uknpjmq->wknpjmq", fu, c3, D6)
+    # F[w, kk, n, p, kk', n', p'], n and n' from 1 at index 0
+    c1n = chat(1, ns[:, None], -1, ns[None, :], W + 1)      # C-hat^w_{1n, -1n'}
+    c11 = chat(1, ns[:, None], 1, ns[None, :], W + 1)       # C-hat^w_{1n, 1n'}
+    f1n = _f(1, ns).astype(float)                          # f_{1 n'}
+    w_ = np.arange(W + 1)
+    par = (ns[:, None, None] + ns[None, :, None] + w_[None, None, :]) % 2   # n + n' + w
+    out = {k: np.zeros((2, W + 1), dtype=complex) for k in ("a0", "b0", "a2", "b2")}
+    a20 = np.zeros(W + 1, dtype=complex)
+    b20 = np.zeros_like(a20)
+    c20 = np.zeros_like(a20)
+    cm20 = np.zeros_like(a20)
+    for w in range(W + 1):
+        for p in range(2):
+            pp_ = np.where(par[:, :, w] == 0, p, 1 - p)      # p' by n + n' + w
+            for kk in range(2):
+                Fk = F[w, kk, :, p, kk]                       # [n, n', p']
+                Fa = np.take_along_axis(Fk, pp_[:, :, None], axis=2)[..., 0]
+                Fb = np.take_along_axis(Fk, (1 - pp_)[:, :, None], axis=2)[..., 0]
+                sg = np.where(pp_ == 0, -1.0, 1.0)            # (-1)^{p'}, p' = 1, 2
+                out["a0"][kk, w] += np.sum(f1n[None, :] * c1n[:, :, w] * Fa)
+                out["b0"][kk, w] += np.sum(f1n[None, :] * c1n[:, :, w] * Fb)
+                out["a2"][kk, w] += np.sum(sg * c11[:, :, w] * Fa)
+                out["b2"][kk, w] += np.sum(-sg * c11[:, :, w] * Fb)
+            F10 = F[w, 1, :, p, 0]                            # [n, n', p'] k = 1, k' = -1
+            Fa = np.take_along_axis(F10, pp_[:, :, None], axis=2)[..., 0]
+            Fb = np.take_along_axis(F10, (1 - pp_)[:, :, None], axis=2)[..., 0]
+            a20[w] += np.sum(f1n[None, :] * c1n[:, :, w] * Fa)
+            b20[w] += np.sum(f1n[None, :] * c1n[:, :, w] * Fb)
+            for q in range(2):                                # p' summed freely
+                sgq = -1.0 if q == 0 else 1.0
+                c20[w] += sgq * np.sum(c11[:, :, w] * F10[:, :, q])
+                sgn = np.where((p + 1 + ns[:, None] + ns[None, :] + w) % 2 == 0, 1.0, -1.0)
+                cm20[w] += np.sum(sgn * c11[:, :, w] * F10[:, :, q])
+    c20 *= _f(2, w_)
+    out.update(a20=a20, b20=b20, c20=c20, cm20=cm20)
+    out["cext"] = 2 * math.pi * float(np.real(np.einsum("pnmpnm->", Tm)))
+    return out
+
+
+def full_scattering_matrix(T, nmax, angles_deg):
+    """The sixteen elements S_ij of the scattering matrix in random
+    orientation by MM96 Eqs. (32) to (45), divided by Re(a_{0,1,0} +
+    a_{0,-1,0}) (so that S11 averages to 1 over directions, as the tool's
+    F11), and C_sca by Eq. (55) and C_ext by Eq. (57) (k = 1). S21 and S43
+    are not in MM96's list; they are returned as S12 and -S34, which holds
+    for a reciprocal T matrix (Eq. 5.34). The elements are converted to
+    the book's convention, that of F11 to F44 here (see the comment
+    below)."""
+    co = mm96_coefficients(T, nmax)
+    W = 2 * nmax
+    x = np.cos(np.radians(np.asarray(angles_deg, dtype=float)))
+    w = np.arange(W + 1)
+    d00 = wigner_d(x, 0, 0, W)                              # D^0_{0w}
+    d02 = np.sqrt(_f(2, w))[:, None] * wigner_d(x, 0, 2, W)  # D^2_{0w}
+    d22 = wigner_d(x, 2, 2, W)                              # D^2_{2w}
+    dm22 = _f(2, w)[:, None] * wigner_d(x, -2, 2, W)        # D^2_{-2w}
+    a0, b0, a2, b2 = co["a0"], co["b0"], co["a2"], co["b2"]
+    norm = float(np.real(a0[0, 0] + a0[1, 0]))
+    S = {}
+    S["11"] = np.real((a0[1] + a0[0]) @ d00)
+    S["14"] = np.real((a0[1] - a0[0]) @ d00)
+    S["44"] = np.real((b0[1] - b0[0]) @ d00)
+    S["42"] = np.real((b0[1] + b0[0]) @ d00)
+    S["12"] = np.real((a2[1] + a2[0]) @ d02)
+    S["24"] = np.real((a2[1] - a2[0]) @ d02)
+    S["34"] = -np.imag((b2[1] - b2[0]) @ d02)
+    S["31"] = -np.imag((b2[1] + b2[0]) @ d02)
+    S["13"] = 2 * np.imag(co["a20"] @ d02)
+    S["41"] = 2 * np.real(co["b20"] @ d02)
+    plus = co["c20"] @ d22 + co["cm20"] @ dm22
+    minus = co["c20"] @ d22 - co["cm20"] @ dm22
+    S["22"] = np.real(plus)
+    S["23"] = np.imag(plus)
+    S["33"] = np.real(minus)
+    S["32"] = -np.imag(minus)
+    S["21"] = S["12"]
+    S["43"] = -S["34"]
+    # Against the book's Stokes convention (average_numerical, section
+    # 183): MM96's elements with one index in (1, 2) and the other in
+    # (3, 4) have the opposite sign (their Stokes parameters U and V,
+    # after Bohren and Huffman, are those of the book with the sign of
+    # both changed), and the series printed as S42 (Eq. 35) and S41 (Eq.
+    # 41) are each the other element.
+    S["41"], S["42"] = S["42"], S["41"]
+    for k in ("13", "14", "23", "24", "31", "32", "41", "42"):
+        S[k] = -S[k]
+    S = {k: v / norm for k, v in S.items()}
+    csca = 2 * math.pi * norm
+    return S, csca, co["cext"]
+
+
+def _d_matrix(beta, nmax):
+    """d^n_{m m'}(beta) block-diagonal on full_index (Eq. B.38 without the
+    phases)."""
+    nn, mm = full_index(nmax)
+    K = len(nn)
+    d = np.zeros((K, K))
+    x = np.array([math.cos(beta)])
+    for m in range(-nmax, nmax + 1):
+        for mp in range(-nmax, nmax + 1):
+            col = wigner_d(x, m, mp, nmax)[:, 0]
+            ii = np.where(mm == m)[0]
+            jj = np.where(mm == mp)[0]
+            nset = nn[ii]
+            ok = np.isin(nset, nn[jj])
+            for i in ii[ok]:
+                j = jj[nn[jj] == nn[i]][0]
+                d[i, j] = col[nn[i]]
+    return d
+
+
+def average_numerical(T, nmax, angles_deg, na, nb, ng):
+    """The scattering matrix in random orientation by quadrature over the
+    Euler angles (na and ng equal steps in alpha and gamma, nb Gauss points
+    in cos beta) of the Stokes phase matrix of the book's Eqs. (2.106) to
+    (2.121), from the amplitude matrix of Eqs. (5.11) to (5.17) for
+    incidence along z and scattering in the xz plane, with the T matrix
+    rotated by Eq. (5.29): Z_ij averaged times 4 pi / C_sca (k = 1, C_sca
+    by Eq. 5.140), as a dict 'ij' -> array over the angles (inside (0,
+    180) degrees)."""
+    K = T.shape[0] // 2
+    nn, mm = full_index(nmax)
+    th = np.radians(np.asarray(angles_deg, dtype=float))
+    P, Ta, _ = _full_angular(nmax, th)                   # [K, angles]
+    cn = np.sqrt((2 * nn + 1) / (nn * (nn + 1.0)))
+    rho = (1j) ** (-nn - 1) * np.where(mm % 2 == 0, 1.0, -1.0) * cn
+    cols = np.where(np.abs(mm) == 1)[0]
+    nc, mc = nn[cols], mm[cols]
+    kap = (1j) ** nc * np.where(mc % 2 == 0, 1.0, -1.0) * cn[cols]
+    pi0 = np.sqrt(nc * (nc + 1.0)) / 2                    # pi at theta = 0
+    tau0 = mc * pi0
+    rp = rho[:, None] * P                                 # [K, angles]
+    rt = rho[:, None] * Ta
+    blocks = {(a, b): T[a * K:(a + 1) * K, b * K:(b + 1) * K]
+              for a in range(2) for b in range(2)}
+    xb, wb = gauss_legendre(nb)
+    alphas = 2 * math.pi * np.arange(na) / na
+    gammas = 2 * math.pi * np.arange(ng) / ng
+    Ea = np.exp(-1j * np.outer(alphas, mm))               # [na, K]
+    Eac = np.exp(1j * np.outer(alphas, mc))               # [na, Nc]
+    acc = np.zeros((4, 4, len(th)))
+    sgn = np.where((mm[:, None] - mm[None, :]) % 2 == 0, 1.0, -1.0)
+    for xbeta, wbeta in zip(xb, wb):
+        dmat = _d_matrix(math.acos(xbeta), nmax)
+        dneg = (sgn * dmat)[:, cols]                      # d(-beta), columns m' = +-1
+        for g in gammas:
+            eg = np.exp(-1j * mm * g)
+            rhs = np.exp(1j * mm * g)[:, None] * dneg
+            G = {key: dmat @ (eg[:, None] * (X @ rhs)) for key, X in blocks.items()}
+            # H[alpha, angle, c] = sum_m r[m, angle] e^{-i m alpha} G[m, c] e^{i m_c alpha}
+            def h(r, Gx):
+                return np.einsum("am,mt,mc,ac->atc", Ea, r, Gx, Eac)
+            pT11, tT11 = h(rp, G[0, 0]), h(rt, G[0, 0])
+            pT12, tT12 = h(rp, G[0, 1]), h(rt, G[0, 1])
+            pT21, tT21 = h(rp, G[1, 0]), h(rt, G[1, 0])
+            pT22, tT22 = h(rp, G[1, 1]), h(rt, G[1, 1])
+            def sm(x, v):
+                return np.einsum("atc,c->at", x, kap * v)
+            S11 = sm(pT11, pi0) + sm(tT21, pi0) + sm(pT12, tau0) + sm(tT22, tau0)
+            S12 = -1j * (sm(pT11, tau0) + sm(tT21, tau0) + sm(pT12, pi0) + sm(tT22, pi0))
+            S21 = 1j * (sm(tT11, pi0) + sm(pT21, pi0) + sm(tT12, tau0) + sm(pT22, tau0))
+            S22 = sm(tT11, tau0) + sm(pT21, tau0) + sm(tT12, pi0) + sm(pT22, pi0)
+            a11, a12, a21, a22 = (np.abs(v) ** 2 for v in (S11, S12, S21, S22))
+            Z = np.empty((4, 4) + S11.shape)
+            Z[0, 0] = 0.5 * (a11 + a12 + a21 + a22)
+            Z[0, 1] = 0.5 * (a11 - a12 + a21 - a22)
+            Z[0, 2] = -np.real(S11 * S12.conj() + S22 * S21.conj())
+            Z[0, 3] = -np.imag(S11 * S12.conj() - S22 * S21.conj())
+            Z[1, 0] = 0.5 * (a11 + a12 - a21 - a22)
+            Z[1, 1] = 0.5 * (a11 - a12 - a21 + a22)
+            Z[1, 2] = -np.real(S11 * S12.conj() - S22 * S21.conj())
+            Z[1, 3] = -np.imag(S11 * S12.conj() + S22 * S21.conj())
+            Z[2, 0] = -np.real(S11 * S21.conj() + S22 * S12.conj())
+            Z[2, 1] = -np.real(S11 * S21.conj() - S22 * S12.conj())
+            Z[2, 2] = np.real(S11 * S22.conj() + S12 * S21.conj())
+            Z[2, 3] = np.imag(S11 * S22.conj() + S21 * S12.conj())
+            Z[3, 0] = -np.imag(S21 * S11.conj() + S22 * S12.conj())
+            Z[3, 1] = -np.imag(S21 * S11.conj() - S22 * S12.conj())
+            Z[3, 2] = np.imag(S22 * S11.conj() - S12 * S21.conj())
+            Z[3, 3] = np.real(S22 * S11.conj() - S12 * S21.conj())
+            acc += wbeta / 2 * Z.mean(axis=2) / ng
+    _, csca = full_cross_sections(T)
+    return {f"{i + 1}{j + 1}": 4 * math.pi * acc[i, j] / csca
+            for i in range(4) for j in range(4)}
+
+
 # -- the checks of section 172 -------------------------------------------------
 
 def _fplus_mp(n, k, s, x, dps=500):
@@ -3896,6 +4232,91 @@ def check_iitm_adda(adda, path_ell, path_out, dpls=adda_dpls, jobs=4, log=print)
         with ThreadPoolExecutor(jobs) as pool:
             rows = list(pool.map(run, range(len(tasks))))
     _write(path_out, rows)
+    return rows
+
+
+# -- the checks of section 182 -------------------------------------------------
+
+ELEMENTS = [f"{i}{j}" for i in range(1, 5) for j in range(1, 5)]
+BOOK_SIX = ("11", "22", "33", "44", "12", "34")
+
+
+def reciprocal_random_t(nmax, seed=1):
+    """A T matrix with random elements (falling as exp(-n) in each index)
+    made to satisfy reciprocity, Eq. (5.34), by averaging it with its
+    transform: a T matrix without any symmetry of shape, for check 2."""
+    K = nmax * (nmax + 2)
+    nn, mm = full_index(nmax)
+    rng = np.random.default_rng(seed)
+    sc = np.concatenate([np.exp(-nn), np.exp(-nn)])
+    T = (rng.normal(size=(2 * K, 2 * K)) + 1j * rng.normal(size=(2 * K, 2 * K))) \
+        * np.outer(sc, sc)
+    pos = {(int(n), int(m)): i for i, (n, m) in enumerate(zip(nn, mm))}
+    rows = np.array([pos[(int(n), -int(m))] for n, m in zip(nn, mm)])
+    sg = np.where((mm[:, None] + mm[None, :]) % 2 == 0, 1.0, -1.0)
+    R = np.zeros_like(T)
+    for k in range(2):
+        for j in range(2):
+            blk = T[k * K:(k + 1) * K, j * K:(j + 1) * K]
+            # R^{jk}_{-m'n', -mn} = (-1)^{m+m'} T^{kj}_{mn, m'n'}
+            R[np.ix_(j * K + rows, k * K + rows)] = (sg * blk).T
+    return (T + R) / 2
+
+
+def check_mm96_spheroids(path_out, log=print, steps=80):
+    """Check 1 of section 182: the spheroids of IITM_REFERENCE's first n_max,
+    their full T matrix at two orientations, through MM96, against the
+    book's average of the same T matrix at 0 to 180 degrees in steps of 1."""
+    ang = np.arange(0.0, 180.5, 1.0)
+    rows = []
+    for eps, x, mr, nmax in ((0.5, 3.0, 1.5 + 0.02j, 16), (2.0, 5.0, 1.33 + 0j, 18)):
+        blk = t_matrix_iitm(eps, x, mr, nmax, steps)
+        ext0, sca0 = cross_sections(blk)
+        ref = scattering_matrix_elements(expansion(orientation_d(blk, nmax), sca0, nmax),
+                                         ang)
+        Ta = full_from_blocks(blk, nmax)
+        for label, deg in (("0,0,0", (0.0, 0.0, 0.0)), ("40,30,20", (40.0, 30.0, 20.0))):
+            T = rotate_full(Ta, nmax, *(math.radians(v) for v in deg))
+            S, csca, cext = full_scattering_matrix(T, nmax, ang)
+            f11 = ref["f11"]
+            six = max(float(np.max(np.abs(S[k] - ref["f" + k]) / f11)) for k in BOOK_SIX)
+            ten = max(float(np.max(np.abs(S[k]) / f11))
+                      for k in ELEMENTS if k not in BOOK_SIX + ("21", "43"))
+            row = {"eps": eps, "x": x, "m": f"{mr.real:g}{mr.imag:+g}i", "nmax": nmax,
+                   "euler_deg": label, "six_elements": f"{six:.3e}",
+                   "other_elements": f"{ten:.3e}",
+                   "rel_csca": f"{csca / sca0 - 1:.3e}", "rel_cext": f"{cext / ext0 - 1:.3e}"}
+            rows.append(row)
+            log(row)
+            _write(path_out, rows)
+    return rows
+
+
+def check_mm96_numerical(path_out, cases, log=print):
+    """Check 2 of section 182: MM96 against average_numerical at 5 to 175
+    degrees in steps of 10, the quadrature (4 n_max + 4, 2 n_max + 4, 4
+    n_max + 4) and 4 more points in each angle. cases: (label, T, nmax)."""
+    ang = np.arange(5.0, 180.0, 10.0)
+    rows = []
+    for label, T, nmax in cases:
+        S, csca, cext = full_scattering_matrix(T, nmax, ang)
+        q1 = (4 * nmax + 4, 2 * nmax + 4, 4 * nmax + 4)
+        q2 = tuple(v + 4 for v in q1)
+        Z1 = average_numerical(T, nmax, ang, *q1)
+        Z2 = average_numerical(T, nmax, ang, *q2)
+        f11 = S["11"]
+        diff = max(float(np.max(np.abs(S[k] - Z2[k]) / f11)) for k in ELEMENTS)
+        quad = max(float(np.max(np.abs(Z1[k] - Z2[k]) / f11)) for k in ELEMENTS)
+        off = max(float(np.max(np.abs(S[k]) / f11))
+                  for k in ("13", "14", "23", "24", "31", "32", "41", "42"))
+        ext, sca = full_cross_sections(T)
+        row = {"case": label, "nmax": nmax, "quadrature": "x".join(map(str, q2)),
+               "max_rel_element": f"{diff:.3e}", "quadrature_change": f"{quad:.3e}",
+               "largest_off_block": f"{off:.3e}", "rel_csca": f"{csca / sca - 1:.3e}",
+               "rel_cext": f"{cext / ext - 1:.3e}"}
+        rows.append(row)
+        log(row)
+        _write(path_out, rows)
     return rows
 
 
