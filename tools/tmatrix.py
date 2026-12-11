@@ -4320,6 +4320,51 @@ def check_mm96_numerical(path_out, cases, log=print):
     return rows
 
 
+def check_mm96_adda(adda, T, nmax, path_out, dpl=40, log=print):
+    """Check 3 of section 182 (reported): the ellipsoid 1 : 0.75 : 0.5, x_v
+    = 2, m = 1.33 (its full T matrix T) against ADDA's scattering matrix
+    in random orientation (-scat_matr muel, the average of ADDA_AVG) at dpl
+    dipoles per wavelength: F11 (ADDA's s11 times 4 pi / C_sca) and the
+    ratios F_ij / F11 at ADDA's angles."""
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        avg = pathlib.Path(tmp) / "avg.dat"
+        avg.write_text(ADDA_AVG)
+        out = pathlib.Path(tmp) / "run"
+        subprocess.run([str(adda), "-shape", "ellipsoid", "0.75", "0.5", "-eq_rad", "2.0",
+                        "-m", "1.33", "0", "-dpl", str(dpl), "-orient", "avg", str(avg),
+                        "-scat_matr", "muel", "-eps", "8", "-dir", str(out)],
+                       check=True, capture_output=True, cwd=tmp)
+        d = np.loadtxt(out / "mueller", skiprows=1)
+        vals = {}
+        for line in (out / "CrossSec").read_text().splitlines():
+            k, _, v = line.partition("=")
+            vals[k.strip()] = float(v)
+    th = d[:, 0]
+    A = {name: d[:, 1 + i] for i, name in enumerate(ELEMENTS)}
+    S, _, _ = full_scattering_matrix(T, nmax, th)
+    csca = vals["Cext"] - vals["Cabs"]
+    rows = []
+    f11 = 4 * math.pi * A["11"] / csca
+    rel = np.abs(f11 / S["11"] - 1)
+    rows.append({"element": "11", "dpl": dpl, "max_difference": f"{float(np.max(rel)):.3e}",
+                 "at_deg": f"{th[int(np.argmax(rel))]:g}"})
+    for name in ("12", "22", "33", "34", "44"):
+        dif = np.abs(A[name] / A["11"] - S[name] / S["11"])
+        rows.append({"element": name, "dpl": dpl,
+                     "max_difference": f"{float(np.max(dif)):.3e}",
+                     "at_deg": f"{th[int(np.argmax(dif))]:g}"})
+    off = max(float(np.max(np.abs(A[k] / A["11"])))
+              for k in ("13", "14", "23", "24", "31", "32", "41", "42"))
+    rows.append({"element": "off_block", "dpl": dpl, "max_difference": f"{off:.3e}",
+                 "at_deg": ""})
+    for r in rows:
+        log(r)
+    _write(path_out, rows)
+    return rows
+
+
 if __name__ == "__main__":
     import sys
     part = sys.argv[1]
@@ -4359,5 +4404,14 @@ if __name__ == "__main__":
         if len(sys.argv) > 3:
             check_iitm_adda(sys.argv[2], out / "iitm_ellipsoids.csv",
                             out / "iitm_adda.csv")
+    elif part == "mm96":          # tmatrix.py mm96 [ADDA] OUT_DIR
+        check_mm96_spheroids(out / "mm96_spheroids.csv")
+        semi = ellipsoid_semi_axes((1.0, 0.75, 0.5), 2.0)
+        Te = t_matrix_iitm_general(semi, 1.33 + 0j, 10, 160)
+        check_mm96_numerical(out / "mm96_numerical.csv",
+                             [("ellipsoid 1:0.75:0.5, x_v 2, m 1.33", Te, 10),
+                              ("random reciprocal", reciprocal_random_t(10), 10)])
+        if len(sys.argv) > 3:
+            check_mm96_adda(sys.argv[2], Te, 10, out / "mm96_adda.csv")
     else:
         raise SystemExit(f"unknown part {part}")
