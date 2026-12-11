@@ -14003,3 +14003,185 @@ of Gauss points) does not choose; the steps are converged by doubling
 
 The non-axisymmetric stage, where the IITM will be the tool's only
 method, keeps its own later section.
+
+## 179. The IITM for particles without an axis of symmetry (1.43.6): the plan
+
+The second stage of section 176, taken up on 2026-12-11 at the user's
+request ("おすすめの順番で、③ の続きに"). The package does not change.
+
+### The sources
+
+- Bi, Yang, Kattawar and Mishchenko (2013), section 176: the U matrix
+  of a particle of any shape, their Eq. (27), which couples every m and
+  m' through the azimuthal integral of exp[i(m' - m) phi] over the part
+  of the sphere of radius r inside the particle, and the recurrence of
+  Eq. (17) without the separation in m of Eq. (38).
+- Doicu, Wriedt and Khebbache (2019), section 177: the matrix Riccati
+  equation (their Eq. 66) holds for the full T matrix as it stands; the
+  tool integrates it as for spheroids (fourth-order Runge-Kutta, from
+  the T matrix of the inscribed sphere, the radius substituted so that
+  the integrand stays smooth).
+- Mishchenko, Travis and Lacis (2002), the book of section 170: the T
+  matrix in a rotated frame, Eq. (5.29) with the Wigner D functions of
+  Appendix B; the symmetry of the T matrix from reciprocity, Eq. (5.34);
+  and the orientation averages for a particle of any shape, C_ext by Eq.
+  (5.102) and C_sca by Eq. (5.140).
+
+The book's orientation-averaged scattering matrix (Eqs. 5.117 to 5.137)
+assumes rotational symmetry. For a T matrix that couples m, the analytic
+average is in Mackowski and Mishchenko (1996), J. Opt. Soc. Am. A 13,
+2266-2278, doi:10.1364/JOSAA.13.002266, which is not open; it is left
+for a later section, if the user can supply it. This stage therefore
+gives the T matrix and the orientation-averaged C_ext and C_sca, not
+the phase function.
+
+### The tool
+
+`t_matrix_iitm_general(shape, x, m, n_max, nsteps)` returning the full
+T matrix (all m, m' together, the tool's ordering of n and m within
+each of the four blocks), for a **triaxial ellipsoid** with semi-axes
+a, b, c along x, y, z (and, for the checks, a spheroid whose axis is
+tilted). On each sphere of radius r the part inside the ellipsoid is,
+for each phi, an interval of theta that follows in closed form from the
+ellipsoid's equation; the theta integral is Gauss-Legendre on that
+interval, and the phi integral Gauss-Legendre on the pieces of [0, 2
+pi) between the angles where the interval appears, disappears or
+reaches a pole, so that no step function is integrated across. The
+inscribed sphere has radius min(a, b, c) and the circumscribed one max
+(a, b, c). Mirror symmetries are not used, so that a tilted particle
+can be computed by the same code.
+
+### Checks, set now
+
+1. **A tilted spheroid** (an implementation check, exact in the
+   method): the truncation of the IITM at n_max is invariant under
+   rotation, since a rotation mixes only the m of each n. A spheroid of
+   a/b = 0.5 and 2 (x = 3 and 5) with its axis tilted by 30 and 90
+   degrees, by the general code, against the axisymmetric T matrix of
+   section 178 rotated by Eq. (5.29), both converged in their steps and
+   angular points: every element within 1e-8 of the largest; the
+   orientation-averaged C_ext and C_sca within 1e-10 of the
+   axisymmetric ones.
+2. **Reciprocity** (Eq. 5.34) of the general T matrix of a triaxial
+   ellipsoid: within 1e-10 of its largest element.
+3. **The same method elsewhere:** triaxial ellipsoids (a : b : c = 1 :
+   0.75 : 0.5 and 1 : 2 : 3, x of the volume-equivalent sphere 2 and 5,
+   m = 1.33 and 1.5 + 0.02i) against TransitionMatrices.jl's IITM for
+   arbitrary shapes (its SuperEllipsoid with both exponents 1), the same
+   n_max, both converged: C_ext and C_sca in random orientation within
+   1e-6.
+4. **An independent method:** the same ellipsoids in random orientation
+   by the discrete dipole approximation of ADDA (Yurkin and Hoekstra
+   2011, doi:10.1016/j.jqsrt.2011.01.031, built here from its source),
+   at increasing numbers of dipoles per wavelength: reported, with the
+   differences expected near 1e-3 to 1e-2 from the dipole discretisation
+   and 1e-4 from the IITM's order convergence (section 177); no
+   criterion, but a difference that does not shrink with the dipole
+   size would be a finding.
+
+## 180. The general IITM: what the other code can check, and the angular quadrature
+
+Section 179 is dated 2026-12-11 in error; it was written on 2026-12-10.
+
+**TransitionMatrices.jl's IITM for shapes without an axis does not
+converge in its angular points.** Its arbitrary and n-fold IITM
+integrates theta by Gauss-Legendre over all of [0, pi] and phi by equal
+steps, without dividing either where the sphere crosses the surface
+(read in its source for this purpose only). For the spheroid of section
+178's first reference case (a/b = 0.5, x = 3, m = 1.5 + 0.02i, n_max =
+16), entered as its SuperEllipsoid with both exponents 1, C_ext differs
+from section 178's value (80.0765334469, which its boundary-conformal
+IITM also gives) by -3.9e-3, -4.5e-4 and -2.4e-4 at (N_r, N_theta,
+N_phi) = (100, 32, 32), (200, 64, 64) and (400, 64, 64), and by -1.1e-3
+and +4.2e-4 at (200, 128, 128) and (200, 256, 256): the angular error
+does not fall steadily. Its boundary-conformal IITM, which divides the
+angles, exists for spheroids, cylinders, prisms and bullets but not for
+ellipsoids. Section 179's check 3 (ellipsoids against it within 1e-6)
+therefore cannot be met by any setting; it becomes: **those values,
+reported**, for one ellipsoid, to show the size of that code's angular
+error, with no criterion. Check 1 (exact in the method) and check 4
+(an independent method) carry the verification.
+
+**The angular quadrature, refined.** On spheres just inside the middle
+semi-axis of an ellipsoid the part inside nearly closes at two azimuths
+without closing, so no cut is found there and the measure inside
+changes on a scale of the square root of the distance to the
+semi-axis; the fourth-order Runge-Kutta method samples radii within
+1e-5 of the semi-axes, where 40 equal phi steps left U 5e-3 off. The
+phi integral is therefore cut into panels, halved until the measure
+inside (a scalar) is integrated to 1e-13 by 16 Gauss points, each panel
+then getting 8 points and 6 n_max more per 2 pi; where no panels are
+needed the trapezoidal rule is kept. At the two ends of each stretch,
+where dr/ds = 0, U is not computed (it has no weight; at the inscribed
+sphere of a tilted spheroid the panels would never converge, since the
+sphere touches the surface along a circle there). With 3 n_max theta
+and 6 n_max phi points U is then within 1e-12 of its value at twice
+the points, near the semi-axes as elsewhere.
+
+## 181. The IITM without an axis of symmetry (1.43.6): the result
+
+`t_matrix_iitm_general(semi_axes, m, n_max, nsteps, ntheta, nphi,
+euler)` in `tools/tmatrix.py` gives the full T matrix (all m and m'
+coupled) of a triaxial ellipsoid, or of one rotated by Euler angles,
+by the matrix Riccati equation of section 177 with the U matrix of
+BYKM's Eq. (27), integrated on the quadrature of section 180 from the
+inscribed sphere through each semi-axis to the circumscribed one;
+`rotate_full` applies Eq. (5.29) and `full_cross_sections` Eqs.
+(5.102) and (5.140). The checks run with `python tools/tmatrix.py
+iitm_general [ADDA] OUT_DIR`, check 4 when the path of an ADDA
+executable is given.
+
+1. **A tilted spheroid: met, every element within 2.1e-11 of the
+   largest** (`iitm_tilted.csv`). The two spheroids of
+   `IITM_REFERENCE` (a/b = 0.5, x = 3, m = 1.5 + 0.02i, n_max = 16; a/b
+   = 2, x = 5, m = 1.33, n_max = 18), at Euler angles (40, 30, 20) and
+   (0, 90, 0) degrees, 80 steps, the angular points doubled from 2
+   n_max until the T matrix changed by less than 1e-12 of its largest
+   element (or 8 n_max): against the axisymmetric T matrix of the same
+   steps rotated by Eq. (5.29), the elements agree within 1.7e-15 in
+   three cases and 2.1e-11 in the fourth (a/b = 2 at 90 degrees, where
+   8 n_max angular points were reached), and C_ext and C_sca in random
+   orientation within 2.9e-15. The general code is therefore the
+   axisymmetric one wherever both apply, at any orientation, and the
+   rotation and the sign (-1)^(m + m') of BYKM's Eq. (27) agree with the
+   book's convention.
+2. **Reciprocity: met, within 5.6e-16** of the largest element, for
+   the four ellipsoids and the four tilted spheroids.
+3. **TransitionMatrices.jl, reported** (as section 180 revised it):
+   for the ellipsoid a : b : c = 1 : 0.75 : 0.5, x_v = 2, m = 1.33 at
+   n_max = 10, its IITM for arbitrary shapes gives C_ext differing from
+   this tool's by 8.59e-4, -2.56e-4 and 2.21e-5 at (N_r, N_theta,
+   N_phi) = (100, 32, 32), (200, 64, 64) and (200, 128, 128)
+   (`IITM_GENERAL_JL`): it approaches this tool's value, not steadily,
+   as section 180 found for the spheroid.
+4. **ADDA, reported** (`iitm_adda.csv`). The four ellipsoids of
+   section 179 (`iitm_ellipsoids.csv`), each converged in its steps to
+   1e-8 at 3 n_max theta and 6 n_max phi points and confirmed at twice
+   those: C_ext = 8.58707354382, 299.097341751, 20.0516459491 and
+   257.809980701 (n_max 10, 16, 11 and 18 by x + 4.05 x^(1/3) + 2 of the
+   circumscribed sphere). ADDA (orientation average to 1e-6, solver to
+   1e-8) at 10, 20 and 40 dipoles per wavelength for x_v = 2, and at 10
+   and 20 for x_v = 5, where 40 would take about a day here (a change
+   from section 179, which set the same three for all): C_ext differs
+   by 9.2e-3 and 4.9e-3 (1 : 0.75 : 0.5, x_v = 5), 2.7e-2, 3.4e-3 and
+   1.9e-3 (1 : 2 : 3, x_v = 2) and 7.2e-3 and 2.8e-3 (1 : 2 : 3, x_v =
+   5), falling with the dipole size as a discretisation error does; for
+   the smallest ellipsoid it is -8.7e-4, -1.9e-4 and -7.5e-4, within the
+   discretisation error but without a trend at that level. C_sca
+   follows C_ext within 1.1e-3 of the IITM value. No finding.
+
+**The orders.** The method's order convergence of section 177 holds
+here as well: the first ellipsoid gives C_ext = 8.58681038571 at n_max
+= 12 and 8.58639875870 at 14 (160 steps), -3.1e-5 and -7.9e-5 from n_max
+= 10, so the IITM values above carry an error near 1e-4 from the order,
+below ADDA's differences at the dipole sizes used.
+
+**Section 180's quadrature statement, made exact:** U at 3 n_max theta
+and 6 n_max phi points was compared with U at twice the theta and four
+times the phi points (not twice both), and agreed within 8.2e-13.
+
+**What is not done.** The orientation-averaged scattering matrix of a
+T matrix that couples m (Mackowski and Mishchenko 1996) is not in the
+tool, so the phase function of a particle without an axis of symmetry
+is not given; it waits for that paper. x_v = 60 to 150 (section 176)
+stays out of reach of the method, as section 177 found.

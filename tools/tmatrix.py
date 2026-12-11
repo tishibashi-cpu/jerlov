@@ -2850,6 +2850,366 @@ def _riccati_mapped(nmax, mr, r_of, dr_ds, nsteps, theta_in, ntheta, t_start,
     return blocks
 
 
+# -- the IITM without an axis of symmetry (DECISIONS.md section 179) -----------
+
+def full_index(nmax):
+    """The orders (n, m) of the full T matrix, n = 1 .. nmax and m = -n ..
+    n within each n: arrays nn and mm of length nmax (nmax + 2)."""
+    nn = np.concatenate([np.full(2 * n + 1, n) for n in range(1, nmax + 1)])
+    mm = np.concatenate([np.arange(-n, n + 1) for n in range(1, nmax + 1)])
+    return nn, mm
+
+
+def full_from_blocks(blocks, nmax):
+    """The full T matrix (2K x 2K, K = nmax (nmax + 2), the four blocks
+    T11, T12, T21, T22 in that order, each on full_index) of a particle
+    with an axis of symmetry along z, from t_matrix's blocks for m >= 0,
+    by Eqs. (5.36) and (5.37): T^kl_{-m n, -m n'} = (-1)^(k+l) T^kl_{mn mn'}."""
+    nn, mm = full_index(nmax)
+    K = len(nn)
+    T = np.zeros((2 * K, 2 * K), dtype=complex)
+    pos = {(int(n), int(m)): i for i, (n, m) in enumerate(zip(nn, mm))}
+    for b in blocks:
+        m, n0 = b["m"], b["n0"]
+        size = b["T11"].shape[0]
+        for sgn in ((1,) if m == 0 else (1, -1)):
+            rows = [pos[(n0 + i, sgn * m)] for i in range(size)]
+            ix = np.ix_(rows, rows)
+            for (k, j), key in (((1, 1), "T11"), ((1, 2), "T12"),
+                                ((2, 1), "T21"), ((2, 2), "T22")):
+                f = 1.0 if sgn == 1 else (-1.0) ** (k + j)
+                sub = T[(k - 1) * K:k * K, (j - 1) * K:j * K]
+                sub[ix] = f * b[key][:size, :size]
+    return T
+
+
+def rotation_matrix(alpha, beta, gamma, nmax):
+    """D^n_{m m'}(alpha, beta, gamma) = exp(-i m alpha) d^n_{m m'}(beta)
+    exp(-i m' gamma) (Eq. B.38), block-diagonal in n on full_index."""
+    nn, mm = full_index(nmax)
+    K = len(nn)
+    D = np.zeros((K, K), dtype=complex)
+    x = np.array([math.cos(beta)])
+    start = 0
+    for n in range(1, nmax + 1):
+        ms = np.arange(-n, n + 1)
+        blk = np.empty((2 * n + 1, 2 * n + 1))
+        for i, m in enumerate(ms):
+            for j, mp in enumerate(ms):
+                # wigner_d takes cos beta; d(-beta) = (-1)^(m - m') d(beta) (B.6)
+                sgn = (-1.0) ** (m - mp) if beta < 0 else 1.0
+                blk[i, j] = sgn * wigner_d(x, int(m), int(mp), n)[n, 0]
+        ph = np.exp(-1j * ms[:, None] * alpha) * np.exp(-1j * ms[None, :] * gamma)
+        D[start:start + 2 * n + 1, start:start + 2 * n + 1] = ph * blk
+        start += 2 * n + 1
+    return D
+
+
+def rotate_full(T, nmax, alpha, beta, gamma):
+    """Eq. (5.29): T(L) = D(alpha, beta, gamma) T(P) D(-gamma, -beta,
+    -alpha), applied to each of the four blocks."""
+    K = T.shape[0] // 2
+    D1 = rotation_matrix(alpha, beta, gamma, nmax)
+    D2 = rotation_matrix(-gamma, -beta, -alpha, nmax)
+    out = np.empty_like(T)
+    for k in range(2):
+        for j in range(2):
+            out[k * K:(k + 1) * K, j * K:(j + 1) * K] = \
+                D1 @ T[k * K:(k + 1) * K, j * K:(j + 1) * K] @ D2
+    return out
+
+
+def full_cross_sections(T):
+    """C_ext and C_sca in random orientation (k = 1) of a full T matrix,
+    Eqs. (5.102) and (5.140)."""
+    K = T.shape[0] // 2
+    ext = -2 * math.pi * float(np.real(np.trace(T[:K, :K]) + np.trace(T[K:, K:])))
+    sca = 2 * math.pi * float(np.sum(np.abs(T) ** 2))
+    return ext, sca
+
+
+def euler_matrix(alpha, beta, gamma):
+    """The rotation taking the particle frame to the laboratory frame for
+    the Euler angles of the book's Section 2.4 (alpha about z, beta about
+    the new y, gamma about the new z): columns are the particle axes."""
+    def rz(t):
+        c, s = math.cos(t), math.sin(t)
+        return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+
+    def ry(t):
+        c, s = math.cos(t), math.sin(t)
+        return np.array([[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]])
+    return rz(alpha) @ ry(beta) @ rz(gamma)
+
+
+def _smooth_gauss(a, b, npts):
+    """Points and weights on [a, b] after t = a + (b - a)(3 s^2 - 2 s^3),
+    Gauss-Legendre in s: a square-root behaviour at either end becomes
+    smooth in s."""
+    xg, wg = _gauss_cached(npts)
+    s = 0.5 * (xg + 1)
+    t = a + (b - a) * (3 * s * s - 2 * s ** 3)
+    w = 0.5 * wg * (b - a) * (6 * s - 6 * s * s)
+    return t, w
+
+
+def _ellipsoid_points(Minv2, r, ntheta, nphi):
+    """Quadrature points (theta, phi) and weights (sin theta dtheta dphi
+    included) on the part of the sphere of radius r inside the ellipsoid
+    u^T M u <= 1 (M = Minv2, symmetric positive definite), or None.
+    For each phi, u^T M u = P + rho cos(2 theta - delta) in theta, so the
+    part inside is one arc of 2 theta in closed form; phi is cut where
+    that arc appears, disappears or covers everything (P +- rho = 1/r^2,
+    found by bisection), each piece mapped as in _smooth_gauss and cut
+    into panels where the part inside changes fast (see below)."""
+    q = 1.0 / (r * r)
+    M = Minv2
+
+    def coef(phi):
+        e = np.stack([np.cos(phi), np.sin(phi), np.zeros_like(phi)])
+        A = np.einsum("in,ij,jn->n", e, M, e)
+        B = np.einsum("in,i->n", e, M[:, 2])
+        C = M[2, 2]
+        P = 0.5 * (A + C)
+        rc, bs = 0.5 * (C - A), B
+        return P, np.hypot(rc, bs), np.arctan2(bs, rc)
+
+    def g(phi, sign):
+        P, rho, _ = coef(np.atleast_1d(phi))
+        return float(P[0] + sign * rho[0] - q)
+    grid = np.linspace(0.0, 2 * math.pi, 721)
+    cuts = []
+    for sign in (1, -1):
+        vals = np.array([g(p, sign) for p in grid])
+        for i in range(len(grid) - 1):
+            if vals[i] == 0.0:
+                cuts.append(grid[i])
+            elif vals[i] * vals[i + 1] < 0:
+                lo_, hi_ = grid[i], grid[i + 1]
+                flo = vals[i]
+                for _ in range(80):
+                    mid = 0.5 * (lo_ + hi_)
+                    fm = g(mid, sign)
+                    if fm * flo <= 0:
+                        hi_ = mid
+                    else:
+                        lo_, flo = mid, fm
+                cuts.append(0.5 * (lo_ + hi_))
+    cuts = sorted(set(round(c, 14) for c in cuts))
+    if cuts:
+        pieces = [(cuts[i], cuts[i + 1]) for i in range(len(cuts) - 1)]
+        pieces.append((cuts[-1], cuts[0] + 2 * math.pi))
+    else:
+        pieces = None
+    xg, wg = _gauss_cached(ntheta)
+    th_all, ph_all, w_all = [], [], []
+
+    def add(phis, wphi):
+        P, rho, delta = coef(phis)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            c = np.where(rho > 0, (q - P) / np.where(rho > 0, rho, 1.0),
+                         np.where(q >= P, 2.0, -2.0))
+        for phi, wp, cc, dl in zip(phis, wphi, c, delta):
+            if cc <= -1:
+                continue
+            if cc >= 1:
+                ivs = [(0.0, math.pi)]
+            else:
+                a0 = math.acos(cc)
+                lo = ((dl + a0) / 2) % math.pi
+                length = math.pi - a0
+                if lo + length <= math.pi:
+                    ivs = [(lo, lo + length)]
+                else:
+                    ivs = [(lo, math.pi), (0.0, lo + length - math.pi)]
+            for t0, t1 in ivs:
+                th = 0.5 * (t1 - t0) * xg + 0.5 * (t1 + t0)
+                th_all.append(th)
+                ph_all.append(np.full(ntheta, phi % (2 * math.pi)))
+                w_all.append(wp * 0.5 * (t1 - t0) * wg * np.sin(th))
+    def area(phis):
+        """The measure of the theta inside, int sin theta dtheta, per phi."""
+        P, rho, delta = coef(phis)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            c = np.where(rho > 0, (q - P) / np.where(rho > 0, rho, 1.0),
+                         np.where(q >= P, 2.0, -2.0))
+        cc = np.clip(c, -1.0, 1.0)
+        a0 = np.arccos(cc)
+        lo = ((delta + a0) / 2) % math.pi
+        hi = lo + math.pi - a0
+        one = np.cos(lo) - np.cos(np.minimum(hi, math.pi))
+        two = np.where(hi > math.pi, 1.0 - np.cos(hi - math.pi), 0.0)
+        return np.where(c >= 1, 2.0, np.where(c <= -1, 0.0, one + two))
+
+    # Panels in phi: where the part inside nearly closes or nearly opens
+    # without doing so (near a semi-axis), the measure inside changes on a
+    # scale of the square root of the distance; the panels are halved
+    # until the measure is integrated to 1e-13 by 16 Gauss points, and
+    # each panel then gets 8 points and nphi more per 2 pi.
+    if pieces is None:
+        # periodic: the trapezoidal rule, unless the measure inside needs
+        # panels (it changes fast somewhere)
+        ph_t = 2 * math.pi * np.arange(nphi) / nphi
+        ph_2 = 2 * math.pi * np.arange(2 * nphi) / (2 * nphi)
+        if abs(np.mean(area(ph_t)) - np.mean(area(ph_2))) * 2 * math.pi < 1e-13:
+            add(ph_t, np.full(nphi, 2 * math.pi / nphi))
+            pieces_m = []
+        else:
+            pieces_m = [(0.0, 2 * math.pi, False)]
+    else:
+        pieces_m = [(a, b, True) for a, b in pieces]
+    x8, w8 = _gauss_cached(8)
+    x16, w16 = _gauss_cached(16)
+    for a, b, smooth in pieces_m:
+        def phi_of(s_, a=a, b=b, smooth=smooth):
+            if smooth:
+                return a + (b - a) * (3 * s_ * s_ - 2 * s_ ** 3), \
+                    (b - a) * (6 * s_ - 6 * s_ * s_)
+            return a + (b - a) * s_, np.full_like(s_, b - a)
+
+        def quad(s0, s1, xg, wg):
+            s_ = 0.5 * (s1 - s0) * xg + 0.5 * (s1 + s0)
+            ph_, jac = phi_of(s_)
+            return 0.5 * (s1 - s0) * float(np.sum(wg * area(ph_) * jac))
+        stack = [(0.0, 1.0, 0)]
+        panels = []
+        while stack:
+            s0, s1, depth = stack.pop()
+            if depth < 24 and abs(quad(s0, s1, x16, w16) - quad(s0, s1, x8, w8)) > 1e-13:
+                mid = 0.5 * (s0 + s1)
+                stack += [(s0, mid, depth + 1), (mid, s1, depth + 1)]
+            else:
+                panels.append((s0, s1))
+        for s0, s1 in panels:
+            f0, _ = phi_of(np.array([s0]))
+            f1, _ = phi_of(np.array([s1]))
+            npts = 8 + math.ceil(nphi * abs(f1[0] - f0[0]) / (2 * math.pi))
+            xg_, wg_ = _gauss_cached(npts)
+            s_ = 0.5 * (s1 - s0) * xg_ + 0.5 * (s1 + s0)
+            ph_, jac = phi_of(s_)
+            add(ph_, 0.5 * (s1 - s0) * wg_ * jac)
+    if not th_all:
+        return None
+    return np.concatenate(th_all), np.concatenate(ph_all), np.concatenate(w_all)
+
+
+def _full_angular(nmax, theta):
+    """pi_mn, tau_mn and d^n_{0m} on full_index at the angles theta
+    (arrays K x len(theta)), m < 0 from m > 0 by d^n_{0,-m} = (-1)^m
+    d^n_{0m} (Eq. B.5)."""
+    nn, mm = full_index(nmax)
+    x = np.cos(theta)
+    K = len(nn)
+    P = np.empty((K, len(x)))
+    Ta = np.empty_like(P)
+    Dd = np.empty_like(P)
+    pos = {(int(n), int(m)): i for i, (n, m) in enumerate(zip(nn, mm))}
+    for m in range(0, nmax + 1):
+        pi, tau, d = pi_tau_d(x, m, nmax)
+        for n in range(max(1, m), nmax + 1):
+            i = pos[(n, m)]
+            P[i], Ta[i], Dd[i] = pi[n], tau[n], d[n]
+            if m > 0:
+                j = pos[(n, -m)]
+                s = (-1.0) ** m
+                P[j], Ta[j], Dd[j] = -s * pi[n], s * tau[n], s * d[n]
+    return P, Ta, Dd
+
+
+def _iitm_U_full(r, nmax, mr, pts):
+    """U of BYKM Eq. (27) (k = 1) for a homogeneous particle of relative
+    index mr, 3K x 3K on full_index, from the quadrature points pts of
+    the part of the sphere of radius r inside the particle."""
+    nn, mm = full_index(nmax)
+    K = len(nn)
+    U = np.zeros((3 * K, 3 * K), dtype=complex)
+    if pts is None:
+        return U
+    UA = np.zeros((K, K), dtype=complex)
+    UB = np.zeros_like(UA)
+    UD = np.zeros_like(UA)
+    chunk = 4096
+    for i0 in range(0, len(pts[0]), chunk):
+        th, ph, w = (v[i0:i0 + chunk] for v in pts)
+        P, Ta, Dd = _full_angular(nmax, th)
+        # (-1)^m exp(-i m phi) for m = -nmax .. nmax, then on full_index
+        em = np.exp(-1j * np.arange(-nmax, nmax + 1)[:, None] * ph[None, :])
+        em *= ((-1.0) ** np.arange(-nmax, nmax + 1))[:, None]
+        eb = em[mm + nmax]
+        ea = eb * w
+        eb = eb.conj()
+        Pa, Ta_a = P * ea, Ta * ea
+        Pb, Tb = P * eb, Ta * eb
+        UA += Pa @ Pb.T + Ta_a @ Tb.T
+        UB += Pa @ Tb.T + Ta_a @ Pb.T
+        UD += (Dd * ea) @ (Dd * eb).T
+    f = np.sqrt((2 * nn + 1) / (4 * math.pi * nn * (nn + 1.0)))
+    pref = r * r * np.outer(f, f) * (mr * mr - 1)
+    root = np.sqrt(nn * (nn + 1.0))
+    U[:K, :K] = pref * UA
+    U[:K, K:2 * K] = pref * (-1j) * UB
+    U[K:2 * K, :K] = pref * 1j * UB
+    U[K:2 * K, K:2 * K] = pref * UA
+    U[2 * K:, 2 * K:] = pref * np.outer(root, root) * UD / (mr * mr)
+    return U
+
+
+def t_matrix_iitm_general(semi_axes, mr, nmax, nsteps, ntheta=None,
+                          nphi=None, euler=(0.0, 0.0, 0.0)):
+    """The full T matrix (full_index, blocks T11, T12, T21, T22) of a
+    homogeneous ellipsoid with semi-axes (a, b, c) along its own x, y, z
+    (in units of 1 / k), turned by the Euler angles euler (euler_matrix),
+    by the matrix Riccati equation (Doicu, Wriedt and Khebbache 2019, Eq.
+    66) with the U matrix of BYKM Eq. (27), from the T matrix of the
+    inscribed sphere. The radius runs from one distinct semi-axis to the
+    next, each stretch in nsteps steps of s with r = r_i + (r_(i+1) -
+    r_i)(3 s^2 - 2 s^3), since the set of angles inside changes like a
+    square root of r at each semi-axis."""
+    if ntheta is None:
+        ntheta = 3 * nmax
+    if nphi is None:
+        nphi = 6 * nmax
+    R = euler_matrix(*euler)
+    M = R @ np.diag([1.0 / s ** 2 for s in semi_axes]) @ R.T
+    radii = sorted(set(float(s) for s in semi_axes))
+    nn, mm = full_index(nmax)
+    K = len(nn)
+    start = t_matrix(1.0, radii[0], mr, nmax, 4 * nmax, "volume", mmax=1)
+    T = np.zeros((2 * K, 2 * K), dtype=complex)
+    d11 = np.diag(start[1]["T11"])
+    d22 = np.diag(start[1]["T22"])
+    T[np.arange(K), np.arange(K)] = d11[nn - 1]
+    T[K + np.arange(K), K + np.arange(K)] = d22[nn - 1]
+    h = 1.0 / nsteps
+    for r0, r1 in zip(radii[:-1], radii[1:]):
+        memo: dict = {}
+
+        def f(s_, Tk, r0=r0, r1=r1, memo=memo):
+            key = round(s_, 15)
+            if key not in memo:
+                r = r0 + (r1 - r0) * (3 * s_ * s_ - 2 * s_ ** 3)
+                drds = (r1 - r0) * (6 * s_ - 6 * s_ * s_)
+                J, H = _iitm_radial(r, nn)
+                Jm, Hm = _iitm_JH(J, H, K)
+                if drds == 0.0:         # the ends of a stretch: no contribution
+                    U = np.zeros((3 * K, 3 * K), dtype=complex)
+                else:
+                    pts = _ellipsoid_points(M, r, ntheta, nphi)
+                    U = _iitm_U_full(r, nmax, mr, pts) * drds
+                memo.clear()
+                memo[key] = (Jm, Hm, U)
+            Jm, Hm, U = memo[key]
+            return 1j * (Jm.T + Tk @ Hm.T) @ U @ (Jm + Hm @ Tk)
+        for step in range(nsteps):
+            sa = step * h
+            k1 = f(sa, T)
+            k2 = f(sa + h / 2, T + h / 2 * k1)
+            k3 = f(sa + h / 2, T + h / 2 * k2)
+            k4 = f(sa + h, T + h * k3)
+            T = T + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+    return T
+
+
 # -- the checks of section 172 -------------------------------------------------
 
 def _fplus_mp(n, k, s, x, dps=500):
@@ -3318,6 +3678,227 @@ def check_iitm_ebcm(path_quad, path_out, log=print):
     return rows
 
 
+# -- the checks of section 179 -------------------------------------------------
+
+def _reciprocity_error(T, nmax):
+    """max |T^lk_{-m'n', -mn} - (-1)^(m + m') T^kl_{mn m'n'}| (Eq. 5.34)."""
+    nn, mm = full_index(nmax)
+    K = len(nn)
+    pos = {(int(n), int(m)): i for i, (n, m) in enumerate(zip(nn, mm))}
+    neg = np.array([pos[(int(n), -int(m))] for n, m in zip(nn, mm)])
+    sign = (-1.0) ** (mm[:, None] + mm[None, :])
+    err = 0.0
+    for k in range(2):
+        for j in range(2):
+            A = T[k * K:(k + 1) * K, j * K:(j + 1) * K]
+            B = T[j * K:(j + 1) * K, k * K:(k + 1) * K]
+            err = max(err, float(np.max(np.abs(B[np.ix_(neg, neg)].T - sign * A))))
+    return err
+
+
+def _spheroid_semi_axes(eps, x_eq):
+    """(a, a, b) of t_matrix_iitm's spheroid (surface-equivalent x_eq)."""
+    rv = x_eq / _surface_radius(eps, 1.0)
+    a = rv * eps ** (1 / 3)
+    return (a, a, a / eps)
+
+
+def check_iitm_tilted(path_out, log=print, steps=80):
+    """Check 1 of section 179: the spheroids of IITM_REFERENCE's first n_max,
+    tilted, by the general code, against the axisymmetric T matrix
+    (t_matrix_iitm, the same radial steps) rotated by Eq. (5.29); the
+    angular points doubled from 2 n_max (to at most 8 n_max) until the
+    general T matrix changes by less than 1e-12 of its largest element."""
+    rows = []
+    tilts = (("40,30,20", (40.0, 30.0, 20.0)), ("0,90,0", (0.0, 90.0, 0.0)))
+    for eps, x, mr, nmax in ((0.5, 3.0, 1.5 + 0.02j, 16), (2.0, 5.0, 1.33 + 0j, 18)):
+        blk = t_matrix_iitm(eps, x, mr, nmax, steps)
+        Ta = full_from_blocks(blk, nmax)
+        ext0, sca0 = cross_sections(blk)
+        scale = float(np.max(np.abs(Ta)))
+        for label, deg in tilts:
+            ang = tuple(math.radians(v) for v in deg)
+            Tr = rotate_full(Ta, nmax, *ang)
+            na = 2 * nmax
+            prev = None
+            while True:
+                Tg = t_matrix_iitm_general(_spheroid_semi_axes(eps, x), mr, nmax,
+                                           steps, ntheta=na, nphi=na, euler=ang)
+                if prev is not None and \
+                        float(np.max(np.abs(Tg - prev))) < 1e-12 * scale:
+                    break
+                prev = Tg
+                if na >= 8 * nmax:
+                    break
+                na *= 2
+            ext, sca = full_cross_sections(Tg)
+            row = {"eps": eps, "x": x, "m": f"{mr.real:g}{mr.imag:+g}i", "nmax": nmax,
+                   "euler_deg": label, "steps": steps, "angular": na,
+                   "max_rel_element": f"{float(np.max(np.abs(Tg - Tr))) / scale:.3e}",
+                   "rel_cext": f"{ext / ext0 - 1:.3e}", "rel_csca": f"{sca / sca0 - 1:.3e}",
+                   "reciprocity": f"{_reciprocity_error(Tg, nmax) / scale:.3e}"}
+            rows.append(row)
+            log(row)
+            _write(path_out, rows)
+    return rows
+
+
+ELLIPSOIDS = (
+    # (a : b : c, volume-equivalent x, m)
+    ((1.0, 0.75, 0.5), 2.0, 1.33 + 0j),
+    ((1.0, 0.75, 0.5), 5.0, 1.5 + 0.02j),
+    ((1.0, 2.0, 3.0), 2.0, 1.5 + 0.02j),
+    ((1.0, 2.0, 3.0), 5.0, 1.33 + 0j),
+)
+
+
+def ellipsoid_semi_axes(ratio, xv):
+    """Semi-axes (in 1 / k) with the given ratio and volume-equivalent x."""
+    f = xv / (ratio[0] * ratio[1] * ratio[2]) ** (1 / 3)
+    return tuple(f * v for v in ratio)
+
+
+def ellipsoid_nmax(semi):
+    """x + 4.05 x^(1/3) + 2 of the circumscribed sphere."""
+    r = max(semi)
+    return int(r + 4.05 * r ** (1 / 3)) + 2
+
+
+def _iitm_general_converged(semi, mr, nmax, tol=1e-8, steps=20, log=None):
+    """C_ext and C_sca in random orientation by t_matrix_iitm_general: the
+    steps (per stretch between semi-axes) doubled at 3 n_max theta and 6
+    n_max phi points until both change by less than tol, then the angular
+    points doubled to confirm. Returns (ext, sca, steps, angular, T)."""
+    prev = None
+    nt, npf = 3 * nmax, 6 * nmax
+    while True:
+        T = t_matrix_iitm_general(semi, mr, nmax, steps, ntheta=nt, nphi=npf)
+        cs = full_cross_sections(T)
+        if log:
+            log(f"  steps {steps} angular {nt}x{npf}: {cs[0]!r} {cs[1]!r}")
+        if prev is not None and max(abs(cs[0] / prev[0] - 1),
+                                    abs(cs[1] / prev[1] - 1)) < tol:
+            break
+        prev = cs
+        steps *= 2
+    T2 = t_matrix_iitm_general(semi, mr, nmax, steps, ntheta=2 * nt, nphi=2 * npf)
+    cs2 = full_cross_sections(T2)
+    if log:
+        log(f"  steps {steps} angular {2 * nt}x{2 * npf}: {cs2[0]!r} {cs2[1]!r}")
+    if max(abs(cs2[0] / cs[0] - 1), abs(cs2[1] / cs[1] - 1)) >= tol:
+        raise RuntimeError("angular points not converged")
+    return cs2[0], cs2[1], steps, f"{2 * nt}x{2 * npf}", T2
+
+
+def check_iitm_ellipsoids(path_out, log=print):
+    """The four ellipsoids of section 179 by the general IITM, converged
+    to 1e-8, with the reciprocity of their T matrices (Eq. 5.34): the
+    values that checks 2 to 4 compare."""
+    rows = []
+    for ratio, xv, mr in ELLIPSOIDS:
+        semi = ellipsoid_semi_axes(ratio, xv)
+        nmax = ellipsoid_nmax(semi)
+        ext, sca, steps, ang, T = _iitm_general_converged(semi, mr, nmax, log=log)
+        row = {"ratio": ":".join(f"{v:g}" for v in ratio), "x_v": xv,
+               "m": f"{mr.real:g}{mr.imag:+g}i", "nmax": nmax, "steps": steps,
+               "angular": ang, "cext": f"{ext:.12g}", "csca": f"{sca:.12g}",
+               "reciprocity": f"{_reciprocity_error(T, nmax) / float(np.max(np.abs(T))):.3e}"}
+        rows.append(row)
+        log(row)
+        _write(path_out, rows)
+    return rows
+
+
+ADDA_AVG = """alpha:
+min=0
+max=360
+Jmin=2
+Jmax=5
+eps=0
+equiv=true
+periodic=true
+beta:
+min=0
+max=180
+Jmin=2
+Jmax=6
+eps=1e-6
+equiv=false
+periodic=false
+gamma:
+min=0
+max=360
+Jmin=2
+Jmax=6
+eps=1e-6
+equiv=true
+periodic=true
+"""
+
+
+# Check 3 of section 179 as section 180 revised it, reported: the first
+# ellipsoid of ELLIPSOIDS by TransitionMatrices.jl's IITM for arbitrary
+# shapes (its SuperEllipsoid with both exponents 1, n_max = 10, r_min the
+# smallest semi-axis), C_ext at its (N_r, N_theta, N_phi).
+IITM_GENERAL_JL = (
+    ((100, 32, 32), 8.594450137257988),
+    ((200, 64, 64), 8.584876480387218),
+    ((200, 128, 128), 8.587263346991204),
+)
+
+
+def adda_dpls(x_v):
+    """Dipoles per wavelength for ADDA in check 4: 10, 20 and 40 at x_v = 2;
+    10 and 20 at x_v = 5, where 40 would take about a day here."""
+    return (10, 20, 40) if x_v <= 2 else (10, 20)
+
+
+def check_iitm_adda(adda, path_ell, path_out, dpls=adda_dpls, jobs=4, log=print):
+    """Check 4 of section 179 (reported): the ellipsoids of
+    check_iitm_ellipsoids in random orientation by ADDA (the executable
+    adda; its default wavelength 2 pi makes lengths 1 / k), with the
+    orientation average to 1e-6 and the iterative solver to 1e-8, at
+    increasing dipoles per wavelength (dpls(x_v)), against the IITM
+    values; jobs runs of ADDA at a time."""
+    import subprocess
+    import tempfile
+    from concurrent.futures import ThreadPoolExecutor
+    with open(path_ell) as fh:
+        ref = list(csv.DictReader(fh))
+    tasks = [(r, dpl) for r in ref for dpl in dpls(float(r["x_v"]))]
+    with tempfile.TemporaryDirectory() as tmp:
+        avg = pathlib.Path(tmp) / "avg.dat"
+        avg.write_text(ADDA_AVG)
+
+        def run(i):
+            r, dpl = tasks[i]
+            ratio = [float(v) for v in r["ratio"].split(":")]
+            mr = complex(r["m"].replace("i", "j"))
+            out = pathlib.Path(tmp) / f"run{i}"
+            cmd = [str(adda), "-shape", "ellipsoid", f"{ratio[1] / ratio[0]:.17g}",
+                   f"{ratio[2] / ratio[0]:.17g}", "-eq_rad", r["x_v"],
+                   "-m", f"{mr.real:.17g}", f"{mr.imag:.17g}", "-dpl", str(dpl),
+                   "-orient", "avg", str(avg), "-scat_matr", "none",
+                   "-eps", "8", "-dir", str(out)]
+            subprocess.run(cmd, check=True, capture_output=True, cwd=tmp)
+            vals = {}
+            for line in (out / "CrossSec").read_text().splitlines():
+                k, _, v = line.partition("=")
+                vals[k.strip()] = float(v)
+            ext, absn = vals["Cext"], vals["Cabs"]
+            row = {"ratio": r["ratio"], "x_v": r["x_v"], "m": r["m"], "dpl": dpl,
+                   "cext_adda": f"{ext:.10g}", "csca_adda": f"{ext - absn:.10g}",
+                   "rel_cext": f"{ext / float(r['cext']) - 1:.3e}",
+                   "rel_csca": f"{(ext - absn) / float(r['csca']) - 1:.3e}"}
+            log(row)
+            return row
+
+        with ThreadPoolExecutor(jobs) as pool:
+            rows = list(pool.map(run, range(len(tasks))))
+    _write(path_out, rows)
+    return rows
+
+
 if __name__ == "__main__":
     import sys
     part = sys.argv[1]
@@ -3351,5 +3932,11 @@ if __name__ == "__main__":
         check_iitm_sphere(out / "iitm_sphere.csv")
         check_iitm_reference(out / "iitm_reference.csv")
         check_iitm_ebcm(out / "quad.csv", out / "iitm_ebcm.csv")
+    elif part == "iitm_general":  # tmatrix.py iitm_general [ADDA] OUT_DIR
+        check_iitm_tilted(out / "iitm_tilted.csv")
+        check_iitm_ellipsoids(out / "iitm_ellipsoids.csv")
+        if len(sys.argv) > 3:
+            check_iitm_adda(sys.argv[2], out / "iitm_ellipsoids.csv",
+                            out / "iitm_adda.csv")
     else:
         raise SystemExit(f"unknown part {part}")
