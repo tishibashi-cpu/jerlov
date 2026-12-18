@@ -8,6 +8,14 @@ as in Hansen and Travis (1974), whose matrices these are; checked in
 ``tools/`` against Natraj et al. (2009), Kokhanovsky et al. (2010) and
 Chowdhary et al.'s (2020) testbed.
 
+For fields E(t) = Re[(E1 e1 + E2 e2) exp(-i omega t)] the Stokes
+vector is (|E1|^2 + |E2|^2, |E1|^2 - |E2|^2, 2 Re(E1 E2*),
+2 Im(E1 E2*)): V > 0 turns the field anticlockwise seen looking along d,
+which Mishchenko, Travis and Lacis (2002) call left-handed. Fresnel's
+matrices and the Mie F34 = Im(S2 S1*) (Wiscombe's amplitudes, m = n -
+ik) follow this definition; the book's U has the opposite sign, so its
+Z34 is -F34 (DECISIONS.md sections 184 and 185).
+
 :class:`ScatteringMatrix` is public: the particles' matrix, which no water
 type fixes, as ratios to its (1,1) element at stated angles. The rest is
 the engine's.
@@ -37,7 +45,10 @@ class ScatteringMatrix:
     F12, F22, F33, F34 and F44 over F11. For spheres F22 = F11 and F44 =
     F33. Q is referred to the scattering plane, Q = I_par - I_perp, so
     F12 / F11 is negative where scattered light is polarised across the
-    plane, as for Rayleigh scattering at 90 degrees.
+    plane, as for Rayleigh scattering at 90 degrees. U and V are as in
+    the module's docstring (V > 0 anticlockwise seen looking along the
+    direction of travel); F34 has the sign of the package's Mie
+    functions, the negative of the book of Mishchenko et al. (2002).
 
     ``source`` says where the values come from; it is required, because
     the package fixes no matrix (Petzold measured no polarisation).

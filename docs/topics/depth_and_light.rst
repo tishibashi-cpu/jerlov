@@ -154,7 +154,11 @@ whole water's and so counts pure water's polarisation twice where water is
 much of the scattering. The result adds Q, U and V in the radiance's cells
 and Q and U of ``lu``. In the waters it was checked on, the scalar equation
 misses the radiance straight up by up to 7 percent (DECISIONS.md section
-149).
+149). V is 2 Im(E1 E2*) for fields with the time factor exp(-i omega t):
+positive when the field turns anticlockwise seen looking along the
+direction of travel (left-handed in Mishchenko, Travis and Lacis's 2002
+words); Fresnel's matrices and the Mie F34 follow it, and the book's F34
+has the opposite sign because its U does (DECISIONS.md section 185).
 
 Since 1.41.0, :func:`~jerlov.monte_carlo_layered_light_field` takes water
 in layers: a list of :class:`~jerlov.WaterLayer`, each with the depth of

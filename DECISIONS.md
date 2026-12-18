@@ -14318,3 +14318,101 @@ spheroids). A T matrix with random elements, made reciprocal by Eq.
    2.3e-16 of F11, as for the IITM. No criterion; the differences are
    larger than ADDA's 7.5e-4 in C_ext (section 181), as expected of a
    quantity resolved in angle.
+
+## 184. The sign of F34 and the handedness of Stokes V (1.43.8): the plan
+
+The first of the remaining items of non-spherical scattering in
+NEXT_STEPS.md, taken up on 2026-12-18 at the user's request ("おすすめの
+順番で次に進めてください"): section 170 left open which sign of F34 the
+package's Stokes V needs, since the book's b2 for spheres is the
+negative of the package's Mie F34 = Im(S2 S1*) and neither measured
+matrix in the package has an F34. No value is expected to change; if
+the package's conventions are found inconsistent, the fix is planned
+in a later section.
+
+### The argument, to be checked
+
+- The package never states V's handedness, but its Fresnel matrix
+  (`polarisation.reflect`) fixes it: for a Jones matrix diag(r_p, r_s)
+  in the basis (e1, e2 = d x e1), U' = Re(c) U - Im(c) V and V' = Im(c)
+  U + Re(c) V with c = r_p r_s*, which is the Jones calculus exactly
+  when U = 2 Re(E1 E2*) and V = 2 Im(E1 E2*). Its coefficients are
+  those of fields exp(-i omega t): beyond the critical angle cos_t is
+  the root with a positive imaginary part, which decays only with that
+  time factor. With E(t) = Re[(E1 e1 + E2 e2) exp(-i omega t)], V > 0
+  turns the field anticlockwise as seen looking along d: left-handed in
+  the book's words (Mishchenko, Travis and Lacis 2002, Eqs. 1.54 and
+  1.92 and the paragraph after them).
+- `rotate` and U = I(+45) - I(-45) (+45 from e1 towards e2) agree with
+  U = 2 Re(E1 E2*).
+- The package's Mie amplitudes S1, S2 are Wiscombe's, m = n - ik, whose
+  time factor is exp(+i omega t): in the convention above they are the
+  complex conjugates. For a sphere (Jones diag(S2*, S1*)) the same
+  calculus then gives F33 = Re(S2 S1*) and F34 = Im(S2 S1*), what
+  `jerlov._mie` and `tools/mie.py` compute.
+- The book's U is -2 Re(E_theta E_phi*) and its V is 2 Im(E_theta
+  E_phi*) (Eq. 1.54), with theta-hat and phi-hat the package's e1 and
+  e2: its U is the package's with the sign changed, so its Z34 is the
+  package's F34 with the sign changed. That, not only the time factor
+  as section 170 said, is why b2 = -F34.
+
+### Checks, set now
+
+1. **The calculus:** for random complex fields and Jones matrices,
+   `reflect` with (r_p, r_s), and `apply_ratios` with the package's
+   Mie ratios from S1 and S2 (spheres of x = 0.5, 5 and 20, m = 1.05,
+   1.33 + 0.01i and 1.5 + 0.1i, every 5 degrees), give the Stokes
+   vector (|E1|^2 + |E2|^2, |E1|^2 - |E2|^2, 2 Re(E1 E2*), 2 Im(E1 E2*))
+   of the transformed fields (Jones diag(r_p, r_s) and diag(S2*, S1*)),
+   within 1e-12 of I.
+2. **The rotation:** `rotate` turns that Stokes vector as turning the
+   fields' axes does, within 1e-12.
+3. **The handedness:** for V > 0 the real field E(t) turns anticlockwise
+   seen looking along d (the sign of (E(t) x E(t + dt)) . d is
+   positive), and the book's definitions (Eq. 1.54) give its V the same
+   value and its U the opposite.
+4. **The book's spheres:** `tools/tmatrix.py`'s check 4 of section 170
+   (b2 = -F34 against Table 5.2) is then the book's U convention, and is
+   kept.
+
+The package's module docstring and `ScatteringMatrix` then state V's
+definition and handedness.
+
+## 185. The sign of F34 and the handedness of Stokes V (1.43.8): the result
+
+**The package is consistent; no value changes.** The checks of section
+184 are in `tests/test_stokes_convention.py`.
+
+1. **The calculus: met, within 1e-12.** `reflect` with Fresnel's
+   coefficients from water (1.34) into air at 40 angles, half of them
+   beyond the critical angle, and `apply_ratios` with the package's Mie
+   ratios (`jerlov._mie.sphere` and `mueller`) for spheres of x = 0.5, 5
+   and 20 and m = 1.05, 1.33 + 0.01i and 1.5 + 0.1i every 5 degrees,
+   give, for random fields, the Stokes vector (|E1|^2 + |E2|^2,
+   |E1|^2 - |E2|^2, 2 Re(E1 E2*), 2 Im(E1 E2*)) of the fields after the
+   Jones matrices diag(r_p, r_s) and diag(S2*, S1*). Beyond the critical
+   angle the package's cos_t has a positive imaginary part, the decaying
+   root for exp(-i omega t). Wiscombe's amplitudes (m = n - ik) are those
+   of exp(+i omega t), so their conjugates are the amplitudes of
+   exp(-i omega t); section 170's check 4 (the book's b2 = -Im(S2 S1*),
+   the book's fields being exp(-i omega t)) shows the same.
+2. **The rotation: met, within 1e-12.** `rotate` gives the Stokes vector
+   of the same fields on axes turned by chi from e1 towards e2.
+3. **The handedness: met.** For V > 0 the real field turns about -d,
+   anticlockwise seen looking along d, which the book calls left-handed
+   (Mishchenko, Travis and Lacis 2002, Eq. 1.92 and the paragraph after
+   it: "the polarization is left-handed if V is positive"); the book's
+   Eq. (1.54), with theta-hat = e1 and phi-hat = e2 (both frames
+   right-handed), gives the same V and the opposite U.
+4. **The book's spheres:** b2 = -F34 (section 170, check 4) is the
+   book's U = -2 Re(E_theta E_phi*): a matrix element that couples U and
+   V changes sign with U. Section 170 put it down to the time factor and
+   the sign of the imaginary index alone. Both enter: the book's Z34 is
+   Im(S2 S1*) of exp(-i omega t) amplitudes, which is -Im(S2 S1*) of
+   Wiscombe's; and the package's F34 is -Z34 because of U, so Im(S2 S1*)
+   of Wiscombe's, what the package computes.
+
+The module docstring of `jerlov.polarisation`, `ScatteringMatrix` and
+the guide (docs/topics/depth_and_light.rst) now state V's definition and
+handedness. Hansen and Travis (1974), whose matrices the package cites,
+were not read for this; their V is not relied on.
