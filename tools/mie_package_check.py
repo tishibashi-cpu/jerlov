@@ -134,14 +134,17 @@ def _mie_4():
     return package_mie.mie_junge(pu.WAVELENGTH, **MIE_4)
 
 
-def case(w: int, sun: float) -> list[dict]:
-    mie = _mie_4()
+def case(w: int, sun: float, particles=None) -> list[dict]:
+    """Check 4 for one water and sun; ``particles`` another
+    MieScattering-like result (a SpheroidScattering, DECISIONS.md section
+    188's check 5) in place of the Mie one."""
+    mie = _mie_4() if particles is None else particles
     m = mie.matrix
     table = tuple(np.asarray(x, dtype=float) for x in
                   (m.angles_deg, m.f12, m.f22, m.f33, m.f34, m.f44))
     name, a, b = pu.WATERS[w]
     layers = [(0.0, a, b, mie, table)]
-    base = SEED * 1000 + 100 * w + int(sun)
+    base = (SEED if particles is None else 188) * 1000 + 100 * w + int(sun)
     out = {}
     for polarised in (True, False):
         runs = np.array([pu.run(None, None, sun, base + 1000 * k + (
