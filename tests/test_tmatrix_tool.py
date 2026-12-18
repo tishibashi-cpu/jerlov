@@ -660,3 +660,43 @@ def test_section_182_checks_as_recorded():
     worst = max(float(r["max_rel_element"]) for r in num)
     assert worst <= 1e-8
     assert f"{worst:.1e}".replace("e-0", "e-") in s
+
+
+# -- section 186: the default n~_max ---------------------------------------------
+
+def _section187():
+    text = (ROOT / "DECISIONS.md").read_text()
+    return " ".join(text.split("## 187. ")[1].split("\n## ")[0].split())
+
+
+def test_default_averages_every_order_and_equals_mie_for_a_sphere(tm):
+    """Check 2: particle without nmax uses every order up to n_max, and a
+    sphere then gives tools/mie.py's matrix; ntilde="book" takes
+    converge's n~_max."""
+    sys.path.insert(0, str(TOOLS))
+    import mie
+    nm, nt, _ = tm.converge(1.000001, 4.0, 1.05 + 0j)
+    p = tm.particle(1.000001, 4.0, 1.05 + 0j)
+    assert p["nt"] == p["nmax"] == nm
+    assert tm.particle(1.000001, 4.0, 1.05 + 0j, ntilde="book")["nt"] == nt < nm
+    with pytest.raises(ValueError):
+        tm.particle(1.000001, 4.0, 1.05 + 0j, nmax=nm, ng=2 * nm, ntilde="book")
+    ang = np.arange(0.0, 181.0, 10.0)
+    f = tm.scattering_matrix_elements(tm.expansion(p["d"], p["csca"], p["nt"]), ang)
+    s = mie.sphere(4.0, complex(1.05, 0.0), np.cos(np.radians(ang)))
+    r = mie.mueller(s["s1"], s["s2"])
+    shape = f["f11"] / f["f11"][0] - r["f11"] / r["f11"][0]
+    assert np.max(np.abs(shape)) <= 1e-6
+    for k, sign in (("f12", 1), ("f33", 1), ("f34", -1)):
+        assert np.max(np.abs(f[k] / f["f11"] - sign * r[k] / r["f11"])) <= 1e-6
+
+
+def test_section_186_checks_as_recorded():
+    s = _section187()
+    rows = _rows("ntilde.csv")
+    assert len(rows) == 12
+    worst = max(float(r["all_orders_vs_larger"]) for r in rows)
+    assert worst <= 1e-4
+    assert f"{worst:.1e}".replace("e-0", "e-") in s
+    book = max(float(r["book_vs_larger"]) for r in rows)
+    assert f"{book:.1e}".replace("e-0", "e-") in s

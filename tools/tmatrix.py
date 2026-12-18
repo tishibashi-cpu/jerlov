@@ -692,10 +692,16 @@ def particle(eps, x_eq, mr, equal="surface", ddelt=1e-3, ndgs=2,
              precision="double"):
     """One particle in random orientation: C_ext, C_sca (k1 = 1), the D
     sums, and the orders used. With nmax and ng given, no convergence
-    procedure is run (ntilde defaults to nmax)."""
+    procedure is run. The averaging uses every order up to n_max unless
+    ntilde says otherwise: an order, or "book" (with nmax not given) for
+    the n~_max of Eq. (5.269), which leaves the matrix off by up to 4
+    percent of F11 at some angles (DECISIONS.md section 186)."""
     if nmax is None:
-        nmax, nt, ng = converge(eps, x_eq, mr, ddelt, ndgs, equal,
-                                method=method, precision=precision)
+        nmax, nt_book, ng = converge(eps, x_eq, mr, ddelt, ndgs, equal,
+                                     method=method, precision=precision)
+        nt = nt_book if ntilde == "book" else (ntilde or nmax)
+    elif ntilde == "book":
+        raise ValueError('ntilde="book" needs the convergence procedure (nmax=None)')
     else:
         nt = ntilde or nmax
     blocks = t_matrix(eps, x_eq, mr, nmax, ng, equal, method=method, precision=precision)
@@ -733,13 +739,15 @@ def power_law_limits(reff: float, veff: float) -> tuple[float, float]:
 
 
 def ensemble(eps, radii, weights, wavelength, mr, equal="surface",
-             ddelt=1e-3, ndgs=2, orders=None, log=None, all_orders=False,
+             ddelt=1e-3, ndgs=2, orders=None, log=None, all_orders=True,
              method="classic", precision="double"):
     """Sum over particles of equivalent-sphere radii with number weights
     (Eqs. 5.272 to 5.275): C_ext and C_sca per particle (the weights
     normalised to sum to one; units of the wavelength squared), the
     albedo, the mean cosine and the expansion coefficients. orders, if
-    given, is a list of (nmax, ng, ntilde) per radius."""
+    given, is a list of (nmax, ng, ntilde) per radius; otherwise every
+    order up to n_max is averaged, or with all_orders=False the n~_max of
+    Eq. (5.269) (DECISIONS.md section 186)."""
     k1 = 2 * math.pi / wavelength
     w = np.asarray(weights, dtype=float)
     w = w / w.sum()
@@ -752,7 +760,7 @@ def ensemble(eps, radii, weights, wavelength, mr, equal="surface",
                                  method=method, precision=precision)
             o = (nm, ng, nm)
         else:
-            o = (None, None, None)
+            o = (None, None, "book")
         p = particle(eps, k1 * r, mr, equal, ddelt, ndgs, *o,
                      method=method, precision=precision)
         parts.append(p)
@@ -4362,6 +4370,51 @@ def check_mm96_adda(adda, T, nmax, path_out, dpl=40, log=print):
     for r in rows:
         log(r)
     _write(path_out, rows)
+    return rows
+
+
+# -- the checks of section 186 -------------------------------------------------
+
+NTILDE_CASES = tuple((mr, eps, x) for mr in (1.05 + 0j, 1.2 + 0j, 1.5 + 0.01j)
+                     for eps in (0.5, 2.0) for x in (2.0, 8.0))
+
+
+def check_ntilde(path_out, log=print, extra=6):
+    """Section 186: for each case, the book's n~_max (Eq. 5.269, from
+    converge) against all orders (n~_max = n_max), and both against all
+    orders of a larger T matrix (n_max + extra, 2 extra more Gauss points):
+    the largest difference of the six elements over F11 at the same angle,
+    every degree, and the time of the averaging."""
+    import time
+    ang = np.arange(0.0, 180.5, 1.0)
+
+    def elements(p):
+        c = expansion(p["d"], p["csca"], p["nt"])
+        return scattering_matrix_elements(c, ang)
+
+    def rel(a, b):
+        return max(float(np.max(np.abs(a[k] - b[k]) / b["f11"])) for k in a)
+
+    rows = []
+    for mr, eps, x in NTILDE_CASES:
+        nm, nt, ng = converge(eps, x, mr)
+        t0 = time.perf_counter()
+        book = particle(eps, x, mr, nmax=nm, ng=ng, ntilde=nt)
+        t1 = time.perf_counter()
+        full = particle(eps, x, mr, nmax=nm, ng=ng, ntilde=nm)
+        t2 = time.perf_counter()
+        big = particle(eps, x, mr, nmax=nm + extra, ng=ng + 2 * extra,
+                       ntilde=nm + extra)
+        fb, ff, fg = elements(book), elements(full), elements(big)
+        row = {"m": f"{mr.real:g}{mr.imag:+g}i", "eps": eps, "x": x, "nmax": nm,
+               "ntilde_book": nt, "ng": ng,
+               "book_vs_larger": f"{rel(fb, fg):.3e}",
+               "all_orders_vs_larger": f"{rel(ff, fg):.3e}",
+               "rel_csca_book": f"{book['csca'] / full['csca'] - 1:.3e}",
+               "seconds_book": f"{t1 - t0:.2f}", "seconds_all": f"{t2 - t1:.2f}"}
+        rows.append(row)
+        log(row)
+        _write(path_out, rows)
     return rows
 
 

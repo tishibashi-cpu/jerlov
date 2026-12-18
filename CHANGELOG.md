@@ -4,6 +4,19 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.43.9 — 2026-12-18
+
+The T-matrix tool averages every order by default (DECISIONS.md
+sections 186 and 187). Tools only; no shipped value changed.
+
+**Changed, in tools.** `particle` and `ensemble` in `tools/tmatrix.py`
+average over every order up to n_max unless asked for the book's
+n~_max (Eq. 5.269; `ntilde="book"`, `all_orders=False`). In twelve
+spheroids the book's n~_max left the scattering matrix off by up to 4
+percent of F11 at single angles (where F11 is small, backwards); every
+order is within 8.8e-5 of a larger T matrix, and a sphere equals
+Lorenz-Mie within 1e-10.
+
 ## 1.43.8 — 2026-12-18
 
 The sign of F34 and the handedness of Stokes V settled (DECISIONS.md
