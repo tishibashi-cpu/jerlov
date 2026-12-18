@@ -4,6 +4,29 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.44.0 — 2026-12-18
+
+Spheroids in the package (DECISIONS.md sections 188 and 189).
+
+**Added.** `spheroid_junge`, `spheroid_lognormal` and
+`SpheroidScattering`: randomly oriented spheroids of one aspect ratio
+with Junge's law or a log-normal law of equal-volume radii, by the
+cancellation-free T-matrix method, returned as `MieScattering` is
+(cross sections, albedo, asymmetry factor, backscatter ratio, phase
+function, scattering matrix with F22 and F44 of their own), for the
+Monte Carlo functions as their phase function and matrix. Every
+argument is required. Only the range the checks covered is accepted:
+a / b from 0.5 to 3, the relative index's real part from 1.01 to 1.53
+and imaginary part to 0.01, and size parameters to 30 (about 2
+micrometres of radius at 550 nm in water); beyond it the call is
+refused with the largest radius allowed.
+
+**Checks.** The package's T matrix equals the tool's bit for bit; a
+sphere gives Mie theory within 1.4e-6; the size quadrature is within
+2.2e-5 of one with twice the nodes; in the Monte Carlo, 48 of 48
+polarised values and 16 of 16 scalar ones agree with an independent
+implementation.
+
 ## 1.43.9 — 2026-12-18
 
 The T-matrix tool averages every order by default (DECISIONS.md

@@ -92,3 +92,72 @@ def test_check_6_lognormal_refuses(change, error):
               refractive_index=1.05, medium_refractive_index=1.34)
     with pytest.raises(error):
         jerlov.spheroid_lognormal(550.0, **dict(kw, **change))
+
+
+# -- checks 1 to 5, as recorded ------------------------------------------------
+
+import csv  # noqa: E402
+import math  # noqa: E402
+import pathlib  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DATA = ROOT / "examples" / "data" / "spheroid"
+
+
+def _rows(name):
+    with open(DATA / name, newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def _section():
+    text = (ROOT / "DECISIONS.md").read_text()
+    return " ".join(text.split("## 189. ")[1].split("\n## ")[0].split())
+
+
+def _e(v):
+    return f"{v:.1e}".replace("e-0", "e-")
+
+
+def test_checks_as_recorded():
+    s = _section()
+    rows = _rows("private.csv")
+    assert len(rows) == 10
+    assert all(r["same_orders_as_tool"] == "True" for r in rows)
+    assert all(float(r[k]) == 0.0 for r in rows
+               for k in ("t_rel", "cext_rel", "csca_rel", "coef_abs"))
+    rows = _rows("spheres.csv")
+    assert len(rows) == 4
+    worst = max(float(r[k]) for r in rows for k in ("phase", "matrix"))
+    assert worst <= 1e-5 and _e(worst) in s
+    rows = _rows("weak.csv")
+    assert len(rows) == 8
+    worst = max(abs(float(r["cext_minus_csca_rel"])) for r in rows)
+    assert worst <= 1e-6 and _e(worst) in s
+    classic = [float(r["classic_coef_abs"]) for r in rows
+               if not r["classic_coef_abs"].startswith("not")]
+    assert max(classic) <= 1e-6 and _e(max(classic)) in s
+    rows = _rows("quadrature.csv")
+    assert len(rows) == 8
+    cross = max(abs(float(r[k])) for r in rows for k in ("cext", "csca", "g"))
+    assert cross <= 1e-4 and _e(cross) in s
+    shape = max(float(r[k]) for r in rows for k in ("phase", "matrix"))
+    assert shape <= 1e-3 and _e(shape) in s
+    rows = _rows("table.csv")
+    assert len(rows) == 4
+    assert max(abs(float(r["cumulative_180_minus_1"])) for r in rows) <= 1e-12
+    worst = max(abs(float(r["mean_cosine_minus_g"])) for r in rows)
+    assert worst <= 1e-3 and _e(worst) in s
+    rows = _rows("package_layers.csv")
+    assert len(rows) == 16
+    vector, scalar = [], []
+    for r in rows:
+        for q in "IQU":
+            t, x = float(r[q]), float(r["pkg_" + q])
+            se = math.hypot(float(r[q + "_se"]), float(r["pkg_" + q + "_se"]))
+            vector.append(abs(x - t) <= 3 * se + 1e-4 * abs(t))
+        t, x = float(r["scalar_I"]), float(r["pkg_scalar"])
+        se = math.hypot(float(r["scalar_I_se"]), float(r["pkg_scalar_se"]))
+        scalar.append(abs(x - t) <= 3 * se + 1e-4 * abs(t))
+    assert sum(vector) >= 0.95 * 48 and sum(scalar) >= 0.95 * 16
+    assert f"{sum(vector)} of the 48 values" in s
+    assert f"{sum(scalar)} of the 16" in s

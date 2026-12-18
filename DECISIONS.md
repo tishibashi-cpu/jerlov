@@ -14556,3 +14556,69 @@ check 3.
 6. **The inputs:** each argument missing, of the wrong type or out of
    range is refused with its name; a distribution beyond x_v = 30 is
    refused with the largest radius allowed.
+
+## 189. Spheroids in the package (1.44.0): the result
+
+`spheroid_junge`, `spheroid_lognormal` and `SpheroidScattering` are in
+`jerlov/spheroid.py`, the T-matrix code moved from `tools/tmatrix.py`
+into `jerlov/_tmatrix.py` (only the cancellation-free EBCM, its
+convergence procedure, the orientation average and the expansion, in
+double precision: the double-double branch and the classic EBCM left
+out, lines wrapped to the package's length, nothing else changed). A
+`SpheroidScattering` is a subclass of `MieScattering`, so the Monte Carlo
+functions take it unchanged; their `inputs` name it "spheroids a/b ...".
+The checks run with `python tools/spheroid_package.py OUT_DIR` (1 to 4)
+and `tools/spheroid_mc.py` (5); check 6 is in `tests/test_spheroid.py`.
+
+**The size quadrature: 32 nodes per factor e** (at least 16). The first
+choice, 16, failed check 2a: a / b = 1 with m = 1.2 + 0.005i (Junge,
+slope 4, 0.05 to 1 um at 550 nm) differed from `mie_junge` by 2.7e-4 in
+the phase function; with 32 nodes it is 1.4e-6, with 64 8.5e-10, and the
+convergence tolerance of each particle (1e-4 against 1e-6) changed
+nothing, so the size quadrature was the cause. Checks 2a, 3 and 5 were
+run again with 32.
+
+**Check 3's log-normal law changed:** section 188 named r_mode 0.3 um and
+sigma 0.4, whose sum over r_mode exp(6 sigma) reaches x_v 50 at 550 nm,
+beyond the range; r_mode 0.2 um and sigma 0.3 (x_v at most 18.5) took
+its place. Junge's law there runs to 1.5 um (x_v 23).
+
+1. **The private T matrix: met, exactly** (`private.csv`). On the ten
+   cases of section 170's grid (a/b 0.5 to 3, x_v 10 to 30, m 1.05 to
+   1.53 + 0.008i), the package's convergence procedure chooses the
+   tool's orders, and the T matrix, the cross sections and the expansion
+   coefficients equal the tool's stable EBCM bit for bit.
+2. **Spheres and weak refraction: met.** a / b = 1 gives `mie_junge`'s
+   and `mie_lognormal`'s phase function and matrix within 1.4e-6 of F11
+   and the cross sections within 3.8e-9 relative (`spheres.csv`; Junge
+   0.05 to 1 um and the log-normal of check 3, m 1.05 and 1.2 + 0.005i).
+   At m = 1.01 and 1.03, a / b 0.5 and 3, x_v 5 and 30 every particle
+   converges, C_ext = C_sca within 1.4e-13 relative, and where the
+   classic EBCM converges (x_v 5) the two agree within 6.2e-7 in the
+   expansion coefficients; at x_v 30 the classic EBCM does not converge
+   (`weak.csv`).
+3. **The size quadrature: met** (`quadrature.csv`). Against twice as many
+   nodes, for Junge (slope 4, 0.05 to 1.5 um) and the log-normal (r_mode
+   0.2 um, sigma 0.3) at 550 nm, a / b 0.5 and 2, m 1.05 and 1.2 +
+   0.005i: the cross sections and the asymmetry factor within 3.5e-7
+   relative, the backscatter ratio within 6.0e-7, the phase function and
+   the matrix within 2.2e-5 of F11 above 0.1 degree. The laws take 109
+   and 116 nodes.
+4. **The table: met** (`table.csv`): `cumulative(180)` is 1 exactly and
+   `mean_cosine()` is within 8.3e-6 of the asymmetry factor for Junge's
+   law of check 3 at a / b 0.5 and 2 and both indices.
+5. **In the Monte Carlo: met, 48 of the 48 values and 16 of the 16**
+   (`package_layers.csv`): spheroids of a / b 2, Junge slope 4 from 0.05
+   to 1.5 um, m = 1.05 + 0.0005i at 450 nm, in the clear and the turbid
+   water of `tools/polarised_underwater.py`, the sun at 30 and 60
+   degrees; lu's I, Q and U at 1, 2, 5 and 10 m within 3 SE (combined) +
+   1e-4 of that tool's own photons, and the scalar lu likewise.
+6. **The inputs: met** (`tests/test_spheroid.py`): every argument missing,
+   of the wrong type or out of range is refused with its name, and a
+   distribution beyond x_v 30 with the largest radius allowed (1.96 um at
+   550 nm in water of index 1.34).
+
+**Cost** (one thread here): the law of the tests (Junge to 0.4 um, x_v
+6) takes 8 s, Junge to 1.5 um (x_v 23) 91 s; one particle of x_v 30
+takes 9 to 21 s (section 188), so a law reaching x_v 30 takes some
+minutes.
