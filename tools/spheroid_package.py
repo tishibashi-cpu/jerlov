@@ -217,3 +217,39 @@ if __name__ == "__main__":
     check_weak(out / "weak.csv")
     check_quadrature(out / "quadrature.csv")
     check_table(out / "table.csv")
+
+
+# -- section 191: beyond x_v 30 for soft particles ------------------------------
+
+SOFT_CASES = tuple((1.05 + 0j, eps, x) for eps in (0.5, 2.0, 3.0)
+                   for x in (40.0, 50.0, 60.0)) + tuple(
+    (m, eps, 60.0) for m in (1.05 + 0.005j, 1.01 + 0j) for eps in (0.5, 2.0, 3.0))
+
+
+def check_soft(path_out, cases=SOFT_CASES, log=print):
+    """Check B of section 191: the package's particle (its own orders)
+    against the tool's stable EBCM in double-double at those orders."""
+    import time
+    rows = []
+    for m, eps, x in cases:
+        t0 = time.perf_counter()
+        nmax, _, ng = _tmatrix.converge(eps, x, m, ddelt=spheroid._DDELT,
+                                        equal="volume")
+        ce, cs, d, _ = spheroid._particle(eps, x, m)
+        t1 = time.perf_counter()
+        p = tm.particle(eps, x, m, equal="volume", nmax=nmax, ng=ng, ntilde=nmax,
+                        method="stable", precision="double-double")
+        t2 = time.perf_counter()
+        c1 = _tmatrix.expansion(d, cs, nmax)
+        c2 = tm.expansion(p["d"], p["csca"], nmax)
+        dc = max(float(np.max(np.abs(c1[k] - c2[k]))) for k in c1)
+        row = {"m": _cm(m), "eps": eps, "x": x, "nmax": nmax, "ng": ng,
+               "rel_cext": f"{ce / p['cext'] - 1:.3e}",
+               "rel_csca": f"{cs / p['csca'] - 1:.3e}",
+               "coef_abs": f"{dc:.3e}",
+               "seconds_package": f"{t1 - t0:.0f}",
+               "seconds_double_double": f"{t2 - t1:.0f}"}
+        rows.append(row)
+        log(row)
+        _write(path_out, rows)
+    return rows
