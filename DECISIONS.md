@@ -14663,3 +14663,33 @@ coefficients within 1e-6 of alpha_1 at order 0. The new limit is the
 largest x_v at which every case of the grid passes, and the time a
 particle takes there is reported; if no larger x_v passes for every
 case, the limit stays at 30 and the grid is reported.
+
+## 191. The wider spheroids: where double precision stops, and the size limit by index (1.45.0)
+
+**What section 190's grid found.** In double precision the package's
+convergence procedure settles at x_v 40, 50 and 60 for m = 1.05 at a/b
+0.5, 2 and 3 (n_max 66 to 125, 25 s to 524 s a particle here), but for
+m = 1.2 + 0.005i only at a/b 2 and x_v 40, and for m = 1.53 + 0.008i at
+none tried (a/b 0.5 at x_v 40 and 50; the last cases were stopped once
+the pattern was plain). Where it fails, C1 and C2 of the m = 0 block
+wander by about 1e-3 between successive n_max and then blow up (for a/b
+0.5, x_v 40, m 1.2 + 0.005i, from n_max 105): rounding, with |m| times
+the circumscribed size parameter near 76 and above. Section 190's rule,
+one limit for every case, therefore keeps x_v 30.
+
+**Changed, at the user's choice on 2026-12-18** ("おすすめで進めてください",
+to the recommendation put to them): the limit depends on the index.
+Particles with a real index of at most 1.05 and an imaginary index of
+at most 0.005, the soft particles most marine particles are, may reach
+x_v 60 (about 3.9 um of radius at 550 nm in water), if they pass the
+check below; the rest keep x_v 30. The cost was stated with it: a
+particle of x_v 60 takes 2 to 9 minutes here, a law reaching it one to
+three hours.
+
+**The check (B), set now:** at the package's own orders, the package's
+particle against the tool's stable EBCM in double-double (section 175):
+m = 1.05 at a/b 0.5, 2 and 3 and x_v 40, 50 and 60, and at x_v 60 also m
+= 1.05 + 0.005i and m = 1.01; C_ext and C_sca within 1e-6 relative and
+the expansion coefficients within 1e-6 of alpha_1 at order 0 (which is
+1). If any case fails, the limit for these particles is the largest x_v
+at which every case passes.
