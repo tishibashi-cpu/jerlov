@@ -122,7 +122,8 @@ def _inverse_cdf(angles_deg, vsf):
 
 #: The particles' phase functions the Monte Carlo functions take: a
 #: Petzold station (water and particles), a Fournier-Forand, or a Mie
-#: result (the particles' alone; DECISIONS.md section 169).
+#: result (the particles' alone; DECISIONS.md section 169), a spheroids'
+#: result among them (a subclass, section 189).
 _PHASES = (ScatteringFunction, FournierForand, MieScattering)
 
 
@@ -131,6 +132,9 @@ def _phase_name(p):
     if isinstance(p, ScatteringFunction):
         return p.station
     if isinstance(p, MieScattering):
+        if "aspect_ratio" in p.inputs:         # a SpheroidScattering
+            return (f"spheroids a/b {p.inputs['aspect_ratio']:g}, "
+                    f"{p.inputs['law']}")
         return f"Mie, {p.inputs['law']}"
     return (f"Fournier-Forand, n = {p.refractive_index:g}, mu = "
             f"{p.junge_slope:g}")
@@ -1345,7 +1349,9 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
         vsf less :func:`pure_water_vsf` at its own wavelength is taken as
         the particles'; or a :class:`FournierForand` or a
         :class:`MieScattering` (from :func:`mie_junge` or
-        :func:`mie_lognormal`), the particles' alone.
+        :func:`mie_lognormal`, or a :class:`SpheroidScattering` from
+        :func:`spheroid_junge` or :func:`spheroid_lognormal`), the
+        particles' alone.
     station_salinity_psu:
         For a Petzold station only: the salinity of the pure sea water
         taken out of its vsf, which is the station's water, not

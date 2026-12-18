@@ -222,6 +222,18 @@ there are. One sphere follows Wiscombe (1979) and was checked against
 his printed results and the radiative transfer code OSOAA (DECISIONS.md
 sections 167 and 169).
 
+Since 1.44.0 the particles can also be spheroids of one aspect ratio in
+random orientation: :func:`~jerlov.spheroid_junge` and
+:func:`~jerlov.spheroid_lognormal` take the same arguments and the aspect
+ratio a / b (a normal to the axis of symmetry), and return a
+:class:`~jerlov.SpheroidScattering`, which the Monte Carlo functions take
+as they take a :class:`~jerlov.MieScattering`. They are refused beyond
+the range their checks covered: a / b from 0.5 to 3, the real part of the
+relative index from 1.01 to 1.53 and its imaginary part to 0.01, and
+equal-volume radii to a size parameter of 30 (about 2 micrometres at
+550 nm in water). A call takes seconds to minutes (DECISIONS.md sections
+188 and 189).
+
 Under a wavy surface the light flickers. Two field studies that give it only
 in figures are shipped as values read off those figures, each with its
 conditions and the precision of the reading:

@@ -287,6 +287,11 @@ For other software
      - :func:`~jerlov.mie_junge`, :func:`~jerlov.mie_lognormal`,
        returning a :class:`~jerlov.MieScattering`
      - Wiscombe (1979)
+   * - The same for spheroids of one aspect ratio in random
+       orientation, equal-volume radii to a size parameter of 30
+     - :func:`~jerlov.spheroid_junge`, :func:`~jerlov.spheroid_lognormal`,
+       returning a :class:`~jerlov.SpheroidScattering`
+     - Somerville et al. (2013); Mishchenko et al. (2002)
    * - A Henyey-Greenstein g, for a measured water or for particles
        of a backscatter ratio you choose
      - :func:`~jerlov.henyey_greenstein_fit`, from a Petzold station or
