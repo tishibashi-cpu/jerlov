@@ -14622,3 +14622,44 @@ its place. Junge's law there runs to 1.5 um (x_v 23).
 6) takes 8 s, Junge to 1.5 um (x_v 23) 91 s; one particle of x_v 30
 takes 9 to 21 s (section 188), so a law reaching x_v 30 takes some
 minutes.
+
+## 190. Spheroids in the package, wider (1.45.0): the plan
+
+Asked on 2026-12-18 which to take next, the range of the package's
+spheroids or sizes beyond x = 150, the user took the recommendation,
+the range ("範囲を広げる方に進めてください"). Two parts.
+
+### A mixture of shapes
+
+`spheroid_junge` and `spheroid_lognormal` take a sequence of aspect
+ratios with `aspect_weights`, the number fraction of each shape (the
+same size distribution for every shape), required with a sequence and
+refused with a single aspect ratio, and normalised to sum to one: a
+single shape's resonances show in its scattering, and studies that use
+spheroids for marine particles mix several. The mixture is the sum over
+shapes and sizes of each particle's D sums and cross sections weighted
+by its number (Eqs. 5.272 to 5.275, the shapes entering as sizes do).
+Each aspect ratio must lie in the range of section 188; `inputs` carry
+the ratios and weights, and the Monte Carlo functions name the shapes.
+
+Checks: (A1) a mixture of one shape equals the single shape bit for
+bit; (A2) a mixture of two equals the weighted sum of the two single
+results computed apart (cross sections, and the phase function and the
+matrix reconstructed from them by weighting with each one's C_sca)
+within 1e-12; (A3) the inputs: weights missing with a sequence, given
+with a single ratio, of another length, negative, all zero, or any ratio
+out of range, refused.
+
+### Larger sizes
+
+Section 188 stopped at x_v = 30, the edge of section 170's grid; the
+stable EBCM was checked beyond it only for m = 1.05 and a/b = 2 (x_v 60
+within 6.7e-8 of double-double, section 175). The size limit is raised
+only as far as a new grid shows: a/b 0.5, 2 and 3, m 1.05, 1.2 + 0.005i
+and 1.53 + 0.008i, x_v 40, 50 and 60, the package's particle (its own
+convergence) against the tool's stable EBCM in double-double at the same
+orders: C_ext and C_sca within 1e-6 relative and the expansion
+coefficients within 1e-6 of alpha_1 at order 0. The new limit is the
+largest x_v at which every case of the grid passes, and the time a
+particle takes there is reported; if no larger x_v passes for every
+case, the limit stays at 30 and the grid is reported.
