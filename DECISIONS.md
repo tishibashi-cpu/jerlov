@@ -14377,3 +14377,42 @@ in a later section.
 
 The package's module docstring and `ScatteringMatrix` then state V's
 definition and handedness.
+
+## 185. The sign of F34 and the handedness of Stokes V (1.43.8): the result
+
+**The package is consistent; no value changes.** The checks of section
+184 are in `tests/test_stokes_convention.py`.
+
+1. **The calculus: met, within 1e-12.** `reflect` with Fresnel's
+   coefficients from water (1.34) into air at 40 angles, half of them
+   beyond the critical angle, and `apply_ratios` with the package's Mie
+   ratios (`jerlov._mie.sphere` and `mueller`) for spheres of x = 0.5, 5
+   and 20 and m = 1.05, 1.33 + 0.01i and 1.5 + 0.1i every 5 degrees,
+   give, for random fields, the Stokes vector (|E1|^2 + |E2|^2,
+   |E1|^2 - |E2|^2, 2 Re(E1 E2*), 2 Im(E1 E2*)) of the fields after the
+   Jones matrices diag(r_p, r_s) and diag(S2*, S1*). Beyond the critical
+   angle the package's cos_t has a positive imaginary part, the decaying
+   root for exp(-i omega t). Wiscombe's amplitudes (m = n - ik) are those
+   of exp(+i omega t), so their conjugates are the amplitudes of
+   exp(-i omega t); section 170's check 4 (the book's b2 = -Im(S2 S1*),
+   the book's fields being exp(-i omega t)) shows the same.
+2. **The rotation: met, within 1e-12.** `rotate` gives the Stokes vector
+   of the same fields on axes turned by chi from e1 towards e2.
+3. **The handedness: met.** For V > 0 the real field turns about -d,
+   anticlockwise seen looking along d, which the book calls left-handed
+   (Mishchenko, Travis and Lacis 2002, Eq. 1.92 and the paragraph after
+   it: "the polarization is left-handed if V is positive"); the book's
+   Eq. (1.54), with theta-hat = e1 and phi-hat = e2 (both frames
+   right-handed), gives the same V and the opposite U.
+4. **The book's spheres:** b2 = -F34 (section 170, check 4) is the
+   book's U = -2 Re(E_theta E_phi*): a matrix element that couples U and
+   V changes sign with U. Section 170 put it down to the time factor and
+   the sign of the imaginary index alone. Both enter: the book's Z34 is
+   Im(S2 S1*) of exp(-i omega t) amplitudes, which is -Im(S2 S1*) of
+   Wiscombe's; and the package's F34 is -Z34 because of U, so Im(S2 S1*)
+   of Wiscombe's, what the package computes.
+
+The module docstring of `jerlov.polarisation`, `ScatteringMatrix` and
+the guide (docs/topics/depth_and_light.rst) now state V's definition and
+handedness. Hansen and Travis (1974), whose matrices the package cites,
+were not read for this; their V is not relied on.

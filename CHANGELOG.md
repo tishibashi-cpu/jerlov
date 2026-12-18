@@ -4,6 +4,19 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.43.8 — 2026-12-18
+
+The sign of F34 and the handedness of Stokes V settled (DECISIONS.md
+sections 184 and 185). Documentation and tests; no value changed.
+
+**Documented.** V is 2 Im(E1 E2*) for fields with the time factor
+exp(-i omega t), positive when the field turns anticlockwise seen
+looking along the direction of travel (left-handed in Mishchenko,
+Travis and Lacis 2002). Fresnel's matrices, the rotation of the
+reference axes and the Mie F34 = Im(S2 S1*) all follow it, which new
+tests check against the Jones calculus to 1e-12. The book's F34 has
+the opposite sign because its U does.
+
 ## 1.43.7 — 2026-12-11
 
 The scattering matrix in random orientation of a particle without an
