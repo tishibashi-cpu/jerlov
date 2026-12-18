@@ -102,6 +102,8 @@ import pathlib  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / "examples" / "data" / "spheroid"
+source_tree = pytest.mark.skipif(not (ROOT / "DECISIONS.md").exists(),
+                                 reason="not running from a source tree")
 
 
 def _rows(name):
@@ -118,6 +120,7 @@ def _e(v):
     return f"{v:.1e}".replace("e-0", "e-")
 
 
+@source_tree
 def test_checks_as_recorded():
     s = _section()
     rows = _rows("private.csv")
