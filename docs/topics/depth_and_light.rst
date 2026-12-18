@@ -232,7 +232,12 @@ the range their checks covered: a / b from 0.5 to 3, the real part of the
 relative index from 1.01 to 1.53 and its imaginary part to 0.01, and
 equal-volume radii to a size parameter of 30 (about 2 micrometres at
 550 nm in water). A call takes seconds to minutes (DECISIONS.md sections
-188 and 189).
+188 and 189). Since 1.45.0 a mixture of aspect ratios can be given with
+their number fractions (``aspect_weights``), and soft particles, a real
+part of at most 1.05 and an imaginary part of at most 0.005, may reach a
+size parameter of 40, about 2.6 micrometres
+(:func:`~jerlov.size_parameter_max`); beyond it double precision no
+longer holds the results to 1e-6 (DECISIONS.md sections 190 to 192).
 
 Under a wavy surface the light flickers. Two field studies that give it only
 in figures are shipped as values read off those figures, each with its

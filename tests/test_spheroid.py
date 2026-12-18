@@ -73,9 +73,16 @@ def test_check_6_junge_refuses(change, error):
 
 
 def test_check_6_beyond_the_size_range_names_the_radius():
+    hard = dict(KW, refractive_index=1.2 + 0.001j)
     with pytest.raises(ValueError, match=r"radius of 1\.96\d* um"):
-        jerlov.spheroid_junge(550.0, **dict(KW, r_max_um=2.5))
+        jerlov.spheroid_junge(550.0, **dict(hard, r_max_um=2.5))
+    with pytest.raises(ValueError, match=r"radius of 2\.61\d* um"):
+        jerlov.spheroid_junge(550.0, **dict(KW, r_max_um=3.0))
     with pytest.raises(ValueError, match="checked to 30"):
+        jerlov.spheroid_lognormal(
+            550.0, r_mode_um=0.5, sigma=0.3, aspect_ratio=2.0,
+            refractive_index=1.2, medium_refractive_index=1.34)
+    with pytest.raises(ValueError, match="soft particles.*checked to 40"):
         jerlov.spheroid_lognormal(
             550.0, r_mode_um=0.5, sigma=0.3, aspect_ratio=2.0,
             refractive_index=1.05, medium_refractive_index=1.34)
@@ -92,6 +99,70 @@ def test_check_6_lognormal_refuses(change, error):
               refractive_index=1.05, medium_refractive_index=1.34)
     with pytest.raises(error):
         jerlov.spheroid_lognormal(550.0, **dict(kw, **change))
+
+
+# -- section 190: a mixture of shapes -------------------------------------------
+
+MIX = dict(slope=4.0, r_min_um=0.05, r_max_um=0.4,
+           refractive_index=1.05 + 0.001j, medium_refractive_index=1.34)
+
+
+@pytest.fixture(scope="module")
+def shapes(small):
+    a = jerlov.spheroid_junge(550.0, aspect_ratio=0.5, **MIX)
+    mix = jerlov.spheroid_junge(550.0, aspect_ratio=[0.5, 2.0],
+                                aspect_weights=[1.0, 3.0], **MIX)
+    return a, small, mix
+
+
+def test_a1_a_mixture_of_one_shape_is_that_shape(small):
+    one = jerlov.spheroid_junge(550.0, aspect_ratio=[2.0],
+                                aspect_weights=[3.0], **MIX)
+    assert one.extinction_cross_section_um2 == \
+        small.extinction_cross_section_um2
+    assert (one.phase_values == small.phase_values).all()
+    for k in ("f12", "f22", "f33", "f34", "f44"):
+        assert (getattr(one.matrix, k) == getattr(small.matrix, k)).all()
+
+
+def test_a2_a_mixture_is_the_weighted_sum(shapes):
+    """Cross sections and g within 1e-12; the phase function and matrix
+    within 1e-8, each table being normalised by its own trapezoid."""
+    a, b, mix = shapes
+    f = (0.25, 0.75)
+    ce = f[0] * a.extinction_cross_section_um2 + \
+        f[1] * b.extinction_cross_section_um2
+    cs = f[0] * a.scattering_cross_section_um2 + \
+        f[1] * b.scattering_cross_section_um2
+    assert mix.extinction_cross_section_um2 == pytest.approx(ce, rel=1e-12)
+    assert mix.scattering_cross_section_um2 == pytest.approx(cs, rel=1e-12)
+    wa = f[0] * a.scattering_cross_section_um2 / cs
+    wb = f[1] * b.scattering_cross_section_um2 / cs
+    g = wa * a.asymmetry_factor + wb * b.asymmetry_factor
+    assert mix.asymmetry_factor == pytest.approx(g, abs=1e-12)
+    p = wa * a.phase_values + wb * b.phase_values
+    assert max(abs(mix.phase_values / p - 1)) <= 1e-8
+    for k in ("f12", "f22", "f33", "f34", "f44"):
+        r = (wa * a.phase_values * getattr(a.matrix, k)
+             + wb * b.phase_values * getattr(b.matrix, k)) / p
+        assert max(abs(getattr(mix.matrix, k) - r)) <= 1e-8
+    assert mix.inputs["shape"] == "a/b 0.5, 2 (fractions 0.25, 0.75)"
+    assert mix.inputs["aspect_weights"] == (0.25, 0.75)
+
+
+@pytest.mark.parametrize("change,error", [
+    (dict(aspect_ratio=[0.5, 2.0]), MissingQuantityError),
+    (dict(aspect_ratio=2.0, aspect_weights=[1.0]), ValueError),
+    (dict(aspect_ratio=[0.5, 2.0], aspect_weights=[1.0]), ValueError),
+    (dict(aspect_ratio=[0.5, 2.0], aspect_weights=[1.0, -1.0]), ValueError),
+    (dict(aspect_ratio=[0.5, 2.0], aspect_weights=[0.0, 0.0]), ValueError),
+    (dict(aspect_ratio=[0.5, 3.5], aspect_weights=[1.0, 1.0]), ValueError),
+    (dict(aspect_ratio=[], aspect_weights=[]), ValueError),
+    (dict(aspect_ratio=[0.5, 2.0], aspect_weights="1,1"), ValueError),
+])
+def test_a3_the_mixture_refuses(change, error):
+    with pytest.raises(error):
+        jerlov.spheroid_junge(550.0, **dict(MIX, **change))
 
 
 # -- checks 1 to 5, as recorded ------------------------------------------------
@@ -164,3 +235,46 @@ def test_checks_as_recorded():
     assert sum(vector) >= 0.95 * 48 and sum(scalar) >= 0.95 * 16
     assert f"{sum(vector)} of the 48 values" in s
     assert f"{sum(scalar)} of the 16" in s
+
+
+# -- section 192: the size limit by index ---------------------------------------
+
+@pytest.mark.parametrize("m,limit", [
+    (1.05, 40.0), (1.05 + 0.005j, 40.0), (1.01, 40.0), (1.0501, 30.0),
+    (1.05 + 0.0051j, 30.0), (1.2, 30.0), (1.53 + 0.01j, 30.0),
+])
+def test_the_size_limit_by_index(m, limit):
+    assert jerlov.size_parameter_max(m) == limit
+
+
+def _section_192():
+    text = (ROOT / "DECISIONS.md").read_text()
+    return " ".join(text.split("## 192. ")[1].split("\n## ")[0].split())
+
+
+@source_tree
+def test_check_b_as_recorded():
+    s = _section_192()
+    rows = _rows("soft.csv")
+    assert len(rows) == 21
+
+    def passes(r):
+        return r["note"] == "" and all(
+            abs(float(r[k])) <= 1e-6
+            for k in ("rel_cext", "rel_csca", "coef_abs"))
+
+    at_40 = [r for r in rows if float(r["x"]) == 40.0]
+    assert len(at_40) == 9 and all(passes(r) for r in at_40)
+    worst = max(float(r["coef_abs"]) for r in at_40)
+    assert _e(worst) in s
+    for x in (50.0, 60.0):
+        assert not all(passes(r) for r in rows if float(r["x"]) == x)
+    assert jerlov.size_parameter_max(1.05) == max(
+        x for x in (40.0, 50.0, 60.0)
+        if all(passes(r) for r in rows if float(r["x"]) == x))
+
+
+@pytest.mark.parametrize("m", [1.6, 1.005, 1.05 + 0.02j, 1.05 - 0.001j])
+def test_the_size_limit_refuses_an_index_out_of_range(m):
+    with pytest.raises(ValueError):
+        jerlov.size_parameter_max(m)

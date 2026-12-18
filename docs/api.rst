@@ -174,6 +174,8 @@ Scattering and backscattering
 
 .. autofunction:: spheroid_lognormal
 
+.. autofunction:: size_parameter_max
+
 .. autoclass:: SpheroidScattering
    :members:
 
