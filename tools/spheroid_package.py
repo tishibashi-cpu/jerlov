@@ -189,14 +189,25 @@ def check_quadrature(path_out, log=print):
     return rows
 
 
-def check_table(results):
-    """Check 4 on results: cumulative(180) = 1, mean_cosine within 1e-3 of
-    the asymmetry factor, and the matrix accepted (it was, being built)."""
-    out = []
-    for s in results:
-        out.append({"cumulative_180": float(s.cumulative(180.0)),
-                    "mean_cosine_minus_g": s.mean_cosine() - s.asymmetry_factor})
-    return out
+def check_table(path_out, log=print):
+    """Check 4: for check 3's Junge law, a / b 0.5 and 2, m 1.05 and 1.2 +
+    0.005i: cumulative(180) = 1 and mean_cosine() within 1e-3 of the
+    asymmetry factor (the matrix is accepted by being built)."""
+    rows = []
+    kw = dict(QUAD_LAWS[0][1])
+    for eps in (0.5, 2.0):
+        for m in (1.05 + 0j, 1.2 + 0.005j):
+            s = spheroid.spheroid_junge(550.0, aspect_ratio=eps, refractive_index=m,
+                                        medium_refractive_index=1.34, **kw)
+            row = {"eps": eps, "m": _cm(m),
+                   "cumulative_180_minus_1": f"{float(s.cumulative(180.0)) - 1:.3e}",
+                   "mean_cosine_minus_g": f"{s.mean_cosine() - s.asymmetry_factor:.3e}",
+                   "g": f"{s.asymmetry_factor:.6f}",
+                   "backscatter_ratio": f"{s.backscatter_ratio:.6g}"}
+            rows.append(row)
+            log(row)
+            _write(path_out, rows)
+    return rows
 
 
 if __name__ == "__main__":
@@ -205,3 +216,4 @@ if __name__ == "__main__":
     check_spheres(out / "spheres.csv")
     check_weak(out / "weak.csv")
     check_quadrature(out / "quadrature.csv")
+    check_table(out / "table.csv")
