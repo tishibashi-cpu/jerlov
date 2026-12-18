@@ -132,9 +132,8 @@ def _phase_name(p):
     if isinstance(p, ScatteringFunction):
         return p.station
     if isinstance(p, MieScattering):
-        if "aspect_ratio" in p.inputs:         # a SpheroidScattering
-            return (f"spheroids a/b {p.inputs['aspect_ratio']:g}, "
-                    f"{p.inputs['law']}")
+        if "shape" in p.inputs:                # a SpheroidScattering
+            return f"spheroids {p.inputs['shape']}, {p.inputs['law']}"
         return f"Mie, {p.inputs['law']}"
     return (f"Fournier-Forand, n = {p.refractive_index:g}, mu = "
             f"{p.junge_slope:g}")

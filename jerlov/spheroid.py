@@ -57,9 +57,9 @@ _NODES_PER_E, _MIN_NODES = 32, 16
 
 
 class SpheroidScattering(MieScattering):
-    """The scattering of a size distribution of spheroids of one aspect
-    ratio in random orientation, from :func:`spheroid_junge` or
-    :func:`spheroid_lognormal`.
+    """The scattering of a size distribution of spheroids in random
+    orientation, of one aspect ratio or a mixture of several, from
+    :func:`spheroid_junge` or :func:`spheroid_lognormal`.
 
     The fields and methods are those of :class:`~jerlov.MieScattering`;
     the asymmetry factor is the expansion's (alpha_1 of order 1 over 3),
@@ -69,7 +69,7 @@ class SpheroidScattering(MieScattering):
 
     def __repr__(self) -> str:  # pragma: no cover - convenience only
         return (f"<SpheroidScattering {self.inputs['law']} "
-                f"a/b={self.inputs['aspect_ratio']:g} "
+                f"{self.inputs['shape']} "
                 f"g={self.asymmetry_factor:.4f} "
                 f"bb/b={self.backscatter_ratio:.4g}>")
 
@@ -86,6 +86,42 @@ def _aspect(value) -> float:
         raise ValueError(f"aspect_ratio must lie in {lo:g} to {hi:g}, the "
                          f"range checked, not {value!r}")
     return eps
+
+
+def _shapes(aspect_ratio, aspect_weights):
+    """The aspect ratios and their number fractions (summing to one), and
+    how ``inputs`` name them (DECISIONS.md section 190)."""
+    if aspect_ratio is not None and np.ndim(aspect_ratio) == 1 and not \
+            isinstance(aspect_ratio, (str, bytes)):
+        ratios = tuple(_aspect(v) for v in aspect_ratio)
+        if not ratios:
+            raise ValueError("aspect_ratio must not be an empty sequence")
+        if aspect_weights is None:
+            raise MissingQuantityError(
+                "aspect_weights is required with a sequence of aspect "
+                "ratios (the number fraction of each shape); there is no "
+                "default")
+        if isinstance(aspect_weights, (str, bytes)) or \
+                np.ndim(aspect_weights) != 1:
+            raise ValueError("aspect_weights must be a sequence of numbers, "
+                             "one per aspect ratio")
+        weights = [_data.finite_number(v, "aspect_weights")
+                   for v in aspect_weights]
+        if len(weights) != len(ratios):
+            raise ValueError(f"aspect_weights has {len(weights)} values for "
+                             f"{len(ratios)} aspect ratios")
+        if any(v < 0 for v in weights) or sum(weights) <= 0:
+            raise ValueError("aspect_weights must be 0 or more, not all 0")
+        total = sum(weights)
+        fractions = tuple(v / total for v in weights)
+        name = "a/b " + ", ".join(f"{e:g}" for e in ratios) + \
+            " (fractions " + ", ".join(f"{f:.4g}" for f in fractions) + ")"
+        return ratios, fractions, name
+    if aspect_weights is not None:
+        raise ValueError("aspect_weights goes with a sequence of aspect "
+                         "ratios, not a single one")
+    eps = _aspect(aspect_ratio)
+    return (eps,), (1.0,), f"a/b {eps:g}"
 
 
 def _index_in_range(m: complex) -> None:
@@ -106,10 +142,12 @@ def _particle(eps: float, x: float, m: complex):
     return cext, csca, _tmatrix.orientation_d(blocks, nmax), nmax
 
 
-def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, eps, inputs,
+def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, shapes, inputs,
          nodes_per_e=None):
     """Gauss-Legendre in ln r over [ln_lo, ln_hi]; ``number_density(r)``
-    is n(r), the number per unit radius of the equal-volume sphere."""
+    is n(r), the number per unit radius of the equal-volume sphere, the
+    same for each shape of ``shapes``, a sequence of (a / b, number
+    fraction)."""
     k = 2 * math.pi * n_med / (lam_nm * 1e-3)        # per micrometre
     x_max = k * math.exp(ln_hi)
     if x_max > SIZE_PARAMETER_MAX * (1 + 1e-12):
@@ -124,11 +162,13 @@ def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, eps, inputs,
     t, w = np.polynomial.legendre.leggauss(n)
     r = np.exp((ln_hi - ln_lo) / 2 * t + (ln_hi + ln_lo) / 2)
     dn = number_density(r) * r * w * (ln_hi - ln_lo) / 2      # n(r) dr
-    parts = [_particle(eps, k * ri, m) for ri in r]
-    ntot = max(p[3] for p in parts)
+    weighted = [(dni if frac == 1.0 else frac * dni,
+                 _particle(eps, k * ri, m))
+                for eps, frac in shapes for ri, dni in zip(r, dn)]
+    ntot = max(p[3] for _, p in weighted)
     dsum = None
     number = ext = sca = 0.0
-    for dni, (ce, cs, d, nt) in zip(dn, parts):
+    for dni, (ce, cs, d, nt) in weighted:
         dd = _tmatrix.pad_d(d, nt, ntot)
         if dsum is None:
             dsum = {key: dni * v for key, v in dd.items()}
@@ -151,7 +191,7 @@ def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, eps, inputs,
     matrix = ScatteringMatrix(
         angles_deg=angles, f12=f["f12"] / f11, f22=f["f22"] / f11,
         f33=f["f33"] / f11, f34=-f["f34"] / f11, f44=f["f44"] / f11,
-        source=f"T matrix, spheroids a/b {eps:g}, {inputs['law']} "
+        source=f"T matrix, spheroids {inputs['shape']}, {inputs['law']} "
                "(jerlov.spheroid, DECISIONS.md section 189)")
     ext_um2 = ext / number / (k * k)
     sca_um2 = sca / number / (k * k)
@@ -171,7 +211,8 @@ def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, eps, inputs,
 
 
 def spheroid_junge(wavelength_nm, /, *, slope=None, r_min_um=None,
-                   r_max_um=None, aspect_ratio=None, refractive_index=None,
+                   r_max_um=None, aspect_ratio=None, aspect_weights=None,
+                   refractive_index=None,
                    medium_refractive_index=None) -> SpheroidScattering:
     """Randomly oriented spheroids with Junge's size distribution.
 
@@ -190,7 +231,13 @@ def spheroid_junge(wavelength_nm, /, *, slope=None, r_min_um=None,
         particles; 2 pi r_max n_medium / wavelength at most 30.
     aspect_ratio:
         a / b, a the semi-axis normal to the axis of symmetry and b along
-        it: above 1 oblate, below 1 prolate, 1 a sphere; 0.5 to 3.
+        it: above 1 oblate, below 1 prolate, 1 a sphere; 0.5 to 3. Or a
+        sequence of them, a mixture of shapes with the same size
+        distribution.
+    aspect_weights:
+        With a sequence of aspect ratios, the number fraction of each
+        (normalised to sum to one); required with a sequence, refused
+        with a single aspect ratio.
     refractive_index:
         The particles' index relative to the water, n + ik: n from 1.01
         to 1.53, k from 0 to 0.01.
@@ -210,7 +257,7 @@ def spheroid_junge(wavelength_nm, /, *, slope=None, r_min_um=None,
     lam, m, n_med = _common(wavelength_nm, refractive_index,
                             medium_refractive_index)
     _index_in_range(m)
-    eps = _aspect(aspect_ratio)
+    ratios, fractions, shape = _shapes(aspect_ratio, aspect_weights)
     if slope is None:
         raise MissingQuantityError("slope is required (Junge's exponent); "
                                    "there is no default")
@@ -221,15 +268,19 @@ def spheroid_junge(wavelength_nm, /, *, slope=None, r_min_um=None,
         raise ValueError(f"r_min_um ({lo!r}) must be below r_max_um "
                          f"({hi!r})")
     inputs = dict(law=f"Junge, slope {nu:g}, {lo:g} to {hi:g} um",
-                  slope=nu, r_min_um=lo, r_max_um=hi, aspect_ratio=eps,
+                  slope=nu, r_min_um=lo, r_max_um=hi,
+                  aspect_ratio=ratios[0] if len(ratios) == 1 else ratios,
+                  aspect_weights=None if len(ratios) == 1 else fractions,
+                  shape=shape,
                   refractive_index=m, medium_refractive_index=n_med,
                   wavelength_nm=lam, citation=CITATION)
     return _sum(math.log(lo), math.log(hi), lambda r: r ** -nu, lam, m,
-                n_med, eps, inputs)
+                n_med, tuple(zip(ratios, fractions)), inputs)
 
 
 def spheroid_lognormal(wavelength_nm, /, *, r_mode_um=None, sigma=None,
-                       aspect_ratio=None, refractive_index=None,
+                       aspect_ratio=None, aspect_weights=None,
+                       refractive_index=None,
                        medium_refractive_index=None) -> SpheroidScattering:
     """Randomly oriented spheroids with a log-normal size distribution.
 
@@ -246,7 +297,7 @@ def spheroid_lognormal(wavelength_nm, /, *, r_mode_um=None, sigma=None,
         The equal-volume radius r_mode, micrometres, positive.
     sigma:
         The standard deviation of ln r, positive.
-    aspect_ratio, refractive_index, medium_refractive_index:
+    aspect_ratio, aspect_weights, refractive_index, medium_refractive_index:
         As for :func:`spheroid_junge`.
 
     Returns
@@ -256,11 +307,14 @@ def spheroid_lognormal(wavelength_nm, /, *, r_mode_um=None, sigma=None,
     lam, m, n_med = _common(wavelength_nm, refractive_index,
                             medium_refractive_index)
     _index_in_range(m)
-    eps = _aspect(aspect_ratio)
+    ratios, fractions, shape = _shapes(aspect_ratio, aspect_weights)
     rm = _positive(r_mode_um, "r_mode_um", "the mode's radius")
     sg = _positive(sigma, "sigma", "the standard deviation of ln r")
     inputs = dict(law=f"log-normal, r_mode {rm:g} um, sigma {sg:g}",
-                  r_mode_um=rm, sigma=sg, aspect_ratio=eps,
+                  r_mode_um=rm, sigma=sg,
+                  aspect_ratio=ratios[0] if len(ratios) == 1 else ratios,
+                  aspect_weights=None if len(ratios) == 1 else fractions,
+                  shape=shape,
                   refractive_index=m, medium_refractive_index=n_med,
                   wavelength_nm=lam, citation=CITATION)
 
@@ -269,4 +323,4 @@ def spheroid_lognormal(wavelength_nm, /, *, r_mode_um=None, sigma=None,
         return np.exp(-b * b / 2) / (r * sg * math.sqrt(2 * math.pi))
     return _sum(math.log(rm) - _LOGNORMAL_WIDTH * sg,
                 math.log(rm) + _LOGNORMAL_WIDTH * sg, density, lam, m,
-                n_med, eps, inputs)
+                n_med, tuple(zip(ratios, fractions)), inputs)

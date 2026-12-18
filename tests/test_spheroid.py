@@ -94,6 +94,70 @@ def test_check_6_lognormal_refuses(change, error):
         jerlov.spheroid_lognormal(550.0, **dict(kw, **change))
 
 
+# -- section 190: a mixture of shapes -------------------------------------------
+
+MIX = dict(slope=4.0, r_min_um=0.05, r_max_um=0.4,
+           refractive_index=1.05 + 0.001j, medium_refractive_index=1.34)
+
+
+@pytest.fixture(scope="module")
+def shapes(small):
+    a = jerlov.spheroid_junge(550.0, aspect_ratio=0.5, **MIX)
+    mix = jerlov.spheroid_junge(550.0, aspect_ratio=[0.5, 2.0],
+                                aspect_weights=[1.0, 3.0], **MIX)
+    return a, small, mix
+
+
+def test_a1_a_mixture_of_one_shape_is_that_shape(small):
+    one = jerlov.spheroid_junge(550.0, aspect_ratio=[2.0],
+                                aspect_weights=[3.0], **MIX)
+    assert one.extinction_cross_section_um2 == \
+        small.extinction_cross_section_um2
+    assert (one.phase_values == small.phase_values).all()
+    for k in ("f12", "f22", "f33", "f34", "f44"):
+        assert (getattr(one.matrix, k) == getattr(small.matrix, k)).all()
+
+
+def test_a2_a_mixture_is_the_weighted_sum(shapes):
+    """Cross sections and g within 1e-12; the phase function and matrix
+    within 1e-8, each table being normalised by its own trapezoid."""
+    a, b, mix = shapes
+    f = (0.25, 0.75)
+    ce = f[0] * a.extinction_cross_section_um2 + \
+        f[1] * b.extinction_cross_section_um2
+    cs = f[0] * a.scattering_cross_section_um2 + \
+        f[1] * b.scattering_cross_section_um2
+    assert mix.extinction_cross_section_um2 == pytest.approx(ce, rel=1e-12)
+    assert mix.scattering_cross_section_um2 == pytest.approx(cs, rel=1e-12)
+    wa = f[0] * a.scattering_cross_section_um2 / cs
+    wb = f[1] * b.scattering_cross_section_um2 / cs
+    g = wa * a.asymmetry_factor + wb * b.asymmetry_factor
+    assert mix.asymmetry_factor == pytest.approx(g, abs=1e-12)
+    p = wa * a.phase_values + wb * b.phase_values
+    assert max(abs(mix.phase_values / p - 1)) <= 1e-8
+    for k in ("f12", "f22", "f33", "f34", "f44"):
+        r = (wa * a.phase_values * getattr(a.matrix, k)
+             + wb * b.phase_values * getattr(b.matrix, k)) / p
+        assert max(abs(getattr(mix.matrix, k) - r)) <= 1e-8
+    assert mix.inputs["shape"] == "a/b 0.5, 2 (fractions 0.25, 0.75)"
+    assert mix.inputs["aspect_weights"] == (0.25, 0.75)
+
+
+@pytest.mark.parametrize("change,error", [
+    (dict(aspect_ratio=[0.5, 2.0]), MissingQuantityError),
+    (dict(aspect_ratio=2.0, aspect_weights=[1.0]), ValueError),
+    (dict(aspect_ratio=[0.5, 2.0], aspect_weights=[1.0]), ValueError),
+    (dict(aspect_ratio=[0.5, 2.0], aspect_weights=[1.0, -1.0]), ValueError),
+    (dict(aspect_ratio=[0.5, 2.0], aspect_weights=[0.0, 0.0]), ValueError),
+    (dict(aspect_ratio=[0.5, 3.5], aspect_weights=[1.0, 1.0]), ValueError),
+    (dict(aspect_ratio=[], aspect_weights=[]), ValueError),
+    (dict(aspect_ratio=[0.5, 2.0], aspect_weights="1,1"), ValueError),
+])
+def test_a3_the_mixture_refuses(change, error):
+    with pytest.raises(error):
+        jerlov.spheroid_junge(550.0, **dict(MIX, **change))
+
+
 # -- checks 1 to 5, as recorded ------------------------------------------------
 
 import csv  # noqa: E402

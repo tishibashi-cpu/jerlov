@@ -177,7 +177,7 @@ def check_quadrature(path_out, log=print):
                     def dens(r, rm=kw["r_mode_um"], sg=kw["sigma"]):
                         b = np.log(r / rm) / sg
                         return np.exp(-b * b / 2) / (r * sg * math.sqrt(2 * math.pi))
-                b = spheroid._sum(lo, hi, dens, lam, mm, n_med, eps,
+                b = spheroid._sum(lo, hi, dens, lam, mm, n_med, ((eps, 1.0),),
                                   dict(a.inputs), nodes_per_e=2 * spheroid._NODES_PER_E)
                 d = _compare(a, b)
                 row = {"law": law, "eps": eps, "m": _cm(m),
