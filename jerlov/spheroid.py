@@ -53,7 +53,7 @@ SIZE_PARAMETER_MAX = 30.0
 _DDELT = 1e-4
 #: Gauss-Legendre nodes per factor e of radius, at least _MIN_NODES
 #: (DECISIONS.md section 189).
-_NODES_PER_E, _MIN_NODES = 16, 8
+_NODES_PER_E, _MIN_NODES = 32, 16
 
 
 class SpheroidScattering(MieScattering):

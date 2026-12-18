@@ -2,3 +2,8 @@ m,eps,x,nmax,cext_minus_csca_rel,classic_coef_abs
 1.01+0i,0.5,5.0,17,0.000e+00,1.455e-12
 1.01+0i,0.5,30.0,63,0.000e+00,not converged (n_max did not converge)
 1.01+0i,3.0,5.0,16,-1.732e-14,4.352e-07
+1.01+0i,3.0,30.0,58,-4.041e-15,not converged (n_max did not converge)
+1.03+0i,0.5,5.0,17,-1.412e-16,2.010e-12
+1.03+0i,0.5,30.0,63,-1.093e-15,not converged (n_max did not converge)
+1.03+0i,3.0,5.0,16,-1.366e-13,6.230e-07
+1.03+0i,3.0,30.0,58,-4.686e-14,not converged (n_max did not converge)
