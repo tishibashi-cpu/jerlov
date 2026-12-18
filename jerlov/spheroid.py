@@ -1,0 +1,272 @@
+"""Randomly oriented spheroids with a size distribution, by the T-matrix
+method. DECISIONS.md sections 188 and 189.
+
+:func:`spheroid_junge` and :func:`spheroid_lognormal` are
+:func:`~jerlov.mie_junge` and :func:`~jerlov.mie_lognormal` for
+spheroids of one aspect ratio in random orientation: the radius is that
+of the sphere of equal volume, and the shape, the distribution's
+parameters and the refractive indices are given by the caller, none of
+them defaulted. They return a :class:`SpheroidScattering`, which the
+Monte Carlo functions take wherever they take a
+:class:`~jerlov.MieScattering`.
+
+One spheroid is computed by the cancellation-free EBCM of Somerville,
+Auguie and Le Ru (2013), with the convergence procedure and the
+analytical orientation average of Mishchenko, Travis and Lacis (2002)
+over every order (DECISIONS.md sections 170 to 187, where it was checked
+against Mishchenko's code, his book's tables and extended precision).
+Only the range those checks covered is accepted: a / b from 0.5 to 3,
+the real part of the relative index from 1.01 to 1.53 and its imaginary
+part to 0.01, and size parameters of the sphere of equal volume up to
+30, about 2 micrometres of radius at 550 nm in water.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from . import _data
+from . import _tmatrix
+from .mie import (MieScattering, _ANGLES_DEG, _LOGNORMAL_WIDTH, _common,
+                  _positive)
+from .polarisation import ScatteringMatrix
+from .water import MissingQuantityError
+
+CITATION = (
+    "Somerville, W. R. C., Auguie, B. and Le Ru, E. C. (2013), 'A new "
+    "numerically stable implementation of the T-matrix method for "
+    "electromagnetic scattering by spheroidal particles', J. Quant. "
+    "Spectrosc. Radiat. Transfer 123, 153-168, "
+    "doi:10.1016/j.jqsrt.2013.01.023; Mishchenko, M. I., Travis, L. D. and "
+    "Lacis, A. A. (2002), 'Scattering, Absorption, and Emission of Light by "
+    "Small Particles', Cambridge University Press"
+)
+
+#: The range of the checks (DECISIONS.md section 188).
+ASPECT_RATIO_RANGE = (0.5, 3.0)
+REAL_INDEX_RANGE = (1.01, 1.53)
+IMAGINARY_INDEX_MAX = 0.01
+SIZE_PARAMETER_MAX = 30.0
+#: The convergence procedure's tolerance (Eqs. 5.266 to 5.268).
+_DDELT = 1e-4
+#: Gauss-Legendre nodes per factor e of radius, at least _MIN_NODES
+#: (DECISIONS.md section 189).
+_NODES_PER_E, _MIN_NODES = 16, 8
+
+
+class SpheroidScattering(MieScattering):
+    """The scattering of a size distribution of spheroids of one aspect
+    ratio in random orientation, from :func:`spheroid_junge` or
+    :func:`spheroid_lognormal`.
+
+    The fields and methods are those of :class:`~jerlov.MieScattering`;
+    the asymmetry factor is the expansion's (alpha_1 of order 1 over 3),
+    and the matrix's F22 and F44 differ from F11 and F33. The particles
+    alone: pure water's scattering is not in it.
+    """
+
+    def __repr__(self) -> str:  # pragma: no cover - convenience only
+        return (f"<SpheroidScattering {self.inputs['law']} "
+                f"a/b={self.inputs['aspect_ratio']:g} "
+                f"g={self.asymmetry_factor:.4f} "
+                f"bb/b={self.backscatter_ratio:.4g}>")
+
+
+def _aspect(value) -> float:
+    if value is None:
+        raise MissingQuantityError(
+            "aspect_ratio is required (a / b of the spheroid, a normal to "
+            "its axis of symmetry: above 1 oblate, below 1 prolate); there "
+            "is no default")
+    eps = _data.finite_number(value, "aspect_ratio")
+    lo, hi = ASPECT_RATIO_RANGE
+    if not lo <= eps <= hi:
+        raise ValueError(f"aspect_ratio must lie in {lo:g} to {hi:g}, the "
+                         f"range checked, not {value!r}")
+    return eps
+
+
+def _index_in_range(m: complex) -> None:
+    lo, hi = REAL_INDEX_RANGE
+    if not (lo <= m.real <= hi and m.imag <= IMAGINARY_INDEX_MAX):
+        raise ValueError(
+            f"refractive_index must have a real part in {lo:g} to {hi:g} "
+            f"and an imaginary part of at most {IMAGINARY_INDEX_MAX:g}, the "
+            f"range checked, not {m!r}")
+
+
+def _particle(eps: float, x: float, m: complex):
+    """C_ext, C_sca (in 1 / k^2) and the D sums of one spheroid of
+    equal-volume size parameter x, every order averaged."""
+    nmax, _, ng = _tmatrix.converge(eps, x, m, ddelt=_DDELT, equal="volume")
+    blocks = _tmatrix.t_matrix_stable(eps, x, m, nmax, ng, "volume")
+    cext, csca = _tmatrix.cross_sections(blocks)
+    return cext, csca, _tmatrix.orientation_d(blocks, nmax), nmax
+
+
+def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, eps, inputs,
+         nodes_per_e=None):
+    """Gauss-Legendre in ln r over [ln_lo, ln_hi]; ``number_density(r)``
+    is n(r), the number per unit radius of the equal-volume sphere."""
+    k = 2 * math.pi * n_med / (lam_nm * 1e-3)        # per micrometre
+    x_max = k * math.exp(ln_hi)
+    if x_max > SIZE_PARAMETER_MAX * (1 + 1e-12):
+        r_allowed = SIZE_PARAMETER_MAX / k
+        raise ValueError(
+            f"the largest size parameter would be {x_max:.4g}; spheroids "
+            f"were checked to {SIZE_PARAMETER_MAX:g}, a radius of "
+            f"{r_allowed:.4g} um at this wavelength and medium, so the "
+            "distribution must end there (DECISIONS.md section 188)")
+    per_e = nodes_per_e or _NODES_PER_E
+    n = max(int(math.ceil((ln_hi - ln_lo) * per_e)), _MIN_NODES)
+    t, w = np.polynomial.legendre.leggauss(n)
+    r = np.exp((ln_hi - ln_lo) / 2 * t + (ln_hi + ln_lo) / 2)
+    dn = number_density(r) * r * w * (ln_hi - ln_lo) / 2      # n(r) dr
+    parts = [_particle(eps, k * ri, m) for ri in r]
+    ntot = max(p[3] for p in parts)
+    dsum = None
+    number = ext = sca = 0.0
+    for dni, (ce, cs, d, nt) in zip(dn, parts):
+        dd = _tmatrix.pad_d(d, nt, ntot)
+        if dsum is None:
+            dsum = {key: dni * v for key, v in dd.items()}
+        else:
+            for key in dsum:
+                dsum[key] += dni * dd[key]
+        number += dni
+        ext += dni * ce
+        sca += dni * cs
+    assert dsum is not None
+    coef = _tmatrix.expansion(dsum, sca, ntot)
+    f = _tmatrix.scattering_matrix_elements(coef, _ANGLES_DEG)
+    f11 = f["f11"]
+    phase = f11 / (4 * math.pi)
+    th = np.radians(_ANGLES_DEG)
+    phase = phase / _data.trapezoid(2 * math.pi * phase * np.sin(th), th)
+    angles = _data._frozen(_ANGLES_DEG.copy())
+    # F34 in the package's convention, the book's -b2 (DECISIONS.md
+    # sections 170 and 185)
+    matrix = ScatteringMatrix(
+        angles_deg=angles, f12=f["f12"] / f11, f22=f["f22"] / f11,
+        f33=f["f33"] / f11, f34=-f["f34"] / f11, f44=f["f44"] / f11,
+        source=f"T matrix, spheroids a/b {eps:g}, {inputs['law']} "
+               "(jerlov.spheroid, DECISIONS.md section 189)")
+    ext_um2 = ext / number / (k * k)
+    sca_um2 = sca / number / (k * k)
+    inputs = dict(inputs, nodes=n, nodes_per_e=per_e,
+                  largest_size_parameter=x_max, ddelt=_DDELT)
+    out = SpheroidScattering(
+        extinction_cross_section_um2=ext_um2,
+        scattering_cross_section_um2=sca_um2,
+        absorption_cross_section_um2=ext_um2 - sca_um2,
+        single_scattering_albedo=sca_um2 / ext_um2,
+        asymmetry_factor=float(coef["alpha1"][1] / 3), backscatter_ratio=0.0,
+        angles_deg=angles, phase_values=_data._frozen(phase),
+        matrix=matrix, inputs=inputs)
+    object.__setattr__(out, "backscatter_ratio",
+                       float(1.0 - out.cumulative(90.0)))
+    return out
+
+
+def spheroid_junge(wavelength_nm, /, *, slope=None, r_min_um=None,
+                   r_max_um=None, aspect_ratio=None, refractive_index=None,
+                   medium_refractive_index=None) -> SpheroidScattering:
+    """Randomly oriented spheroids with Junge's size distribution.
+
+    As :func:`~jerlov.mie_junge`, with r the radius of the sphere of
+    equal volume, from ``r_min_um`` (excluded) to ``r_max_um``. Every
+    argument is required; none has a default.
+
+    Parameters
+    ----------
+    wavelength_nm:
+        In vacuum.
+    slope:
+        The exponent of the number per unit radius, positive.
+    r_min_um, r_max_um:
+        The equal-volume radii in micrometres between which there are
+        particles; 2 pi r_max n_medium / wavelength at most 30.
+    aspect_ratio:
+        a / b, a the semi-axis normal to the axis of symmetry and b along
+        it: above 1 oblate, below 1 prolate, 1 a sphere; 0.5 to 3.
+    refractive_index:
+        The particles' index relative to the water, n + ik: n from 1.01
+        to 1.53, k from 0 to 0.01.
+    medium_refractive_index:
+        The water's, at least 1.
+
+    Returns
+    -------
+    :class:`SpheroidScattering`.
+
+    Notes
+    -----
+    The range is that of the checks (DECISIONS.md sections 170 to 188);
+    beyond it the call is refused rather than computed. One particle of
+    size parameter 30 takes some seconds, so a call can take minutes.
+    """
+    lam, m, n_med = _common(wavelength_nm, refractive_index,
+                            medium_refractive_index)
+    _index_in_range(m)
+    eps = _aspect(aspect_ratio)
+    if slope is None:
+        raise MissingQuantityError("slope is required (Junge's exponent); "
+                                   "there is no default")
+    nu = _positive(slope, "slope", "Junge's exponent")
+    lo = _positive(r_min_um, "r_min_um", "the smallest radius")
+    hi = _positive(r_max_um, "r_max_um", "the largest radius")
+    if not lo < hi:
+        raise ValueError(f"r_min_um ({lo!r}) must be below r_max_um "
+                         f"({hi!r})")
+    inputs = dict(law=f"Junge, slope {nu:g}, {lo:g} to {hi:g} um",
+                  slope=nu, r_min_um=lo, r_max_um=hi, aspect_ratio=eps,
+                  refractive_index=m, medium_refractive_index=n_med,
+                  wavelength_nm=lam, citation=CITATION)
+    return _sum(math.log(lo), math.log(hi), lambda r: r ** -nu, lam, m,
+                n_med, eps, inputs)
+
+
+def spheroid_lognormal(wavelength_nm, /, *, r_mode_um=None, sigma=None,
+                       aspect_ratio=None, refractive_index=None,
+                       medium_refractive_index=None) -> SpheroidScattering:
+    """Randomly oriented spheroids with a log-normal size distribution.
+
+    As :func:`~jerlov.mie_lognormal`, with r the radius of the sphere of
+    equal volume, summed over r_mode exp(+-6 sigma), whose upper end
+    must lie within the range (size parameter 30). Every argument is
+    required; none has a default.
+
+    Parameters
+    ----------
+    wavelength_nm:
+        In vacuum.
+    r_mode_um:
+        The equal-volume radius r_mode, micrometres, positive.
+    sigma:
+        The standard deviation of ln r, positive.
+    aspect_ratio, refractive_index, medium_refractive_index:
+        As for :func:`spheroid_junge`.
+
+    Returns
+    -------
+    :class:`SpheroidScattering`.
+    """
+    lam, m, n_med = _common(wavelength_nm, refractive_index,
+                            medium_refractive_index)
+    _index_in_range(m)
+    eps = _aspect(aspect_ratio)
+    rm = _positive(r_mode_um, "r_mode_um", "the mode's radius")
+    sg = _positive(sigma, "sigma", "the standard deviation of ln r")
+    inputs = dict(law=f"log-normal, r_mode {rm:g} um, sigma {sg:g}",
+                  r_mode_um=rm, sigma=sg, aspect_ratio=eps,
+                  refractive_index=m, medium_refractive_index=n_med,
+                  wavelength_nm=lam, citation=CITATION)
+
+    def density(r):
+        b = np.log(r / rm) / sg
+        return np.exp(-b * b / 2) / (r * sg * math.sqrt(2 * math.pi))
+    return _sum(math.log(rm) - _LOGNORMAL_WIDTH * sg,
+                math.log(rm) + _LOGNORMAL_WIDTH * sg, density, lam, m,
+                n_med, eps, inputs)

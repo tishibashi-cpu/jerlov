@@ -170,6 +170,13 @@ Scattering and backscattering
 .. autoclass:: MieScattering
    :members:
 
+.. autofunction:: spheroid_junge
+
+.. autofunction:: spheroid_lognormal
+
+.. autoclass:: SpheroidScattering
+   :members:
+
 Light field by Monte Carlo
 --------------------------
 

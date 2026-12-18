@@ -146,6 +146,8 @@ from .fournier_forand import (
 )
 from .fq_tables import Morel2002FQTables, morel2002_fq_tables
 from .mie import MieScattering, mie_junge, mie_lognormal
+from .spheroid import (SpheroidScattering, spheroid_junge,
+                       spheroid_lognormal)
 from .monte_carlo import (MonteCarloLightField, MonteCarloRamanLightField,
                           WaterLayer, monte_carlo_layered_light_field,
                           monte_carlo_layered_raman_light_field,
@@ -255,6 +257,9 @@ __all__ = [
     "mie_junge",
     "mie_lognormal",
     "MieScattering",
+    "spheroid_junge",
+    "spheroid_lognormal",
+    "SpheroidScattering",
     "monte_carlo_light_field",
     "MonteCarloLightField",
     "monte_carlo_raman_light_field",
