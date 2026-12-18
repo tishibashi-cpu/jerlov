@@ -14476,3 +14476,83 @@ n_max; `ntilde="book"` and `all_orders=False` keep Eq. (5.269).
    degrees, where the book's n~_max (5 of 11) is 0.17 off in F12 / F11.
 3. **The recorded checks pass unchanged:** they pass their orders
    explicitly (the full test suite).
+
+## 188. Spheroids in the package: `spheroid_junge`, `spheroid_lognormal` and `SpheroidScattering` (1.44.0): the plan
+
+Asked on 2026-12-18 whether randomly oriented spheroids should go into
+the package (NEXT_STEPS.md, the last open item of non-spherical
+scattering besides sizes beyond x = 150), the user chose to put them in
+("回転楕円体を入れる"). They join Mie theory on the same terms as section
+169: the distribution, its parameters, the refractive indices and here
+the shape always given by the caller, none of them defaulted.
+
+### The public names (163 to 165)
+
+- `spheroid_junge(wavelength_nm, /, *, slope, r_min_um, r_max_um,
+  aspect_ratio, refractive_index, medium_refractive_index)` and
+  `spheroid_lognormal(wavelength_nm, /, *, r_mode_um, sigma,
+  aspect_ratio, refractive_index, medium_refractive_index)`: the laws of
+  `mie_junge` and `mie_lognormal`, with r the radius of the sphere of
+  equal volume, and `aspect_ratio` a/b, a the semi-axis normal to the
+  axis of symmetry and b along it (the book's epsilon: above 1 oblate,
+  below 1 prolate; 1 a sphere). One aspect ratio per call; a mixture of
+  shapes is not in this stage.
+- Both return a `SpheroidScattering` with `MieScattering`'s fields and
+  methods (cross sections per particle, albedo, asymmetry factor,
+  backscatter ratio, the phase function on the same table of angles,
+  the matrix as a `ScatteringMatrix` whose F22 and F44 now differ from
+  F11 and F33, `inputs`), accepted by the Monte Carlo functions wherever
+  a `MieScattering` is.
+
+### The range, and refusal beyond it
+
+The method is the cancellation-free EBCM of section 173 in double
+precision, which section 173 checked on the grid of section 170 (a/b
+0.5, 0.67, 1.5, 2 and 3; m 1.05, 1.1, 1.2 + 0.01i, 1.53 + 0.008i; x_v up
+to 30) and the ten hardest cases. The package accepts only that range:
+0.5 <= a/b <= 3, a real part of m from 1.01 to 1.53 and an imaginary
+part from 0 to 0.01, and x_v = 2 pi r n_medium / lambda up to 30 for
+every radius of the distribution (r_max for Junge's law, r_mode
+exp(6 sigma) for the log-normal); beyond it the call is refused with
+the largest radius allowed at that wavelength (about 2 micrometres at
+550 nm in water). m from 1.01 to 1.05 and a/b = 1 lie outside the
+checked grid and are checked here (check 2). One particle of x_v = 30
+takes 9 to 21 s here (every order, section 187), growing about as
+x_v^3.5; x_v 60 and beyond (section 175's double-double) are minutes to
+tens of minutes per particle and stay in tools.
+
+### The method
+
+The tool's stable EBCM, its convergence procedure (Eqs. 5.266 to
+5.268), the orientation average over every order (section 187) and the
+expansion coefficients move into a private module `jerlov/_tmatrix.py`,
+the code rather than a new derivation. A particle whose convergence
+procedure does not settle is refused, not used. The distribution is
+summed by Gauss-Legendre quadrature in ln r as for spheres, with fewer
+nodes, since random orientation and shape smooth the oscillations in
+size that made spheres need 200 per factor e: the number is set by
+check 3.
+
+### Checks, set now
+
+1. **The private T matrix** equals `tools/tmatrix.py`'s stable EBCM
+   within 1e-12 of the largest element on ten cases of the grid, and the
+   package's particle (cross sections and expansion coefficients) the
+   tool's `particle(..., method="stable")` within 1e-12.
+2. **Spheres and weak refraction:** a/b = 1 gives `mie_junge`'s and
+   `mie_lognormal`'s cross sections and matrix within 1e-5 of F11 (with
+   the same size quadrature); m = 1.01 and 1.03 at a/b 0.5 and 3, x_v 5
+   and 30, converge, with C_ext = C_sca within 1e-6 for m real and the
+   stable and classic EBCM within 1e-6 where classic converges.
+3. **The size quadrature:** for Junge (slope 4, r 0.05 to 1.5 um) and a
+   log-normal (r_mode 0.3 um, sigma 0.4) at 550 nm, a/b 0.5 and 2, m 1.05
+   and 1.2 + 0.005i, the package's nodes agree with twice as many within
+   1e-4 relative in the cross sections and asymmetry factor and within
+   1e-3 of F11 in the matrix at the table's angles above 0.1 degree.
+4. **The table** as section 169's check 3.
+5. **In the Monte Carlo** as section 169's check 4, against
+   `tools/polarised_underwater.py`, with one `SpheroidScattering` in a
+   clear and a turbid water.
+6. **The inputs:** each argument missing, of the wrong type or out of
+   range is refused with its name; a distribution beyond x_v = 30 is
+   refused with the largest radius allowed.
