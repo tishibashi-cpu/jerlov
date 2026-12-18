@@ -14416,3 +14416,63 @@ The module docstring of `jerlov.polarisation`, `ScatteringMatrix` and
 the guide (docs/topics/depth_and_light.rst) now state V's definition and
 handedness. Hansen and Travis (1974), whose matrices the package cites,
 were not read for this; their V is not relied on.
+
+## 186. The default n~_max of the T-matrix tool (1.43.9): the plan
+
+The next item of non-spherical scattering in NEXT_STEPS.md, taken up on
+2026-12-18 in the order recommended to the user: section 170 found that
+the n~_max of the book's Eq. (5.269), with which `particle` and
+`ensemble` average by default, leaves the matrix of weakly refracting
+spheres off by up to 1.4e-4 of its largest value, and its checks of
+spheres and its report used every order instead. Whether the tool's
+default should be every order was left open.
+
+**Measured before this plan, while looking at the question** (so
+reported, not a check set in advance): for spheroids of a/b = 0.5 and 2,
+x = 2 and 8, m = 1.05, 1.2 and 1.5 + 0.01i (twelve cases, the orders of
+`converge`), the six elements with the book's n~_max differ from those
+of a larger T matrix (n_max + 6, 12 more Gauss points, every order) by
+0.46 to 4.0 percent of F11 at the same angle (the largest where F11 is
+small, backwards), while with every order up to n_max they differ by
+3.9e-7 to 8.8e-5; C_sca with the book's n~_max is 5.0e-6 to 1.0e-4
+lower; the averaging takes up to 4.1 times as long (0.45 s at most).
+The tool's purpose here is the backscattering of particles (section
+170's report), where the book's choice is least accurate.
+
+**The change:** `particle` (without nmax) and `ensemble` average over
+every order up to n_max by default; `particle(..., ntilde="book")` and
+`ensemble(..., all_orders=False)` keep the book's n~_max. The checks
+against the book's code (sections 170 and 171), which pass that code's
+own orders, are unchanged.
+
+**Checks, set now:**
+
+1. `check_ntilde` (`ntilde.csv`): the twelve cases recorded as above;
+   every order within 1e-4 of F11 at every angle of the larger T
+   matrix, the book's n~_max reported.
+2. The defaults: `particle` without nmax uses n~_max = n_max, and with
+   ntilde="book" the n~_max of `converge`; a sphere (a/b = 1.000001, x =
+   4, m = 1.05) by the default within 1e-6 of `tools/mie.py` at every 10
+   degrees.
+3. The recorded checks of sections 170 to 183 pass unchanged.
+
+## 187. The default n~_max of the T-matrix tool (1.43.9): the result
+
+`particle` (without nmax) and `ensemble` now average every order up to
+n_max; `ntilde="book"` and `all_orders=False` keep Eq. (5.269).
+
+1. **Every order: met, within 8.8e-5 of F11** (`ntilde.csv`, from
+   `check_ntilde`): in the twelve cases of section 186 the six elements
+   with every order up to `converge`'s n_max agree with a larger T matrix
+   (n_max + 6) within 3.9e-7 to 8.8e-5 of F11 at the same angle, every
+   degree; with the book's n~_max they differ by 4.6e-3 to 4.0e-2 of
+   F11. The averaging takes up to 0.45 s with every order.
+2. **The defaults: met.** `particle` without nmax gives n~_max = n_max,
+   `ntilde="book"` the n~_max of `converge` (and with nmax given it is
+   refused, since only the convergence procedure defines it); a sphere
+   of x = 4, m = 1.05 (a/b = 1.000001) by the default agrees with
+   `tools/mie.py` within 4.8e-14 in the shape of F11 and 9.6e-11 in
+   F12, F33 and F34 over F11 (F34 with section 185's sign), every 10
+   degrees, where the book's n~_max (5 of 11) is 0.17 off in F12 / F11.
+3. **The recorded checks pass unchanged:** they pass their orders
+   explicitly (the full test suite).
