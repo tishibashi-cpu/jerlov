@@ -4,6 +4,31 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.45.0 — 2026-12-18
+
+Spheroids: mixtures of shapes, and larger soft particles (DECISIONS.md
+sections 190 to 192).
+
+**Added.** `spheroid_junge` and `spheroid_lognormal` take a sequence of
+aspect ratios with `aspect_weights`, their number fractions (required
+with a sequence, refused with a single ratio, normalised to sum to
+one); every shape has the same size distribution. `size_parameter_max`
+gives the size limit for a refractive index.
+
+**Changed.** Soft particles, a relative index with real part at most
+1.05 and imaginary part at most 0.005, are accepted to an equal-volume
+size parameter of 40 (about 2.6 micrometres of radius at 550 nm in
+water) instead of 30; other indices keep 30. Beyond 40 double precision
+no longer holds the T matrix to 1e-6 of double-double for every shape
+(at 50 and 60 some cases are off by up to 0.21 in the expansion
+coefficients, or do not converge), so the limit stops there.
+
+**Checks.** A mixture of one shape equals that shape bit for bit; a
+mixture of two is the weighted sum of the two within 4.4e-16 in cross
+sections and 3.3e-9 in the phase function; at size parameter 40, nine
+soft particles agree with double-double within 4.7e-9 in cross
+sections and 1.1e-7 in expansion coefficients.
+
 ## 1.44.0 — 2026-12-18
 
 Spheroids in the package (DECISIONS.md sections 188 and 189).

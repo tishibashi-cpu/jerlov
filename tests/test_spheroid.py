@@ -73,9 +73,16 @@ def test_check_6_junge_refuses(change, error):
 
 
 def test_check_6_beyond_the_size_range_names_the_radius():
+    hard = dict(KW, refractive_index=1.2 + 0.001j)
     with pytest.raises(ValueError, match=r"radius of 1\.96\d* um"):
-        jerlov.spheroid_junge(550.0, **dict(KW, r_max_um=2.5))
+        jerlov.spheroid_junge(550.0, **dict(hard, r_max_um=2.5))
+    with pytest.raises(ValueError, match=r"radius of 2\.61\d* um"):
+        jerlov.spheroid_junge(550.0, **dict(KW, r_max_um=3.0))
     with pytest.raises(ValueError, match="checked to 30"):
+        jerlov.spheroid_lognormal(
+            550.0, r_mode_um=0.5, sigma=0.3, aspect_ratio=2.0,
+            refractive_index=1.2, medium_refractive_index=1.34)
+    with pytest.raises(ValueError, match="soft particles.*checked to 40"):
         jerlov.spheroid_lognormal(
             550.0, r_mode_um=0.5, sigma=0.3, aspect_ratio=2.0,
             refractive_index=1.05, medium_refractive_index=1.34)
@@ -228,3 +235,46 @@ def test_checks_as_recorded():
     assert sum(vector) >= 0.95 * 48 and sum(scalar) >= 0.95 * 16
     assert f"{sum(vector)} of the 48 values" in s
     assert f"{sum(scalar)} of the 16" in s
+
+
+# -- section 192: the size limit by index ---------------------------------------
+
+@pytest.mark.parametrize("m,limit", [
+    (1.05, 40.0), (1.05 + 0.005j, 40.0), (1.01, 40.0), (1.0501, 30.0),
+    (1.05 + 0.0051j, 30.0), (1.2, 30.0), (1.53 + 0.01j, 30.0),
+])
+def test_the_size_limit_by_index(m, limit):
+    assert jerlov.size_parameter_max(m) == limit
+
+
+def _section_192():
+    text = (ROOT / "DECISIONS.md").read_text()
+    return " ".join(text.split("## 192. ")[1].split("\n## ")[0].split())
+
+
+@source_tree
+def test_check_b_as_recorded():
+    s = _section_192()
+    rows = _rows("soft.csv")
+    assert len(rows) == 21
+
+    def passes(r):
+        return r["note"] == "" and all(
+            abs(float(r[k])) <= 1e-6
+            for k in ("rel_cext", "rel_csca", "coef_abs"))
+
+    at_40 = [r for r in rows if float(r["x"]) == 40.0]
+    assert len(at_40) == 9 and all(passes(r) for r in at_40)
+    worst = max(float(r["coef_abs"]) for r in at_40)
+    assert _e(worst) in s
+    for x in (50.0, 60.0):
+        assert not all(passes(r) for r in rows if float(r["x"]) == x)
+    assert jerlov.size_parameter_max(1.05) == max(
+        x for x in (40.0, 50.0, 60.0)
+        if all(passes(r) for r in rows if float(r["x"]) == x))
+
+
+@pytest.mark.parametrize("m", [1.6, 1.005, 1.05 + 0.02j, 1.05 - 0.001j])
+def test_the_size_limit_refuses_an_index_out_of_range(m):
+    with pytest.raises(ValueError):
+        jerlov.size_parameter_max(m)

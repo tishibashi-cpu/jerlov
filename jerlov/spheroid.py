@@ -1,5 +1,5 @@
 """Randomly oriented spheroids with a size distribution, by the T-matrix
-method. DECISIONS.md sections 188 and 189.
+method. DECISIONS.md sections 188 to 192.
 
 :func:`spheroid_junge` and :func:`spheroid_lognormal` are
 :func:`~jerlov.mie_junge` and :func:`~jerlov.mie_lognormal` for
@@ -18,7 +18,10 @@ against Mishchenko's code, his book's tables and extended precision).
 Only the range those checks covered is accepted: a / b from 0.5 to 3,
 the real part of the relative index from 1.01 to 1.53 and its imaginary
 part to 0.01, and size parameters of the sphere of equal volume up to
-30, about 2 micrometres of radius at 550 nm in water.
+30, about 2 micrometres of radius at 550 nm in water. Soft particles, a
+real part of at most 1.05 and an imaginary part of at most 0.005, may
+reach 40, about 2.6 micrometres (section 192): beyond that double
+precision no longer holds the results to 1e-6.
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ import numpy as np
 from . import _data
 from . import _tmatrix
 from .mie import (MieScattering, _ANGLES_DEG, _LOGNORMAL_WIDTH, _common,
-                  _positive)
+                  _positive, _relative_index)
 from .polarisation import ScatteringMatrix
 from .water import MissingQuantityError
 
@@ -49,6 +52,10 @@ ASPECT_RATIO_RANGE = (0.5, 3.0)
 REAL_INDEX_RANGE = (1.01, 1.53)
 IMAGINARY_INDEX_MAX = 0.01
 SIZE_PARAMETER_MAX = 30.0
+#: Soft particles, ``m.real <= SOFT_INDEX_MAX[0]`` and ``m.imag <=
+#: SOFT_INDEX_MAX[1]``, may reach SOFT_SIZE_PARAMETER_MAX (section 192).
+SOFT_INDEX_MAX = (1.05, 0.005)
+SOFT_SIZE_PARAMETER_MAX = 40.0
 #: The convergence procedure's tolerance (Eqs. 5.266 to 5.268).
 _DDELT = 1e-4
 #: Gauss-Legendre nodes per factor e of radius, at least _MIN_NODES
@@ -142,6 +149,20 @@ def _particle(eps: float, x: float, m: complex):
     return cext, csca, _tmatrix.orientation_d(blocks, nmax), nmax
 
 
+def size_parameter_max(refractive_index) -> float:
+    """The largest size parameter of the sphere of equal volume accepted
+    for this relative index: 40 for soft particles (real part at most
+    1.05, imaginary part at most 0.005), 30 for the rest (DECISIONS.md
+    section 192). An index outside the range of section 188 is refused
+    as the spheroid functions refuse it."""
+    m = _relative_index(refractive_index)
+    _index_in_range(m)
+    if (m.real <= SOFT_INDEX_MAX[0] * (1 + 1e-12)
+            and m.imag <= SOFT_INDEX_MAX[1] * (1 + 1e-12)):
+        return SOFT_SIZE_PARAMETER_MAX
+    return SIZE_PARAMETER_MAX
+
+
 def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, shapes, inputs,
          nodes_per_e=None):
     """Gauss-Legendre in ln r over [ln_lo, ln_hi]; ``number_density(r)``
@@ -150,13 +171,18 @@ def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, shapes, inputs,
     fraction)."""
     k = 2 * math.pi * n_med / (lam_nm * 1e-3)        # per micrometre
     x_max = k * math.exp(ln_hi)
-    if x_max > SIZE_PARAMETER_MAX * (1 + 1e-12):
-        r_allowed = SIZE_PARAMETER_MAX / k
+    x_lim = size_parameter_max(m)
+    if x_max > x_lim * (1 + 1e-12):
+        r_allowed = x_lim / k
+        which = ("soft particles (real part at most 1.05, imaginary at "
+                 "most 0.005)" if x_lim == SOFT_SIZE_PARAMETER_MAX
+                 else "this index")
         raise ValueError(
             f"the largest size parameter would be {x_max:.4g}; spheroids "
-            f"were checked to {SIZE_PARAMETER_MAX:g}, a radius of "
+            f"of {which} were checked to {x_lim:g}, a radius of "
             f"{r_allowed:.4g} um at this wavelength and medium, so the "
-            "distribution must end there (DECISIONS.md section 188)")
+            "distribution must end there (DECISIONS.md sections 188 and "
+            "192)")
     per_e = nodes_per_e or _NODES_PER_E
     n = max(int(math.ceil((ln_hi - ln_lo) * per_e)), _MIN_NODES)
     t, w = np.polynomial.legendre.leggauss(n)
@@ -228,7 +254,9 @@ def spheroid_junge(wavelength_nm, /, *, slope=None, r_min_um=None,
         The exponent of the number per unit radius, positive.
     r_min_um, r_max_um:
         The equal-volume radii in micrometres between which there are
-        particles; 2 pi r_max n_medium / wavelength at most 30.
+        particles; 2 pi r_max n_medium / wavelength at most 30, or 40
+        for a refractive index with n at most 1.05 and k at most 0.005
+        (:func:`size_parameter_max`).
     aspect_ratio:
         a / b, a the semi-axis normal to the axis of symmetry and b along
         it: above 1 oblate, below 1 prolate, 1 a sphere; 0.5 to 3. Or a
@@ -252,7 +280,8 @@ def spheroid_junge(wavelength_nm, /, *, slope=None, r_min_um=None,
     -----
     The range is that of the checks (DECISIONS.md sections 170 to 188);
     beyond it the call is refused rather than computed. One particle of
-    size parameter 30 takes some seconds, so a call can take minutes.
+    size parameter 30 takes some seconds, one of 40 up to about a
+    minute, so a call can take minutes to an hour.
     """
     lam, m, n_med = _common(wavelength_nm, refractive_index,
                             medium_refractive_index)
@@ -286,7 +315,8 @@ def spheroid_lognormal(wavelength_nm, /, *, r_mode_um=None, sigma=None,
 
     As :func:`~jerlov.mie_lognormal`, with r the radius of the sphere of
     equal volume, summed over r_mode exp(+-6 sigma), whose upper end
-    must lie within the range (size parameter 30). Every argument is
+    must lie within the range (size parameter 30, or 40 for soft
+    particles; :func:`size_parameter_max`). Every argument is
     required; none has a default.
 
     Parameters

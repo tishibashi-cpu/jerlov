@@ -224,6 +224,9 @@ if __name__ == "__main__":
 SOFT_CASES = tuple((1.05 + 0j, eps, x) for eps in (0.5, 2.0, 3.0)
                    for x in (40.0, 50.0, 60.0)) + tuple(
     (m, eps, 60.0) for m in (1.05 + 0.005j, 1.01 + 0j) for eps in (0.5, 2.0, 3.0))
+# Added once the cases above settled the limit at x_v 40 (section 192).
+SOFT_CASES_40 = tuple((m, eps, 40.0) for m in (1.05 + 0.005j, 1.01 + 0j)
+                      for eps in (0.5, 2.0, 3.0))
 
 
 def check_soft(path_out, cases=SOFT_CASES, log=print):
@@ -233,8 +236,18 @@ def check_soft(path_out, cases=SOFT_CASES, log=print):
     rows = []
     for m, eps, x in cases:
         t0 = time.perf_counter()
-        nmax, _, ng = _tmatrix.converge(eps, x, m, ddelt=spheroid._DDELT,
-                                        equal="volume")
+        try:
+            nmax, _, ng = _tmatrix.converge(eps, x, m, ddelt=spheroid._DDELT,
+                                            equal="volume")
+        except RuntimeError:
+            row = {"m": _cm(m), "eps": eps, "x": x, "nmax": "", "ng": "",
+                   "rel_cext": "", "rel_csca": "", "coef_abs": "",
+                   "seconds_package": f"{time.perf_counter() - t0:.0f}",
+                   "seconds_double_double": "", "note": "did not converge"}
+            rows.append(row)
+            log(row)
+            _write(path_out, rows)
+            continue
         ce, cs, d, _ = spheroid._particle(eps, x, m)
         t1 = time.perf_counter()
         p = tm.particle(eps, x, m, equal="volume", nmax=nmax, ng=ng, ntilde=nmax,
@@ -248,7 +261,7 @@ def check_soft(path_out, cases=SOFT_CASES, log=print):
                "rel_csca": f"{cs / p['csca'] - 1:.3e}",
                "coef_abs": f"{dc:.3e}",
                "seconds_package": f"{t1 - t0:.0f}",
-               "seconds_double_double": f"{t2 - t1:.0f}"}
+               "seconds_double_double": f"{t2 - t1:.0f}", "note": ""}
         rows.append(row)
         log(row)
         _write(path_out, rows)

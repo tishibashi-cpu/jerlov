@@ -100,6 +100,7 @@ def calls():
         "mie_junge": ((550.0,), dict(slope=4.0, r_min_um=0.05, r_max_um=2.0, refractive_index=1.05, medium_refractive_index=1.34)),
         "mie_lognormal": ((550.0,), dict(r_mode_um=0.5, sigma=0.3, refractive_index=1.05 + 0.001j, medium_refractive_index=1.34)),
         "spheroid_junge": ((550.0,), dict(slope=4.0, r_min_um=0.05, r_max_um=0.1, aspect_ratio=2.0, refractive_index=1.05, medium_refractive_index=1.34)),
+        "size_parameter_max": ((1.05 + 0.001j,), {}),
         "spheroid_lognormal": ((550.0,), dict(r_mode_um=0.02, sigma=0.2, aspect_ratio=0.5, refractive_index=1.05 + 0.001j, medium_refractive_index=1.34)),
         "monte_carlo_light_field": ((0.1, 0.3, 500.0), dict(pure_water_b=0.003, salinity_psu=35.0, phase_function=P, station_salinity_psu=35.0, cut_deg=1.0, refractive_index=1.34, sun_zenith_deg=30.0, depth_m=float("inf"), bottom_albedo=None, depths_m=[1.0], slab_m=1.0, zenith_step_deg=10.0, azimuth_step_deg=45.0, photons=200, batches=2, seed=0, wind="flat")),
         "monte_carlo_layered_light_field": (([jerlov.WaterLayer(0.0, 0.1, 0.3, 0.003, P, 35.0, None), jerlov.WaterLayer(2.0, 0.3, 1.0, 0.003, P, 35.0, None)], 500.0), dict(salinity_psu=35.0, cut_deg=1.0, refractive_index=1.34, sun_zenith_deg=30.0, depth_m=float("inf"), bottom_albedo=None, depths_m=[1.0, 3.0], slab_m=1.0, zenith_step_deg=10.0, azimuth_step_deg=45.0, photons=200, batches=2, seed=0, wind="flat", surface_facets=None)),

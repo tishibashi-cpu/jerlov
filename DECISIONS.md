@@ -14693,3 +14693,51 @@ m = 1.05 at a/b 0.5, 2 and 3 and x_v 40, 50 and 60, and at x_v 60 also m
 the expansion coefficients within 1e-6 of alpha_1 at order 0 (which is
 1). If any case fails, the limit for these particles is the largest x_v
 at which every case passes.
+
+## 192. The wider spheroids (1.45.0): results
+
+**A mixture of shapes (section 190).** (A1) A mixture of one aspect
+ratio equals that single shape bit for bit (cross sections, phase
+function and every matrix element). (A2) For a/b 0.5 and 2 in number
+fractions 0.25 and 0.75 (Junge, slope 4, 0.05 to 0.4 um, m 1.05 +
+0.001i, 550 nm), the cross sections and g equal the weighted sums of
+the two single results within 4.4e-16, the phase function within
+3.3e-9 relative and the matrix elements within 7.1e-10. Section 190 set
+1e-12 for the phase function and matrix too; that cannot hold, and is
+corrected here to 1e-8: each table, the mixture's and each single
+shape's, is normalised by its own trapezoid over the 1801 angles, so the
+weighted sum of two normalised tables differs from the normalised
+mixture by the trapezoid's error, about 1e-9 here. The cross sections
+and g, which involve no quadrature over angle, keep 1e-12. (A3) Every
+refusal listed in section 190 is made.
+
+**Check B (section 191).** The 15 cases, and, once these settled the
+question, m 1.05 + 0.005i and m 1.01 at x_v 40 for a/b 0.5, 2 and 3 (21
+rows in examples/data/spheroid/soft.csv; the last case, m 1.01 at a/b
+0.5 and x_v 60, was run for the record after the decision):
+
+- At x_v 40 all nine cases pass: C_ext and C_sca within 4.7e-9 relative,
+  the expansion coefficients within 1.1e-7. The package takes 30 to 82 s
+  a particle here.
+- At x_v 50, m 1.05 at a/b 0.5 fails (coefficients off by 8.2e-5, C_ext
+  by 9.5e-7) and at a/b 3 the coefficients are off by 1.5e-6; a/b 2
+  passes.
+- At x_v 60, m 1.05 + 0.005i at a/b 0.5 does not converge in double
+  precision at all, and at a/b 3 its C_sca is off by 4.5e-3 and its
+  coefficients by 0.21 (there the package's convergence settles at n_max
+  133, against 117 for m 1.05: rounding, not convergence, sets it).
+  m 1.05 at a/b 3 is off by 8.0e-6 in C_ext and 1.2e-3 in the
+  coefficients.
+
+By the rule set in section 191, the limit for soft particles (real
+index at most 1.05, imaginary at most 0.005) is therefore x_v 40, about
+2.6 um of equal-volume radius at 550 nm in water, not 60; the rest keep
+30. `size_parameter_max(m)` gives the limit, and a call beyond it is
+refused naming the limit that applies and the largest radius allowed.
+The two failure modes at 50 and 60 are those of section 191 (C1 and C2
+wandering, then the convergence failing), reached at smaller sizes for
+the more elongated shapes and for absorption.
+
+**What remains.** Larger soft particles need the T matrix in extended
+precision in the package, or another method; sizes beyond x = 150 are a separate question
+(section 190's alternative). Neither is started.
