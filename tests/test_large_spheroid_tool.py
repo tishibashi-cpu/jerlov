@@ -141,3 +141,61 @@ def test_a_weak_particle_is_rayleigh_gans(tools):
     want = (m * m - 1) * volume / (4 * math.pi) * form
     got = r["forward"][k, 0]
     assert abs(abs(got) - abs(want)).max() < 5e-3 * abs(want).max()
+
+
+# -- the stored checks --------------------------------------------------------
+
+def _worst(rows, column):
+    return max(abs(float(r[column])) for r in rows)
+
+
+def _soft(rows):
+    return [r for r in rows if float(r["m"].split("+")[0]) <= 1.05]
+
+
+def test_the_steps_are_fine_enough():
+    assert _worst(_rows("steps.csv"), "rel_cext") < 1e-3
+
+
+def test_the_wave_meets_the_cross_sections_on_spheres():
+    rows = _rows("spheres.csv")
+    assert {r["x"] for r in rows} == {"60", "100", "150", "300", "600"}
+    large = [r for r in _soft(rows) if float(r["x"]) >= 150]
+    assert len(large) == 9
+    for column in ("rel_cext", "rel_csca", "rel_csca_angles"):
+        assert _worst(large, column) < 0.01
+    # the backscattered fraction does not pass, as section 195 says
+    assert _worst(large, "rel_back") > 0.9
+
+
+def test_the_rays_miss_them():
+    rows = [r for r in _rows("rays_spheres.csv")
+            if r["x"] == "150" and r["m"] == "1.05+0i"]
+    assert {r["form"] for r in rows} == {"surface", "volume"}
+    assert min(abs(float(r["rel_cext"])) for r in rows) > 0.01
+
+
+def test_a_stored_sphere_is_reproduced(tools):
+    _, fw, _ = tools
+    row = fw.sphere_row(60.0, 1.05, 5)
+    want = next(r for r in _rows("spheres.csv")
+                if r["x"] == "60" and r["m"] == row["m"])
+    for column in ("rel_cext", "rel_csca_angles"):
+        assert float(row[column]) == pytest.approx(float(want[column]),
+                                                   abs=1e-5)
+
+
+def test_the_wave_against_the_t_matrix(tools):
+    _, fw, _ = tools
+    refs = {(r["a_over_b"], r["x_v"]): r for r in _rows("tmatrix.csv")}
+    rows = _rows("spheroids.csv")
+    wave = [r for r in rows if r["form"] == "wave"]
+    assert {(r["a_over_b"], r["x_v"]) for r in wave} == set(refs)
+    for column in ("rel_cext", "rel_csca", "rel_csca_angles"):
+        assert _worst(wave, column) < 0.01
+    rays = [r for r in rows if r["form"] != "wave"]
+    assert min(abs(float(r["rel_cext"])) for r in rays) > 0.05
+    # run one again, with fewer tilts
+    r = fw.random_orientation(2.0, 60.0, 1.05, 8)
+    exact = fw.read_reference(refs["2", "60"])
+    assert r["cext"] == pytest.approx(exact["cext"], rel=3e-3)
