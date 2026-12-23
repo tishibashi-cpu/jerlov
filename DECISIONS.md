@@ -14741,3 +14741,89 @@ the more elongated shapes and for absorption.
 **What remains.** Larger soft particles need the T matrix in extended
 precision in the package, or another method; sizes beyond x = 150 are a separate question
 (section 190's alternative). Neither is started.
+
+## 193. Spheroids beyond size parameter 150 in tools: physical optics on traced rays, and the DDA (1.45.1): the plan
+
+Asked on 2026-12-23 which of the remaining candidates to take, the user
+chose sizes beyond x = 150 ("x > 150(DDA・PGOH)"). The package does not
+change.
+
+### Which method does what
+
+- **The DDA cannot give an orientation average here.** M. A. Yurkin,
+  V. P. Maltsev and A. G. Hoekstra (2007), J. Quant. Spectrosc. Radiat.
+  Transfer 106, 546-557 (read as arXiv:0704.0037), Table 1, needed
+  1.3e8 dipoles for one sphere of x = 160 at m = 1.05 and 9.6 dipoles per
+  wavelength, on a cluster. This machine has 15 GB. ADDA is therefore an
+  independent check at fixed orientation only, at the coarser dipoles
+  that fit, its own error first measured on a sphere against Lorenz-Mie.
+- **The method for the sizes themselves is the physical-geometric optics
+  hybrid**: the field on the particle's surface by geometric optics,
+  mapped to the far field by the exact surface integral. Source: P. Yang,
+  J. Ding, R. L. Panetta, K.-N. Liou, G. W. Kattawar and M. Mishchenko
+  (2019), Prog. Electromagn. Res. 164, 27-61 (open access; read at
+  par.nsf.gov, 10096983), Eq. (22) for the integral and Eqs. (35) to (39)
+  for the sum over orders of reflection. The original papers (Bi, Yang,
+  Kattawar, Hu and Baum 2011, doi:10.1016/j.jqsrt.2011.02.015; Yang and
+  Liou 1996, 1997) have not been read. Yang et al. treat particles with
+  flat facets, where each beam's integral is closed; a spheroid has none,
+  so what follows is this project's own and rests on the checks.
+
+### The tool: `tools/pgoh.py`
+
+- Rays enter on a Gauss-Legendre by trapezoidal grid over the lit half
+  of the spheroid, taken as a sphere stretched along its axis (chords
+  stay chords, and the edge of the lit half is a great circle).
+- At each surface the Fresnel coefficients act on the vector field. The
+  tangential E and H just outside are the incident plus reflected field
+  on the lit half, and the transmitted field at each later meeting with
+  the surface; beyond the critical angle the evanescent field is kept,
+  since its tangential parts are continuous.
+- The amplitude follows the cross section of the ray tube, from the
+  derivatives of the ray's position and direction with respect to its two
+  entry coordinates, carried analytically. Each focal line crossed turns
+  the phase by -pi/2 (time factor exp(-i omega t)).
+- The integral is over entry coordinates, so a caustic on the surface is
+  integrable. No incident field is subtracted: its integral over a closed
+  surface is zero.
+- Absorption: real rays, the complex index in the Fresnel coefficients
+  and exp(-k_i s) along the path; for imaginary indices small against
+  the real one.
+- C_ext by the optical theorem, C_abs from the rays, C_sca both as their
+  difference and as the integral over angles; the two need not agree,
+  and their difference is reported as the method's own inconsistency.
+- Random orientation by quadrature over the tilt of the axis and the
+  azimuth of scattering. The far-field sums are non-uniform Fourier
+  sums, by finufft where it is installed and directly in NumPy otherwise.
+
+What geometric optics leaves out is the field near the edge of the
+shadow, a relative error expected to fall like x^(-2/3).
+
+### Checks, set now
+
+1. **The implementation.** (a) The power carried out by the rays plus
+   that absorbed equals the power entering within 1e-6, for an index
+   without absorption and one with. (b) A sphere entered at two
+   orientations gives the same amplitudes within 1e-8. (c) Doubling the
+   ray grid changes C_ext by less than 1e-6 relative at x = 150.
+   (d) finufft against the direct sum within 1e-8 of the largest
+   amplitude.
+2. **Spheres against `tools/mie.py`**, x = 60, 100, 150, 300, 600 and
+   1000, m = 1.02, 1.05, 1.05 + 0.005i, 1.2 + 0.005i and 1.53 + 0.008i:
+   wanted at x >= 150, C_ext and C_sca within 1 percent, 1 - g within 5
+   percent and the backscattered fraction within 10 percent, the last two
+   averaged over sizes within 2 percent of x since a sphere's ripple is
+   finer than any distribution of sizes.
+3. **Spheroids in random orientation against the T matrix**: m = 1.05,
+   a/b = 0.5, 2 and 3 at x_v = 60 (reported), and a/b = 2 at x_v = 100 and
+   150 in double-double (section 175): the same limits as check 2 at 100
+   and 150.
+4. **Fixed orientation beyond 150 against ADDA**: a/b = 2, m = 1.05,
+   three tilts, at the largest x_v that fits in memory; C_ext within 1
+   percent plus ADDA's own error on the sphere of the same x and dipole
+   size.
+
+Where a limit of checks 2 to 4 is missed it is recorded, with the size
+from which it is met, and the tool states that range; the limits are not
+moved. Whether any of this enters the package is a later question. A
+patch release, 1.45.1, tools and data only; the default author.
