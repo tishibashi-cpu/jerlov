@@ -4,6 +4,23 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.45.1 — 2026-12-23
+
+Spheroids beyond size parameter 150, in tools (DECISIONS.md sections 193
+and 194). The package is unchanged. No shipped value changed.
+
+**New.** `tools/pgoh.py`: a spheroid's far field from rays traced through
+it, by the surface or the volume integral of Yang et al. (2019).
+`tools/forward_wave.py`: the field carried through the particle as a
+one-way wave instead, with the same volume integral.
+
+**Found.** The rays miss the limits set for them: for a sphere of size
+parameter 150 and index 1.05 the surface integral gives an extinction 3.6
+percent low, because rays do not describe the edge of the shadow. The
+wave is within 0.12 percent of Lorenz-Mie at size parameters 60 and 100
+for that index, but its backscattered light is too weak by tens of
+percent, so it is for cross sections and forward light only.
+
 ## 1.45.0 — 2026-12-18
 
 Spheroids: mixtures of shapes, and larger soft particles (DECISIONS.md

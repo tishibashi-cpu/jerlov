@@ -41,7 +41,7 @@ import numpy as np
 import tmatrix
 
 HERE = pathlib.Path(__file__).resolve().parent
-DATA = HERE.parent / "examples" / "data" / "pgoh"
+DATA = HERE.parent / "examples" / "data" / "large"
 
 
 # -- vectors, stored as arrays of shape (3, ...) ------------------------------
@@ -589,3 +589,10 @@ def check_spheres(path, workers=2, log=print):
             for x in xs for m in INDICES]
     jobs.sort(key=lambda j: j[1][0])
     return _run(jobs, path, workers, log)
+
+
+if __name__ == "__main__":
+    import sys
+    # python tools/pgoh.py [OUT_DIR]: section 193's check 2
+    check_spheres((pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else DATA)
+                  / "rays_spheres.csv")
