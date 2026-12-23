@@ -14952,3 +14952,71 @@ sphere's within 10 percent (m = 1.05), and for harder particles from about
 300. That was seen on spheres only: a spheroid of those sizes has nothing
 here to be checked against. The gap from about 100 to 600 for soft
 particles stays open. Nothing enters the package.
+
+## 196. The backscattering of large soft spheroids, by solving the volume integral equation (1.45.2): the plan
+
+Asked on 2026-12-23 to go on to the next candidate, taken from section
+195's end: the light a soft particle sends backward between x of about
+100 and 600, which neither the one-way wave nor the rays give.
+
+**What is missing and why a full solution is within reach.** The one-way
+wave leaves out the light reflected inside. The volume integral equation
+for the field inside, E = E_inc + (I + grad div) g * ((m^2 - 1) E), leaves
+nothing out. The DDA solves it too, on dipoles much finer than the
+wavelength (section 193), since a stepped surface scatters backward by
+itself. For an index close to 1 the grid can be coarser: the field inside
+holds spatial frequencies up to about m, light scattered backward needs
+the shape's frequencies up to about 2, and a spheroid's Fourier transform
+is known in closed form. So the shape is put on the grid by its Fourier
+transform, cut at the grid's highest frequency, not by counting points
+inside; about 4.3 points a wavelength hold it.
+
+**The method**, for `tools/volume_wave.py`:
+
+- The convolution by FFT with the Green's function cut off beyond the
+  particle's diameter, whose transform is finite, on a grid padded so
+  that nothing comes round: F. Vico, L. Greengard and M. Ferrando (2016),
+  J. Comput. Phys. 323, 191-203 (not read; the transform of the cut
+  function is derived here again, and the cut is averaged over a range of
+  radii by a smooth weight so that the derivatives of its edge do not
+  ring). Unknowns only inside the particle and a thin skin.
+- BiCGStab for the solution. Absorbing borders with the convergent Born
+  series (Osnabrugge, Leedumrongwatthanakun and Vellekoop 2016,
+  arXiv:1601.05997; Krueger, Brenner and Kienle 2017, Opt. Express 25,
+  25165; neither read in full) were tried first and dropped: light came
+  round through a border thin enough to be worth having.
+- The far field is the volume integral over the solution, each direction
+  by the axis it lies nearest to, with smooth weights.
+- The jump of the normal field at the surface is smoothed over a grid
+  step, an error of second order in m^2 - 1, so this is for soft
+  particles.
+
+**A trial before this plan** (a prototype, spheres, m = 1.05, 4.3 points
+a wavelength, a residual of 1e-4) gave C_ext within 7e-4 at x = 20 and 40,
+2.3e-4 at 60 and 3.3e-5 at 100, 1 - g within 0.4 percent and the
+backscattered fraction within 3.2 percent (0.3 at x = 100), but the light
+between 140 and 180 degrees up to 28 percent low, with x = 100 in 57 s.
+
+**The checks, set now.** The limits are those of section 193: C_ext and
+C_sca 1 percent, 1 - g 5 percent, the backscattered fraction 10 percent;
+and, new, the light in 140 to 180 degrees 10 percent. Required for real
+indices up to 1.05, reported for 1.2.
+
+1. At x = 60, m = 1.05: a finer step (3/4), a residual of 1e-5, a wider
+   skin and a wider cut each change C_ext by less than 1e-3 and the
+   backscattered fraction by less than 5 percent. A sphere turned by 40
+   degrees through the tilted-spheroid code is the same within 1e-3.
+2. Spheres against Lorenz-Mie, x = 60, 100, 150 and 200, and the largest
+   that fits here, m = 1.02, 1.05, 1.05 + 0.005i and 1.2 + 0.005i, one
+   size each.
+3. Random orientation against the T matrix's results of section 195 (x_v
+   = 60 at a/b 0.5, 2 and 3; x_v = 100 at a/b 2), both polarisations.
+4. The three fixed orientations of ADDA at x_v = 160: C_ext within 1.5e-2,
+   as in section 195.
+5. Reported, not a check: from what size the rays' surface integral takes
+   over, by both methods at the same spheres and spheroids.
+
+If the grid that meets 1 is finer than the trial's, the finer one is used
+throughout. A limit missed is recorded and not moved. Whether this enters
+the package is a later question. A patch release, 1.45.2, tools and data
+only; the default author.
