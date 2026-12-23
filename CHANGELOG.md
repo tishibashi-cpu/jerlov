@@ -7,19 +7,28 @@ always resolves to the latest version.
 ## 1.45.1 — 2026-12-23
 
 Spheroids beyond size parameter 150, in tools (DECISIONS.md sections 193
-and 194). The package is unchanged. No shipped value changed.
+to 195). The package is unchanged. No shipped value changed.
 
-**New.** `tools/pgoh.py`: a spheroid's far field from rays traced through
-it, by the surface or the volume integral of Yang et al. (2019).
-`tools/forward_wave.py`: the field carried through the particle as a
-one-way wave instead, with the same volume integral.
+**New.** `tools/forward_wave.py` carries the light through a large soft
+spheroid as a one-way wave and takes the far field by the volume integral
+of Yang et al. (2019). `tools/pgoh.py` does the same from traced rays (the
+physical-geometric optics hybrid), for comparison.
 
-**Found.** The rays miss the limits set for them: for a sphere of size
-parameter 150 and index 1.05 the surface integral gives an extinction 3.6
-percent low, because rays do not describe the edge of the shadow. The
-wave is within 0.12 percent of Lorenz-Mie at size parameters 60 and 100
-for that index, but its backscattered light is too weak by tens of
-percent, so it is for cross sections and forward light only.
+**Checks.** For relative indices up to 1.05 the wave's extinction cross
+section is within 0.14 percent of Lorenz-Mie for spheres of size parameter
+60 to 600, within 0.16 percent of the T matrix for spheroids in random
+orientation at 60 and 100, and within 0.6 percent of the discrete dipole
+code ADDA for a spheroid of 160 at three tilts, where ADDA's own error is
+0.5 percent. The scattering cross section is within 0.6 percent.
+
+**Found.** The rays miss the limits set for them: at size parameter 150
+and index 1.05 the extinction is 2.9 to 3.6 percent low, because rays do
+not describe the edge of the shadow.
+
+**Not solved.** Neither method gives the backscattered light: the wave
+leaves out light reflected inside the particle, and at index 1.05 its
+backscattered fraction is too small by up to 94 percent. Backscattering
+beyond the reach of the T matrix stays open.
 
 ## 1.45.0 — 2026-12-18
 

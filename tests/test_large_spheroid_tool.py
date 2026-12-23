@@ -199,3 +199,12 @@ def test_the_wave_against_the_t_matrix(tools):
     r = fw.random_orientation(2.0, 60.0, 1.05, 8)
     exact = fw.read_reference(refs["2", "60"])
     assert r["cext"] == pytest.approx(exact["cext"], rel=3e-3)
+
+
+def test_the_wave_against_adda():
+    rows = _rows("adda.csv")
+    sphere = next(r for r in rows if r["a_over_b"] == "1")
+    own = abs(float(sphere["rel"]))
+    tilted = [r for r in rows if r["a_over_b"] != "1"]
+    assert {r["tilt"] for r in tilted} == {"0", "45", "90"}
+    assert _worst(tilted, "rel") < 0.01 + own
