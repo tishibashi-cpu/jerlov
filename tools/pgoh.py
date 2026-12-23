@@ -26,7 +26,7 @@ ratio eps = a / b is the semi-axis across the axis of symmetry over the
 one along it, as in tools/tmatrix.py.
 
 This is an approximation: the field near the edge of the shadow is not
-geometric optics. Section 194 says how large the error is and where.
+geometric optics. Section 195 says how large the error is and where.
 
 This is a tool for the checks, not part of the package.
 """
