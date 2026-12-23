@@ -14741,3 +14741,214 @@ the more elongated shapes and for absorption.
 **What remains.** Larger soft particles need the T matrix in extended
 precision in the package, or another method; sizes beyond x = 150 are a separate question
 (section 190's alternative). Neither is started.
+
+## 193. Spheroids beyond size parameter 150 in tools: physical optics on traced rays, and the DDA (1.45.1): the plan
+
+Asked on 2026-12-23 which of the remaining candidates to take, the user
+chose sizes beyond x = 150 ("x > 150(DDA・PGOH)"). The package does not
+change.
+
+### Which method does what
+
+- **The DDA cannot give an orientation average here.** M. A. Yurkin,
+  V. P. Maltsev and A. G. Hoekstra (2007), J. Quant. Spectrosc. Radiat.
+  Transfer 106, 546-557 (read as arXiv:0704.0037), Table 1, needed
+  1.3e8 dipoles for one sphere of x = 160 at m = 1.05 and 9.6 dipoles per
+  wavelength, on a cluster. This machine has 15 GB. ADDA is therefore an
+  independent check at fixed orientation only, at the coarser dipoles
+  that fit, its own error first measured on a sphere against Lorenz-Mie.
+- **The method for the sizes themselves is the physical-geometric optics
+  hybrid**: the field on the particle's surface by geometric optics,
+  mapped to the far field by the exact surface integral. Source: P. Yang,
+  J. Ding, R. L. Panetta, K.-N. Liou, G. W. Kattawar and M. Mishchenko
+  (2019), Prog. Electromagn. Res. 164, 27-61 (open access; read at
+  par.nsf.gov, 10096983), Eq. (22) for the integral and Eqs. (35) to (39)
+  for the sum over orders of reflection. The original papers (Bi, Yang,
+  Kattawar, Hu and Baum 2011, doi:10.1016/j.jqsrt.2011.02.015; Yang and
+  Liou 1996, 1997) have not been read. Yang et al. treat particles with
+  flat facets, where each beam's integral is closed; a spheroid has none,
+  so what follows is this project's own and rests on the checks.
+
+### The tool: `tools/pgoh.py`
+
+- Rays enter on a Gauss-Legendre by trapezoidal grid over the lit half
+  of the spheroid, taken as a sphere stretched along its axis (chords
+  stay chords, and the edge of the lit half is a great circle).
+- At each surface the Fresnel coefficients act on the vector field. The
+  tangential E and H just outside are the incident plus reflected field
+  on the lit half, and the transmitted field at each later meeting with
+  the surface; beyond the critical angle the evanescent field is kept,
+  since its tangential parts are continuous.
+- The amplitude follows the cross section of the ray tube, from the
+  derivatives of the ray's position and direction with respect to its two
+  entry coordinates, carried analytically. Each focal line crossed turns
+  the phase by -pi/2 (time factor exp(-i omega t)).
+- The integral is over entry coordinates, so a caustic on the surface is
+  integrable. No incident field is subtracted: its integral over a closed
+  surface is zero.
+- Absorption: real rays, the complex index in the Fresnel coefficients
+  and exp(-k_i s) along the path; for imaginary indices small against
+  the real one.
+- C_ext by the optical theorem, C_abs from the rays, C_sca both as their
+  difference and as the integral over angles; the two need not agree,
+  and their difference is reported as the method's own inconsistency.
+- Random orientation by quadrature over the tilt of the axis and the
+  azimuth of scattering. The far-field sums are non-uniform Fourier
+  sums, by finufft where it is installed and directly in NumPy otherwise.
+
+What geometric optics leaves out is the field near the edge of the
+shadow, a relative error expected to fall like x^(-2/3).
+
+### Checks, set now
+
+1. **The implementation.** (a) The power carried out by the rays plus
+   that absorbed equals the power entering within 1e-6, for an index
+   without absorption and one with. (b) A sphere entered at two
+   orientations gives the same amplitudes within 1e-8. (c) Doubling the
+   ray grid changes C_ext by less than 1e-6 relative at x = 150.
+   (d) finufft against the direct sum within 1e-8 of the largest
+   amplitude.
+2. **Spheres against `tools/mie.py`**, x = 60, 100, 150, 300, 600 and
+   1000, m = 1.02, 1.05, 1.05 + 0.005i, 1.2 + 0.005i and 1.53 + 0.008i:
+   wanted at x >= 150, C_ext and C_sca within 1 percent, 1 - g within 5
+   percent and the backscattered fraction within 10 percent, the last two
+   averaged over sizes within 2 percent of x since a sphere's ripple is
+   finer than any distribution of sizes.
+3. **Spheroids in random orientation against the T matrix**: m = 1.05,
+   a/b = 0.5, 2 and 3 at x_v = 60 (reported), and a/b = 2 at x_v = 100 and
+   150 in double-double (section 175): the same limits as check 2 at 100
+   and 150.
+4. **Fixed orientation beyond 150 against ADDA**: a/b = 2, m = 1.05,
+   three tilts, at the largest x_v that fits in memory; C_ext within 1
+   percent plus ADDA's own error on the sphere of the same x and dipole
+   size.
+
+Where a limit of checks 2 to 4 is missed it is recorded, with the size
+from which it is met, and the tool states that range; the limits are not
+moved. Whether any of this enters the package is a later question. A
+patch release, 1.45.1, tools and data only; the default author.
+
+## 194. Beyond x = 150: what the rays miss, and the field carried as a wave instead (1.45.1)
+
+Written on 2026-12-23 after section 193's sphere check had run to x =
+150 and before the checks set below.
+
+**The rays do not meet the limits.** For m = 1.05 at x = 150 the surface
+integral of section 193 gives C_ext 3.6 percent low, and C_sca by angles
+7.6 percent low; at m = 1.02 the light it sends beyond about 30 degrees is
+tens of times too much. The error is that of the fields near the edge of
+the shadow, not of the quadrature. For so weak an index the volume
+integral (Eq. 23 of Yang et al. 2019), whose factor 1 - m^2 multiplies the
+error, does better to the side and behind but not in C_ext (8.5 percent
+low at x = 60, 9.1 at 100, m = 1.05). The tool keeps both forms, since the
+comparison is the finding. Section 193's check 1 (c), 1e-6 on doubling
+the grid, is also missed: caustics and the critical angle leave kinks, and
+C_ext settles to about 1e-5 (volume) and 1e-4 (surface) at the grids used.
+
+**The change: the field inside by a one-way wave equation.** What a soft
+particle does to light is mostly forward: the field is carried through it
+plane by plane, each step the exact propagation of the angular spectrum in
+the medium, exp(i dz sqrt(1 - q^2)) by FFT, and a phase (m - 1) dz where
+the plane is inside the particle (the split-step or beam propagation
+method). Diffraction at the edge is then in the field, which is what the
+rays lack. The far field is the same volume integral, Eq. (23), which on
+the planes is a sum of FFTs and gives every direction of the forward and
+backward halves at once. The amplitude inside carries the transmission at
+normal incidence, 2 / (1 + m); light reflected inside is left out, as is
+the turning of the polarisation, so the light scattered along the
+scattering plane's polarisation is the scalar field times cos(theta).
+This is written from the equation above, not from a paper or a code, and
+rests on the checks. A trial on a sphere of x = 60 (a prototype; it also
+showed that the factor 2 / (1 + m) was needed) gave C_ext within 1.4e-4,
+9e-4 and 5e-3 at m = 1.02, 1.05 and 1.2 + 0.005i, and the backward half
+off by tens of percent.
+
+**The checks for it, set now**, in `tools/forward_wave.py`, the limits
+those of section 193 (C_ext and C_sca 1 percent, 1 - g 5 percent, the
+backscattered fraction 10 percent) and required for real indices up to
+1.05, reported for 1.2:
+
+1. Halving both steps, and widening the grid by a quarter, change C_ext
+   by less than 1e-3 at x = 150; a sphere through the tilted-spheroid
+   code is the same at any tilt.
+2. Spheres at x = 60, 100, 150, 300 and 600 (five sizes within 2 percent
+   up to 300, one at 600), m = 1.02, 1.05, 1.05 + 0.005i and 1.2 + 0.005i.
+3. Random orientation against the T matrix, as section 193's check 3, with
+   the rays' result beside it at x_v = 60.
+4. ADDA at fixed orientation beyond x_v = 150, as section 193's check 4.
+
+The backscattered fraction is not expected to pass, from the trial.
+
+
+## 195. Spheroids beyond x = 150 in tools (1.45.1): the results
+
+The numbers below are in `examples/data/large/` and recomputed by
+`tests/test_large_spheroid_tool.py`.
+
+**The one-way wave (`tools/forward_wave.py`), section 194's checks.**
+
+1. Steps: met. At x = 150 halving both steps moves C_ext by 3.2e-5 (m =
+   1.05) and 2.8e-4 (1.2 + 0.005i), a grid wider by a quarter by at most
+   4.2e-7, and a sphere through the tilted-spheroid code is the same at
+   40 degrees of tilt within 6.7e-16 (`steps.csv`).
+2. Spheres (`spheres.csv`): **C_ext and C_sca met** for real indices up to
+   1.05 at every size from 60 to 600: C_ext within 1.4e-3, C_sca within
+   5.2e-3 as C_ext - C_abs and 5.4e-3 as the sum over directions. At m =
+   1.2 + 0.005i C_ext is within 3.4e-3 and C_sca within 2.6e-2. **1 - g and
+   the backscattered fraction not met.** At x >= 150 and m = 1.05, 1 - g is
+   28 to 41 percent too small and the backscattered fraction 87 to 94
+   percent too small; with an imaginary index of 0.005 the fraction is 9
+   to 54 percent too small. The error in g itself is at most 0.0077.
+   What is missing is light reflected inside the particle.
+3. Random orientation against the T matrix (`tmatrix.csv`,
+   `spheroids.csv`): m = 1.05, x_v =
+   60 at a/b 0.5, 2 and 3 and x_v = 100 at a/b 2, 24 tilts: **C_ext and
+   C_sca met**, C_ext within 1.6e-3 and the sum over directions within
+   2.2e-3 (at x_v = 100, 4.6e-4 and 1.8e-3). **1 - g and the
+   backscattered fraction not met**: 12 to 20 percent and 37 to 74 percent
+   too small. The x_v = 150
+   comparison section 193 asked for was **not made**: the T matrix there
+   (a/b 2) ran out of memory with n_max 250 and 1000 points, and with 240
+   and 540 points it diverged (C_ext of 1e20). The ADDA check below is the
+   only one at that size.
+4. ADDA at fixed orientation, x_v = 160, a/b = 2, m = 1.05, 5.0 dipoles
+   per wavelength (`adda.csv`): **met.** ADDA's
+   own error on the sphere of x = 160 is 5.2e-3 against Lorenz-Mie, so the
+   limit was 1.5e-2; the wave's C_ext is off by -2.7e-3, 5.7e-3 and 5.9e-4
+   at tilts of 0, 45 and 90 degrees. The sphere was solved to a residual of
+   1e-4, the spheroids to 1e-3 to save time.
+
+**The rays (`tools/pgoh.py`), section 193's checks.** (a) The power
+balance is exact without absorption; with it the parts miss the whole by
+1.2e-4 at m = 1.05 + 0.005i, not within 1e-6, because with a complex index
+the Fresnel coefficients do not split the power exactly. (b) Met. (c) Not
+met (section 194). (d) finufft and the direct sum agree within the 1e-6
+its test sets; 1e-8 was asked. Check 2, the spheres
+(`rays_spheres.csv`): the surface
+integral is off in C_ext by up to 10 percent at x = 60 and 100 and by up
+to 3.9 percent at 150. For m = 1.05 it meets the limits on the cross
+sections from x = 600 (3.0e-3 and 2.2e-3 at 600 and 1000) and every limit
+at 1000; at 1.2 + 0.005i and 1.53 + 0.008i C_ext comes within 1 percent
+only at 1000, with the sum over directions still 1.8 and 1.9 percent
+low; at 1.02 it does not settle (4.8 percent at 300, 2.5 at 1000). **Its
+backscattered fraction meets 10 percent** at 1.53 + 0.008i at every size,
+at 1.2 + 0.005i from 300, at 1.05 from 600 and at 1.05 + 0.005i at 1000,
+where it is too large by a factor of 1.6 to 12 at 150 and below. The volume
+integral, run to 300, is off by 1.4 to 4.3 percent in C_ext at 300. At x_v = 60 in random orientation (a/b = 2, m =
+1.05) C_ext is 5.2 percent low by the surface integral and 6.0 percent by
+the volume integral, where the wave is 0.13 percent high.
+
+**Tried and not kept.** Adding to the wave the light the rays put after
+their first inner reflection, amplitude by amplitude: at x = 60 it gave
+1.5 times the light between 40 and 90 degrees where the wave alone has 0.8
+(sphere and a/b = 2, m = 1.05), and was worse for m = 1.02.
+
+**What this settles.** For soft particles beyond the T matrix, cross
+sections and forward light come from the wave, at seconds to minutes an
+orientation, within about half a percent. Their backscattering, which
+ocean colour depends on most, comes from neither between the T matrix's
+sizes and x of about 600; from there the rays' surface integral gives a
+sphere's within 10 percent (m = 1.05), and for harder particles from about
+300. That was seen on spheres only: a spheroid of those sizes has nothing
+here to be checked against. The gap from about 100 to 600 for soft
+particles stays open. Nothing enters the package.

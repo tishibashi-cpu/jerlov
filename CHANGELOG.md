@@ -4,6 +4,34 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.45.1 — 2026-12-23
+
+Spheroids beyond size parameter 150, in tools (DECISIONS.md sections 193
+to 195). The package is unchanged. No shipped value changed.
+
+**New.** `tools/forward_wave.py` carries the light through a large soft
+spheroid as a one-way wave and takes the far field by the volume integral
+of Yang et al. (2019). `tools/pgoh.py` does the same from traced rays (the
+physical-geometric optics hybrid), for comparison.
+
+**Checks.** For relative indices up to 1.05 the wave's extinction cross
+section is within 0.14 percent of Lorenz-Mie for spheres of size parameter
+60 to 600, within 0.16 percent of the T matrix for spheroids in random
+orientation at 60 and 100, and within 0.6 percent of the discrete dipole
+code ADDA for a spheroid of 160 at three tilts, where ADDA's own error is
+0.5 percent. The scattering cross section is within 0.6 percent.
+
+**Found.** The rays miss the limits set for them: at size parameter 150
+and index 1.05 the extinction is 2.9 to 3.6 percent low, because rays do
+not describe the edge of the shadow.
+
+**Not solved.** The wave leaves out light reflected inside the particle,
+and at index 1.05 its backscattered fraction is too small by up to 94
+percent. The rays give a sphere's within 10 percent only when it is large
+enough: from size parameter 600 at index 1.05, from 300 at 1.2.
+Backscattering by soft particles between the T matrix's sizes and those
+stays open.
+
 ## 1.45.0 — 2026-12-18
 
 Spheroids: mixtures of shapes, and larger soft particles (DECISIONS.md
