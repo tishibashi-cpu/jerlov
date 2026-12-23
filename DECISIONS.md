@@ -14827,3 +14827,54 @@ Where a limit of checks 2 to 4 is missed it is recorded, with the size
 from which it is met, and the tool states that range; the limits are not
 moved. Whether any of this enters the package is a later question. A
 patch release, 1.45.1, tools and data only; the default author.
+
+## 194. Beyond x = 150: what the rays miss, and the field carried as a wave instead (1.45.1)
+
+Written on 2026-12-23 after section 193's sphere check had run to x =
+150 and before the checks set below.
+
+**The rays do not meet the limits.** For m = 1.05 at x = 150 the surface
+integral of section 193 gives C_ext 3.6 percent low, and C_sca by angles
+7.6 percent low; at m = 1.02 the light it sends beyond about 30 degrees is
+tens of times too much. The error is that of the fields near the edge of
+the shadow, not of the quadrature. For so weak an index the volume
+integral (Eq. 23 of Yang et al. 2019), whose factor 1 - m^2 multiplies the
+error, does better to the side and behind but not in C_ext (8.5 percent
+low at x = 60, 9.1 at 100, m = 1.05). The tool keeps both forms, since the
+comparison is the finding. Section 193's check 1 (c), 1e-6 on doubling
+the grid, is also missed: caustics and the critical angle leave kinks, and
+C_ext settles to about 1e-5 (volume) and 1e-4 (surface) at the grids used.
+
+**The change: the field inside by a one-way wave equation.** What a soft
+particle does to light is mostly forward: the field is carried through it
+plane by plane, each step the exact propagation of the angular spectrum in
+the medium, exp(i dz sqrt(1 - q^2)) by FFT, and a phase (m - 1) dz where
+the plane is inside the particle (the split-step or beam propagation
+method). Diffraction at the edge is then in the field, which is what the
+rays lack. The far field is the same volume integral, Eq. (23), which on
+the planes is a sum of FFTs and gives every direction of the forward and
+backward halves at once. The amplitude inside carries the transmission at
+normal incidence, 2 / (1 + m); light reflected inside is left out, as is
+the turning of the polarisation, so the light scattered along the
+scattering plane's polarisation is the scalar field times cos(theta).
+This is written from the equation above, not from a paper or a code, and
+rests on the checks. A trial on a sphere of x = 60 (a prototype; it also
+showed that the factor 2 / (1 + m) was needed) gave C_ext within 1.4e-4,
+9e-4 and 5e-3 at m = 1.02, 1.05 and 1.2 + 0.005i, and the backward half
+off by tens of percent.
+
+**The checks for it, set now**, in `tools/forward_wave.py`, the limits
+those of section 193 (C_ext and C_sca 1 percent, 1 - g 5 percent, the
+backscattered fraction 10 percent) and required for real indices up to
+1.05, reported for 1.2:
+
+1. Halving both steps, and widening the grid by a quarter, change C_ext
+   by less than 1e-3 at x = 150; a sphere through the tilted-spheroid
+   code is the same at any tilt.
+2. Spheres at x = 60, 100, 150, 300 and 600 (five sizes within 2 percent
+   up to 300, one at 600), m = 1.02, 1.05, 1.05 + 0.005i and 1.2 + 0.005i.
+3. Random orientation against the T matrix, as section 193's check 3, with
+   the rays' result beside it at x_v = 60.
+4. ADDA at fixed orientation beyond x_v = 150, as section 193's check 4.
+
+The backscattered fraction is not expected to pass, from the trial.
