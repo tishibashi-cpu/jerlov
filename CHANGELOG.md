@@ -4,6 +4,32 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.45.2 — 2026-12-24
+
+Backscattering by large soft spheroids, in tools (DECISIONS.md sections
+196 and 197). The package is unchanged. No shipped value changed.
+
+**New.** `tools/volume_wave.py` solves the volume integral equation for the
+field inside a soft spheroid on a grid of five points a wavelength, which
+keeps the light reflected inside that `tools/forward_wave.py` leaves out.
+
+**Checks.** For relative indices up to 1.05 the backscattered fraction is
+within 4.3 percent of Lorenz-Mie for spheres of size parameter 60 to 250,
+and within 0.7 percent of the T matrix for spheroids in random orientation
+at 60 and 100. Extinction is within 0.11 percent of both, and within 0.5
+percent of the discrete dipole code ADDA for a spheroid of 160 at three
+tilts. The light between 140 and 180 degrees is up to 9 percent low.
+
+**Corrected.** 1.45.1 said the rays of `tools/pgoh.py` give a soft sphere's
+backscattered fraction within 10 percent from size parameter 600 at index
+1.05. That holds for a mean over sizes within 2 percent; for one size the
+error is 23 percent at 600 and 14 percent at 1000.
+
+**Not solved.** Size parameter 300 was not tried, for want of memory,
+so backscattering by a soft particle of one size stays open from there to
+about 1000. At index 1.2 the solution did not converge at size parameter
+100.
+
 ## 1.45.1 — 2026-12-23
 
 Spheroids beyond size parameter 150, in tools (DECISIONS.md sections 193

@@ -1,5 +1,6 @@
 """Large soft spheroids, every direction: the volume integral equation for
-the field inside, solved on a grid by FFT. DECISIONS.md section 196.
+the field inside, solved on a grid by FFT. DECISIONS.md sections 196 and
+197.
 
 The field inside, E = E_inc + (I + grad div) g * ((m^2 - 1) E), holds the
 light reflected inside the particle that tools/forward_wave.py leaves out.

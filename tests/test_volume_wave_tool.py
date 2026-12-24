@@ -128,3 +128,19 @@ def test_the_tilts_against_adda():
     assert [r["tilt"] for r in rows] == ["0", "45", "90"]
     for r in rows:
         assert abs(float(r["cext"]) / float(r["cext_adda"]) - 1) < 0.015
+
+
+def test_no_rays_for_one_soft_size():
+    # section 197: the rays' surface integral at m = 1.05 leaves a limit at
+    # every size up to 1000
+    rows = [r for r in _rows("volume_rays.csv") if r["m"] == "1.05+0i"]
+    spheres = {r["x"]: r for r in rows if r["shape"] == "sphere"}
+    want = {"150": 0.63, "200": -0.06, "250": -0.33, "400": 0.68,
+            "600": -0.23, "1000": 0.14}
+    for x, rel in want.items():
+        assert float(spheres[x]["rel_back"]) == pytest.approx(rel, abs=0.006)
+    assert 0.54 <= float(spheres["200"]["band_10_20"]) < 0.57
+    assert 0.54 < float(spheres["200"]["band_20_40"]) < 0.575
+    tilted = [r for r in rows if r["shape"] == "a/b 2" and r["x"] == "100"]
+    assert [r["tilt"] for r in tilted] == ["0", "45", "90"]
+    assert all(4.2 < 1 + float(r["rel_back"]) < 6.1 for r in tilted)
