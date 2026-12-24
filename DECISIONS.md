@@ -15084,3 +15084,47 @@ stays open for a particle of one size; for a mean over sizes the rays are
 within 10 percent from 600 at m = 1.05 (section 195). Beyond 250 the same
 method needs more memory, not another idea; a harder particle needs a
 better solver. Nothing enters the package.
+
+## 198. Should the package take the large particles? The plan of the decision
+
+Asked on 2026-12-24 to settle whether the tools for large soft spheroids
+(sections 193 to 197) go into the package, whose spheroids stop at x_v =
+30, or 40 for soft ones (section 192). Nothing here changes the package.
+
+**The ways to do it.** (A) `tools/forward_wave.py`, the one-way wave.
+(B) `tools/volume_wave.py`, the volume integral equation. (C) A table made
+once with B, shipped and interpolated. (D) Spheres in place of the
+spheroids beyond the limit, by the Mie theory the package has. (E) To
+leave it, and say what the limit costs.
+
+**What entering takes, set now.** A `SpheroidScattering` is taken by the
+Monte Carlo functions, so its phase function has to hold, not its cross
+sections alone.
+
+1. Accuracy: C_ext within 1 percent, 1 - g within 5, the backscattered
+   fraction within 10 and the light in 140 to 180 degrees within 10, the
+   limits of sections 193 and 196. These are already far looser than the
+   package's 1e-6.
+2. Time: a size distribution from the present limit to x_v = 100 within
+   an hour on the four threads here. For C the hour is the user's, and
+   making the table must take no more than a week here.
+3. Range: the soft range of `size_parameter_max` (n 1.01 to 1.05, k to
+   0.005) and a/b from 0.5 to 3.
+
+**What is measured**, by `tools/large_in_package.py`:
+
+1. What the limit cuts off: the share of scattering and of backscattering
+   by spheres larger than x = 40, 100 and 250, for Junge's law with slopes
+   of 3.5, 4 and 4.5 from 0.05 to 50 um at 550 nm in water, m = 1.02, 1.05
+   and 1.05 + 0.005i.
+2. The time of A and B for a size distribution, from the stored times and
+   the package's 32 sizes per factor e (section 189).
+3. D against the T matrix: spheres of equal volume and of equal mean
+   projected area, each averaged over sizes within 2 percent, against
+   random spheroids at x_v = 60 (a/b 0.5, 2, 3) and 100 (a/b 2), m = 1.05;
+   and, over a law of sizes (Junge, slope 4, x_v 20 to 30), against the
+   package's own spheroids at a/b 0.5, 2 and 3, m = 1.05.
+
+A way that misses a condition does not go in. If none meets all, the
+answer is E, with the numbers of 1 given to users; whether to ship D as a
+documented approximation is the user's to say if it misses by little.
