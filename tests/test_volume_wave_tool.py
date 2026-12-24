@@ -144,3 +144,5 @@ def test_no_rays_for_one_soft_size():
     tilted = [r for r in rows if r["shape"] == "a/b 2" and r["x"] == "100"]
     assert [r["tilt"] for r in tilted] == ["0", "45", "90"]
     assert all(4.2 < 1 + float(r["rel_back"]) < 6.1 for r in tilted)
+    assert [round(1 + float(r["rel_back"]), 1) for r in rows
+            if r["x"] == "160"] == [1.9, 2.7]

@@ -15069,7 +15069,8 @@ lost up to 28 percent of the light between 140 and 180 degrees.
    within 2 percent, and one size alone is not. For the spheroid (a/b = 2,
    m = 1.05), against this section's method, the rays' fraction is too
    large by a factor of 4.2 to 6.1 at x_v = 100 at
-tilts of 0, 45 and 90 degrees.
+   tilts of 0, 45 and 90 degrees, and of 1.9 and 2.7 at x_v = 160 at 45
+   and 90.
 
 **What it costs.** Four threads here: a sphere of x = 100 takes about a
 minute, of 200 from 7 to 35 minutes, of 250 from 17 minutes to 2 hours; a
