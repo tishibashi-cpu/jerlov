@@ -22,7 +22,8 @@ the run of chapter 2.
 
 The function below runs the standard with some settings changed. It prints
 Ed at 1 m, Kd from 5 to 10 m and R, and after each of the last two, in
-brackets, how many standard errors it lies from the standard run. R is
+brackets, how many standard errors of the difference it lies from the
+standard run (the two runs' errors, squared, added and rooted). R is
 Eu / Ed at 1 m, the **irradiance reflectance**. It follows the same causes
 as rrs, but counts light coming up at every angle rather than straight up
 alone, so it is far more certain with the same photons. Between -2
@@ -81,7 +82,7 @@ sun 80, wind 10 m/s Ed 0.69   Kd 0.167 (+44.2)   R 0.0489 (+14.3)
 
 With the sun at 30 degrees the waves do nothing these runs can see to the
 mean light. With the sun at 80 they matter: more light enters than through a
-flat surface. An effect can be absent in one setting and large in another,
+flat surface, and it is more slanted, so Kd and R rise as well. An effect can be absent in one setting and large in another,
 so one test does not settle that something may be left out. Waves also make
 the light near the surface flicker, which a mean does not show.
 
@@ -135,6 +136,9 @@ What moved what
    * - Wind, a high sun
      - not seen
      - not seen
+   * - Wind, a sun at 80 degrees
+     - raises it by a tenth more
+     - raises it by a sixth more
    * - A bright bottom at 11 m
      - 2 percent or less
      - twice as large

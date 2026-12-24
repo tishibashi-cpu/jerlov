@@ -20,7 +20,14 @@ Two coefficients say how often, per metre of path: a for absorption, b for
 scattering. Their sum, c = a + b, is the beam attenuation, and 1 / c is the
 mean distance light goes before one or the other happens. They are the
 **inherent optical properties**, IOPs: they belong to the water, whatever
-the sun does. A Jerlov type has them:
+the sun does.
+
+Both change with the light's wavelength, and with the water. Jerlov sorted
+sea water into ten types by how clear it is: I, IA, IB, II and III in the
+open ocean, from the clearest on, and 1C, 3C, 5C, 7C and 9C on coasts, from
+the clearest to the most turbid. The package gives a and b for a type. Here
+is III, the least clear of the ocean's, at four wavelengths in nanometres,
+from blue to orange:
 
 >>> import jerlov
 >>> water = jerlov.water("III")
@@ -52,8 +59,8 @@ it:
  550 nm   pure water is  67% of a, 0.7% of b
  600 nm   pure water is  92% of a, 0.5% of b
 
-Pure water does most of the absorbing in the red and hardly any of the
-scattering. The scattering is by particles.
+Pure water does nearly all of the absorbing at 600 nm, a tenth of it at 450,
+and hardly any of the scattering anywhere. The scattering is by particles.
 
 Where scattering sends the light
 --------------------------------
@@ -73,6 +80,10 @@ and Forand's formula at a ratio you state:
 <FournierForand n=1.066 mu=3.3656 bb/b=0.005>
 <FournierForand n=1.099 mu=3.58 bb/b=0.018>
 
+The other two numbers, n and mu, are what the formula itself takes: the
+particles' refractive index, and how steeply their numbers fall with size.
+The package finds the pair for the ratio you give.
+
 Low ratios belong to water whose particles are mostly phytoplankton, and
 higher ones to water with mineral particles. Petzold's measured functions
 are the other choice (:func:`~jerlov.petzold_scattering`).
@@ -84,7 +95,8 @@ The rest of the inputs are not the water's:
 
 - **The light above**: the sun's angle, or an overcast sky.
 - **The surface**: flat, or roughened by wind.
-- **The bottom**: none, or one at a depth, with an albedo.
+- **The bottom**: none, or one at a depth, with an albedo, the share of the
+  light that it reflects.
 
 What comes out
 --------------
@@ -110,7 +122,8 @@ depth. The quantities in common use are sums over it:
      - how fast Ed falls with depth, per metre
    * - rrs
      - the light travelling straight up just below the surface, over Ed
-       there, per steradian: the beginning of what a satellite sees
+       there, per steradian (the unit of solid angle): the beginning of
+       what a satellite sees
 
 These are **apparent optical properties** where they are ratios or rates,
 such as Kd and rrs: the water sets most of their value, and the sun, the

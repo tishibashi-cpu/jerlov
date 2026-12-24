@@ -2,7 +2,9 @@
 ======================
 
 This chapter computes the light at 500 nm in water of Jerlov type III, with
-the sun 30 degrees from the zenith, and reads the result.
+the sun 30 degrees from the zenith, the point overhead, and reads the
+result. Of the wavelengths in chapter 1, 500 nm, a blue-green, is the one
+that goes furthest in this water.
 
 The method is Monte Carlo. It follows many photons one at a time from the
 surface: how far each goes, whether it is then absorbed or scattered, and

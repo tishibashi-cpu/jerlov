@@ -19,7 +19,7 @@ the same, and asks what that uniform sea gets wrong (DECISIONS.md section
 
 The light is at 443 nm, blue, where chlorophyll changes the reflectance
 most. The reflectance is Eu / Ed at 1 m. Ten batches of 4000 photons a run,
-fourteen runs, about a minute in all.
+twelve runs, about a minute in all.
 """
 
 import math

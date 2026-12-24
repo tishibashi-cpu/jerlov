@@ -17,7 +17,7 @@ volume of particles there is, and the light field
 4. Particles that are not spheres: small flat mineral-like ones against
    spheres of the same volumes (jerlov.spheroid_junge).
 
-At 550 nm. About a minute, most of it the last part.
+At 550 nm. A minute or two in all.
 """
 
 import math

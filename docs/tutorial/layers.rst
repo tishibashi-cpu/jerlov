@@ -135,6 +135,9 @@ would find the few percent left at 30 m, but no satellite measures the
 sea's reflectance that well. It sees the top of the ocean, roughly the first
 1 / Kd, and hardly a layer below that.
 
+``examples/chlorophyll_profile.py`` goes on from here: a smooth peak instead
+of a block, and which uniform sea it is taken for.
+
 Exercises
 ---------
 

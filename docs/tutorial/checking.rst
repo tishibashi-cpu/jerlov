@@ -117,7 +117,8 @@ What was left out, and does it matter here?
 
 For Kd at 500 nm in the upper 10 m none of these is likely to matter much.
 For the red light deep down, Raman scattering can be much of what there is
-(:func:`~jerlov.monte_carlo_raman_light_field`). Waves are the subject of
+(:func:`~jerlov.monte_carlo_raman_light_field`, and
+``examples/raman_red_light.py``). Waves are the subject of
 chapter 3, and layers of chapter 4. No atmosphere is included in any of
 them: for what a satellite measures, or for a sky that is neither a beam nor
 uniform, use a code that has one.

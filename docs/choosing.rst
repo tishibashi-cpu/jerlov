@@ -263,8 +263,11 @@ Colour and vision
      - :func:`~jerlov.usgs2017_reflectance`
      - USGS Spectral Library 7
 
-For other software
-------------------
+For other software, and light fields
+------------------------------------
+
+The Monte Carlo functions below are introduced step by step in
+:doc:`tutorial/index`.
 
 .. list-table::
    :header-rows: 1
