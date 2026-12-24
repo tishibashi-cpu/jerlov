@@ -15310,3 +15310,40 @@ mg/m3; the chapter gives this as its lesson on what the recipe leaves out.
 waves, Raman scattering and polarisation are there, and the table of
 examples is headed thirty-three. The three new examples of section 202 are
 still to come.
+
+## 204. Three examples of light fields (the release after 1.45.4): the plan
+
+The three of section 202, for functions no example uses. Each follows the
+others' form: a reader named at the top, numbered parts, the assumptions at
+the end, NumPy only, no stored data, a minute or so on one thread. Trial
+runs before this plan showed that each is feasible, and gave the choices
+below.
+
+1. `chlorophyll_profile.py`, for those who work with chlorophyll profiles
+   or with satellite chlorophyll: `monte_carlo_layered_light_field`. A sea
+   of 0.1 mg/m3 with a Gaussian peak of 1.5 more, 10 m wide (sigma), at
+   443 nm. How thin the layers must be; the uniform sea with the same
+   Eu / Ed, for peaks at several depths, against the mean of the profile
+   weighted by the way there and back, exp(-2 Kd z); and how much light that
+   uniform sea wrongly puts at 100 m. The tutorial's chapter 4 has one
+   block-shaped layer; this has a profile and asks what it is taken for.
+2. `particles_to_light_field.py`, for those who have a size distribution
+   from a counter: `mie_junge` and `spheroid_junge`. From a law of sizes, an
+   index and a volume of particles to a, b, the phase function, and Kd and
+   Eu / Ed at 550 nm; organic-like and mineral-like, two slopes; then
+   spheres against flat spheroids for small particles, where the package's
+   T matrix takes seconds.
+3. `raman_red_light.py`, for those who look at red under water:
+   `monte_carlo_raman_light_field`. The sun's light and the Raman light at
+   600 and 650 nm down to 60 m, where the second overtakes the first, how
+   fast the red then fades, what the 12 percent between published Raman
+   coefficients does, and its share in what comes up at the surface.
+
+**Checks.** (1) Statements that something differs rest on more than 3
+standard errors, and that it does not on less than 2, as in section 202;
+between, the text says so. (2) In the second, the volume per particle by
+formula and by summing agree to 1e-3, and the light field's energy balance
+holds to 2 percent. (3) In the third, where the sun's part has run out of
+photons its light is continued with its last well-determined Kd, and the
+output says from which depth. (4) Tests run each example once and check the
+sentences it prints and the numbers quoted in `examples/README.md`.
