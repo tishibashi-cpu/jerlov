@@ -77,20 +77,21 @@ def shape(semi, tilt, n, step):
     return np.fft.ifftn(f).real.astype(np.float32)
 
 
-def cut_green(p, r0, r1, nodes=60):
-    """The Fourier transform of exp(ir) / (4 pi r), cut off at a radius
+def cut_green(p, r0, r1, nodes=60, m=1.0):
+    """The Fourier transform of exp(imr) / (4 pi r), cut off at a radius
     averaged from r0 to r1 with a smooth weight, at frequencies p."""
     t, w = (np.asarray(v) for v in tmatrix.gauss_legendre(nodes))
     w = w * (1 - t * t) ** 4
     w = w / w.sum()
     p = np.array(p, dtype=float)
     p[p < 1e-6] = 1e-6
-    p[abs(p - 1) < 1e-6] = 1 + 1e-6            # a removable singularity
+    near = abs(p - m) < 1e-6                   # a removable singularity
+    p[near] = complex(m).real + 1e-6
     total = np.zeros(p.shape, complex)
     for r, wr in zip((r0 + r1) / 2 + t * (r1 - r0) / 2, w, strict=True):
-        total += wr * (1 - np.exp(1j * r)
-                       * (np.cos(p * r) - 1j * np.sin(p * r) / p))
-    return total / (p * p - 1)
+        total += wr * (1 - np.exp(1j * m * r)
+                       * (np.cos(p * r) - 1j * m * np.sin(p * r) / p))
+    return total / (p * p - m * m)
 
 
 class Particle:
@@ -122,16 +123,29 @@ class Particle:
         self.p = [2 * math.pi * np.fft.fftfreq(k, step).astype(np.float32)
                   for k in self.pad]
         top = math.sqrt(3) * math.pi / step * 1.001
-        self.table = cut_green(np.linspace(0, top, int(top * reach / 0.01)),
-                               reach, reach + margin).astype(np.complex64)
+        p = np.linspace(0, top, int(top * reach / 0.01))
+        self.table, self.inner = (
+            cut_green(p, reach, reach + margin, m=v).astype(np.complex64)
+            for v in (1.0, complex(m)))
         self.per = np.float32((len(self.table) - 1) / top)
         self.pool = cf.ThreadPoolExecutor(THREADS)
 
     def _each(self, fn, n, parts=4 * THREADS):
         list(self.pool.map(lambda c: fn(*c), _cuts(n, parts)))
 
-    def scattered(self, field):
-        """(I + grad div) g * ((m^2 - 1) field), at the unknowns."""
+    def undone(self, field):
+        """What (I - scattered) would take to the given field in an endless
+        medium of index m: an approximate inverse, wrong at the surface
+        only (DECISIONS.md section 200)."""
+        out = self.scattered(field, self.inner, 1 / (self.m2 + 1))
+        out += field
+        return out
+
+    def scattered(self, field, table=None, share=1.0):
+        """(I + share grad div) g * ((m^2 - 1) field), at the unknowns; g
+        in free space unless its table is given."""
+        table = self.table if table is None else table
+        share = np.complex64(share)
         n, pad, p = self.n, self.pad, self.p
         # the transform along x first; y and z are padded slice by slice
         w = np.zeros((3, pad[0], n[1], n[2]), np.complex64)
@@ -159,8 +173,8 @@ class Particle:
                 at = np.sqrt(px * px + py * py + pz * pz) * self.per
                 k = at.astype(np.int32)
                 at -= k
-                g = self.table[k] * (1 - at) + self.table[k + 1] * at
-                div = px * f[0] + py * f[1] + pz * f[2]
+                g = table[k] * (1 - at) + table[k + 1] * at
+                div = (px * f[0] + py * f[1] + pz * f[2]) * share
                 for q, pq in enumerate((px, py, pz)):
                     v = np.fft.ifft((f[q] - pq * div) * g, axis=0)[:n[1]]
                     w[q, i] = np.fft.ifft(v, axis=1)[:, :n[2]]
@@ -180,9 +194,12 @@ class Particle:
         self._each(gather, n[0])
         return out
 
-    def solve(self, pol=0, residual=RESIDUAL, most=600, log=None):
+    def solve(self, pol=0, residual=RESIDUAL, most=600, log=None,
+              plain=False):
         """The field inside for light polarised along x (pol 0) or y (1),
-        by BiCGStab, the products with the operator and the residual."""
+        by BiCGStab after undone (plain: without it), the products with
+        either operator and the residual."""
+        ahead = (lambda u: u) if plain else self.undone
         count = len(self.inside)
 
         def dot(u, v):
@@ -207,16 +224,18 @@ class Particle:
         shadow, p = r.copy(), r.copy()
         rho, products = dot(shadow, r), 0
         while products < most:
-            v = left(p)
+            q = ahead(p)
+            v = left(q)
             alpha = rho / dot(shadow, v)
-            add(field, alpha, p)
+            add(field, alpha, q)
             add(r, -alpha, v)
-            t = left(r)
+            q = ahead(r)
+            t = left(q)
             omega = dot(t, r) / dot(t, t).real
-            add(field, omega, r)
+            add(field, omega, q)
             add(r, -omega, t)
-            del t
-            products += 2
+            del t, q
+            products += 2 if plain else 4
             rel = math.sqrt(dot(r, r).real) / first
             if log:
                 log(f"{products} {rel:.2e}")
@@ -291,14 +310,15 @@ class Particle:
 
 
 def one(semi, m, tilt=0.0, pols=(0, 1), residual=RESIDUAL, log=None,
-        **grid):
+        plain=False, **grid):
     """One orientation in unpolarised light (a sphere, or a spheroid along
     the light, needs only pols=(0,))."""
     particle = Particle(semi, m, tilt, **grid)
     total = {"cext": 0.0, "cabs": 0.0, "moments": 0.0}
     products = 0
     for pol in pols:
-        field, count, _ = particle.solve(pol, residual, log=log)
+        field, count, _ = particle.solve(pol, residual, log=log,
+                                          plain=plain)
         r = particle.far(field, pol)
         products += count
         for key in total:
@@ -401,6 +421,25 @@ def adda_row(row):
             "csca_angles": f"{r['moments'][0]:.10g}", "back": f"{back:.6g}"}
 
 
+HARD = 1.2 + 0.005j
+
+
+def hard_reference(eps, x_v, m, nmax=0, ng=0):
+    """Section 200's check 4: a random spheroid by the T matrix, the
+    package's own (its convergence) or, with n_max and the points given,
+    the tool's in double-double."""
+    if nmax:
+        b = tmatrix.t_matrix(eps, x_v, m, nmax, ng, "volume",
+                             method="stable", precision="double-double")
+        cext, csca = tmatrix.cross_sections(b)
+        d = tmatrix.orientation_d(b, nmax)
+    else:
+        from jerlov import spheroid
+        cext, csca, d, nmax = spheroid._particle(eps, x_v, complex(m))
+    return forward_wave.reference_row(eps, x_v, m, nmax, ng, cext, csca,
+                                      tmatrix.expansion(d, csca, nmax))
+
+
 def rays_sphere_row(x, m):
     """Check 5: the rays' surface integral (tools/pgoh.py) at the sphere of
     sphere_row."""
@@ -471,7 +510,11 @@ def main(argv):
     python tools/volume_wave.py spheroid A_OVER_B X_V TILTS
     python tools/volume_wave.py adda TILT
     python tools/volume_wave.py rays sphere X M
-    python tools/volume_wave.py rays A_OVER_B X_V TILT"""
+    python tools/volume_wave.py rays A_OVER_B X_V TILT
+    python tools/volume_wave.py hard steps
+    python tools/volume_wave.py hard sphere X M
+    python tools/volume_wave.py hard reference A_OVER_B X_V [NMAX POINTS]
+    python tools/volume_wave.py hard spheroid A_OVER_B X_V TILTS"""
     import csv
     if argv[:1] == ["steps"]:
         for change in CHANGES:
@@ -502,6 +545,26 @@ def main(argv):
         eps, x_v, tilt = (float(v) for v in argv[1:])
         _add(DATA / "volume_rays.csv",
              _timed(rays_tilt_row, eps, x_v, 1.05, tilt))
+    elif argv[:2] == ["hard", "steps"]:
+        for change in CHANGES:
+            _add(DATA / "hard_steps.csv",
+                 _timed(step_row, 60.0, HARD, change))
+    elif argv[:2] == ["hard", "sphere"]:
+        _add(DATA / "hard_spheres.csv",
+             _timed(sphere_row, float(argv[2]), complex(argv[3])))
+    elif argv[:2] == ["hard", "reference"]:
+        _add(DATA / "hard_tmatrix.csv",
+             _timed(hard_reference, float(argv[2]), float(argv[3]), HARD,
+                    *(int(v) for v in argv[4:])))
+    elif argv[:2] == ["hard", "spheroid"]:
+        eps, x_v = float(argv[2]), float(argv[3])
+        with open(DATA / "hard_tmatrix.csv") as fh:
+            exact = next(forward_wave.read_reference(r)
+                         for r in csv.DictReader(fh)
+                         if (float(r["a_over_b"]), float(r["x_v"]))
+                         == (eps, x_v))
+        _add(DATA / "hard_spheroids.csv",
+             _timed(spheroid_row, eps, x_v, HARD, int(argv[4]), exact))
     else:
         raise SystemExit(main.__doc__)
 

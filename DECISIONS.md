@@ -15181,3 +15181,45 @@ No function does it for them: which sphere to take is a choice with an
 error of tens of percent at worst, and the package does not make such
 choices silently. A patch release, 1.45.3, documentation and tools; the
 default author.
+
+## 200. Harder particles by a preconditioner (1.45.4): the plan
+
+Asked on 2026-12-24 to go on to harder particles (relative index 1.2),
+where section 197's solution did not converge at x = 100.
+
+**The idea.** The solver's products grew as x^1.7 at m = 1.2 + 0.005i (36
+at x = 15, 106 at 30, 356 at 60): the free-space operator has to build the
+wave inside, whose wavelength is another one, by repeated scattering. In an
+endless medium of index m the same equation has a closed solution, E = r +
+(I + grad div / m^2) g_m * ((m^2 - 1) r), with g_m the Green's function of
+that medium. Used within the particle it is an approximate inverse that
+errs only at the surface. It costs the same as a product with the operator
+and needs the same grid. Derived here; the literature was not searched for
+it.
+
+**A trial before this plan** (spheres, a residual of 1e-4, products of both
+kinds counted): at m = 1.2 + 0.005i 40 products against 106 at x = 30 and
+44 against 356 at 60, with C_ext within 9e-4 there; at m = 1.05 and x = 60
+16 against 20; at m = 1.53 + 0.008i and x = 20 116 products, C_ext 0.7
+percent low. GMRES and IDR(4) without it saved at most a fifth.
+
+**The checks, set now.** The limits are section 196's: C_ext and C_sca 1
+percent, 1 - g 5, the backscattered fraction 10, the light in 140 to 180
+degrees 10. Required up to a real index of 1.2, reported above.
+
+1. The preconditioned and the plain solution at x = 60, m = 1.05 and 1.2 +
+   0.005i: C_ext within 5e-4, the backscattered fraction within 1 percent.
+2. Settings at x = 60, m = 1.2 + 0.005i, as section 196's check 1: C_ext
+   moves by less than 1e-3 and the backscattered fraction by less than 5
+   percent.
+3. Spheres against Lorenz-Mie, x = 60, 100, 150 and 200, m = 1.1, 1.15,
+   1.2 and 1.2 + 0.005i. Reported: 1.53 + 0.008i at 20, 40 and 60.
+4. Random orientation against the T matrix, m = 1.2 + 0.005i, a/b 0.5, 2
+   and 3 at x_v = 30 (the package's own spheroids), and 60 where the tool's
+   T matrix converges.
+5. The time for a soft law of sizes again. If it now meets section 198's
+   conditions, that decision is opened again in a section of its own; it is
+   not changed here.
+
+A limit missed is recorded and not moved. A patch release, 1.45.4, tools
+and data only; the default author.
