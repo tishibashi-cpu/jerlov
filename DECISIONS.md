@@ -14952,3 +14952,135 @@ sphere's within 10 percent (m = 1.05), and for harder particles from about
 300. That was seen on spheres only: a spheroid of those sizes has nothing
 here to be checked against. The gap from about 100 to 600 for soft
 particles stays open. Nothing enters the package.
+
+## 196. The backscattering of large soft spheroids, by solving the volume integral equation (1.45.2): the plan
+
+Asked on 2026-12-23 to go on to the next candidate, taken from section
+195's end: the light a soft particle sends backward between x of about
+100 and 600, which neither the one-way wave nor the rays give.
+
+**What is missing and why a full solution is within reach.** The one-way
+wave leaves out the light reflected inside. The volume integral equation
+for the field inside, E = E_inc + (I + grad div) g * ((m^2 - 1) E), leaves
+nothing out. The DDA solves it too, on dipoles much finer than the
+wavelength (section 193), since a stepped surface scatters backward by
+itself. For an index close to 1 the grid can be coarser: the field inside
+holds spatial frequencies up to about m, light scattered backward needs
+the shape's frequencies up to about 2, and a spheroid's Fourier transform
+is known in closed form. So the shape is put on the grid by its Fourier
+transform, cut at the grid's highest frequency, not by counting points
+inside; about 4.3 points a wavelength hold it.
+
+**The method**, for `tools/volume_wave.py`:
+
+- The convolution by FFT with the Green's function cut off beyond the
+  particle's diameter, whose transform is finite, on a grid padded so
+  that nothing comes round: F. Vico, L. Greengard and M. Ferrando (2016),
+  J. Comput. Phys. 323, 191-203 (not read; the transform of the cut
+  function is derived here again, and the cut is averaged over a range of
+  radii by a smooth weight so that the derivatives of its edge do not
+  ring). Unknowns only inside the particle and a thin skin.
+- BiCGStab for the solution. Absorbing borders with the convergent Born
+  series (Osnabrugge, Leedumrongwatthanakun and Vellekoop 2016,
+  arXiv:1601.05997; Krueger, Brenner and Kienle 2017, Opt. Express 25,
+  25165; neither read in full) were tried first and dropped: light came
+  round through a border thin enough to be worth having.
+- The far field is the volume integral over the solution, each direction
+  by the axis it lies nearest to, with smooth weights.
+- The jump of the normal field at the surface is smoothed over a grid
+  step, an error of second order in m^2 - 1, so this is for soft
+  particles.
+
+**A trial before this plan** (a prototype, spheres, m = 1.05, 4.3 points
+a wavelength, a residual of 1e-4) gave C_ext within 7e-4 at x = 20 and 40,
+2.3e-4 at 60 and 3.3e-5 at 100, 1 - g within 0.4 percent and the
+backscattered fraction within 3.2 percent (0.3 at x = 100), but the light
+between 140 and 180 degrees up to 28 percent low, with x = 100 in 57 s.
+
+**The checks, set now.** The limits are those of section 193: C_ext and
+C_sca 1 percent, 1 - g 5 percent, the backscattered fraction 10 percent;
+and, new, the light in 140 to 180 degrees 10 percent. Required for real
+indices up to 1.05, reported for 1.2.
+
+1. At x = 60, m = 1.05: a finer step (3/4), a residual of 1e-5, a wider
+   skin and a wider cut each change C_ext by less than 1e-3 and the
+   backscattered fraction by less than 5 percent. A sphere turned by 40
+   degrees through the tilted-spheroid code is the same within 1e-3.
+2. Spheres against Lorenz-Mie, x = 60, 100, 150 and 200, and the largest
+   that fits here, m = 1.02, 1.05, 1.05 + 0.005i and 1.2 + 0.005i, one
+   size each.
+3. Random orientation against the T matrix's results of section 195 (x_v
+   = 60 at a/b 0.5, 2 and 3; x_v = 100 at a/b 2), both polarisations.
+4. The three fixed orientations of ADDA at x_v = 160: C_ext within 1.5e-2,
+   as in section 195.
+5. Reported, not a check: from what size the rays' surface integral takes
+   over, by both methods at the same spheres and spheroids.
+
+If the grid that meets 1 is finer than the trial's, the finer one is used
+throughout. A limit missed is recorded and not moved. Whether this enters
+the package is a later question. A patch release, 1.45.2, tools and data
+only; the default author.
+
+## 197. The backscattering of large soft spheroids (1.45.2): the results
+
+The numbers below are in `examples/data/large/volume_*.csv` and tested by
+`tests/test_volume_wave_tool.py`. The grid is finer than the trial's
+throughout: a step of 1.25 / k, five points a wavelength, because 1.45
+lost up to 28 percent of the light between 140 and 180 degrees.
+
+1. **Settings: met** (`volume_steps.csv`). At x = 60, m = 1.05 a finer
+   step, a smaller residual, a wider skin and a wider cut change C_ext by
+   at most 1.6e-4 and the backscattered fraction by at most 1 percent; the
+   sphere turned by 0.7 rad (40 degrees) is the same within 2e-6 in C_ext.
+   The light in 140 to 180 degrees is less settled than the sum: it goes
+   from 3.5 percent low to 6.5 percent high with the finer step.
+2. **Spheres: met** at every size for real indices up to 1.05
+   (`volume_spheres.csv`), x = 60, 100, 150, 200 and 250, the largest
+   tried: at 300 the estimate is 14 to 20 GB at this step, and there are
+   15 here. C_ext is within 1.1e-3, C_sca within 1.5e-3, 1 - g within 1.1
+   percent, the backscattered fraction within 4.3 percent and the light
+   in 140 to 180 degrees within 9 percent; the last comes closest to its
+   limit, 8.9 percent low at x = 150, m = 1.02, and is low in 14 of the 15
+   cases. At m = 1.2 + 0.005i, reported only, x = 60 is as good
+   (backscattered fraction 1.1 percent high) but took 356 products with
+   the operator where 1.05 + 0.005i took 18; x = 100 **did not converge**,
+   the residual still 1.8e-4 after 600, and 150 and 200 were not tried.
+3. **Random orientation: met** (`volume_spheroids.csv`). Against the T
+   matrix, m = 1.05, 24 tilts, x_v = 60 at a/b 0.5, 2 and 3 and x_v = 100
+   at a/b 2: C_ext within 2.6e-4, 1 - g within 0.3 percent, the
+   backscattered fraction within 0.7 percent (0.06 at x_v = 100, where the
+   one-way wave was 74 percent low) and the light in 140 to 180 degrees 4
+   to 7 percent low.
+4. **ADDA at fixed orientation: met** (`volume_adda.csv`). x_v = 160, a/b
+   = 2, m = 1.05: C_ext off by -3.3e-3, 4.5e-3 and 7.9e-4 at tilts of 0,
+   45 and 90 degrees, where the limit is 1.5e-2 and the one-way wave,
+   gave -2.7e-3, 5.7e-3 and 5.9e-4.
+   ADDA's scattering by angle was not kept, so the backscattering at this
+   size has no outside check on a spheroid.
+5. **Where the rays take over: not by x = 600** (`volume_rays.csv`), for
+   soft particles one size at a time. Their surface integral at m = 1.05
+   has the sphere's backscattered fraction 63 percent high at 150, 6 low at
+   200, 33 low at 250, 68 high at 400, 23 low at 600 and 14 high at 1000.
+   The 6 percent at 200 is chance: the light between 10 and 40 degrees is
+   43 to 46 percent low there. With an imaginary index of 0.005 it is 14
+   percent high at 600 and 2 at 1000; at m = 1.02 it is 26 percent high
+   even at 1000. **This narrows section 195**, which put the rays within 10
+   percent from x = 600 at m = 1.05: that was a mean over five sizes
+   within 2 percent, and one size alone is not. For the spheroid (a/b = 2,
+   m = 1.05), against this section's method, the rays' fraction is too
+   large by a factor of 4.2 to 6.1 at x_v = 100 at
+   tilts of 0, 45 and 90 degrees, and of 1.9 and 2.7 at x_v = 160 at 45
+   and 90.
+
+**What it costs.** Four threads here: a sphere of x = 100 takes about a
+minute, of 200 from 7 to 35 minutes, of 250 from 17 minutes to 2 hours; a
+spheroid of x_v = 100 in random orientation 95 minutes. The one-way wave
+takes seconds to minutes and stays the choice for cross sections.
+
+**What this settles.** The backscattering of a soft particle (real index
+up to 1.05) is now within reach of the tools up to x = 250, where section
+195 had nothing above the T matrix's sizes. From 250 to about 1000 it
+stays open for a particle of one size; for a mean over sizes the rays are
+within 10 percent from 600 at m = 1.05 (section 195). Beyond 250 the same
+method needs more memory, not another idea; a harder particle needs a
+better solver. Nothing enters the package.
