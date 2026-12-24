@@ -15424,3 +15424,52 @@ since the coastal water clears below 20 m; for I at 60 m from 9.4 to 5.9,
 since the clearest water does not last. The Kd chart draws the water at the
 chosen depth heavily while the switch is on. The page on shallow water embeds
 the same arithmetic and does not use the new part.
+
+## 208. A page on the sun, the wind and a hidden layer (the release after the tutorial's, or with it): the plan
+
+The page section 202 left for later. The tutorial's chapters 3 and 4 as
+something to try without Python: choose the sun, the wind and the depth of a
+chlorophyll peak, and see the light with depth and what shows from above.
+
+**What it shows.** `light.html`, the fifth page.
+
+- *Controls*, each a few choices: the sun 30, 60 or 80 degrees from the
+  zenith, or an overcast sky; a flat surface, or a wind of 5 or 10 m/s; no
+  peak, or one centred at 10, 30, 50 or 70 m; and the light looked at, PAR or
+  one of 13 wavelengths.
+- *One case kept for comparison*, drawn dashed, since the tutorial's lesson
+  is to change one thing at a time. A button takes the present case as the
+  one kept.
+- *Two charts*: the light left against depth, 1 to 100 m, with the layer
+  shaded; and Eu / Ed at 1 m against wavelength, what is seen from above.
+- *A sentence for each quantity* on what the change did: Kd near the
+  surface, the depth of 1 percent, the light at 100 m, Eu / Ed. It says that
+  something changed where the difference passes 3 standard errors, that
+  these runs show no change below 2, and between them that they cannot tell.
+
+**Only computed cases.** Every choice is a run of
+`monte_carlo_layered_light_field`; nothing is interpolated between choices,
+so there are no sliders for the sun or the wind. The water is that of
+`examples/chlorophyll_profile.py`: 0.1 mg/m3 with a peak of 1.5 more, 10 m
+wide (sigma), in layers of 5 m. 4 suns x 3 winds x 5 peaks x 13 wavelengths
+(400 to 700 nm by 25) are 780 runs of 10 x 4000 photons, in
+`examples/data/light_page/runs.csv`, made by `tools/light_page.py`.
+
+**PAR.** Interpolating the attenuation itself between 13 wavelengths misses
+PAR by up to 4 percent at 100 m in a trial, since pure water's absorption
+bends in between. What is interpolated is the attenuation to a depth over
+the water's absorption to it, and the absorption is taken at every
+nanometre. Where fewer photons than 10 percent precision needs arrive, that
+ratio is continued from the depth above; no such light counts in PAR.
+Sunlight's spectrum is that of a clear sky with the sun at 30 degrees in
+every case, so that only the water's part changes; the page says so.
+
+**Checks.** (1) PAR against runs at the 12 wavelengths between, for two
+cases: within 2 percent at every depth to 100 m where PAR is above 0.1
+percent. (2) The run of one case against the example's own function. (3) The
+page's arithmetic in its own script against NumPy's within 1e-5. (4) The
+sentences' thresholds as in section 202. (5) The page looked at wide and at
+phone width, light and dark. (6) Under 300 kB, and nothing asked of another
+host.
+
+A prototype is shown to the author before the page joins the site.
