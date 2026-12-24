@@ -62,6 +62,8 @@ button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px s
 .chart-box { position: relative; width: 100%; }
 #columns { width: 100%; height: 460px; display: block; cursor: crosshair; touch-action: none; }
 .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.below-head { margin-top: 10px; }
+.below-label { font-size: 13px; color: var(--muted); }
 .depth-row { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 .depth-row label { font-family: var(--mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
 .depth-row input { flex: 1; min-width: 0; accent-color: var(--accent); }
@@ -117,6 +119,13 @@ a { color: var(--accent); }
           <button id="mode-abs" type="button" aria-pressed="false">Colour and brightness</button>
         </div>
       </div>
+      <div class="columns-head below-head">
+        <span class="below-label" id="below-label">The water below the surface</span>
+        <div class="seg" role="group" aria-labelledby="below-label">
+          <button id="below-same" type="button" aria-pressed="true">The same all the way</button>
+          <button id="below-typical" type="button" aria-pressed="false">As typically found</button>
+        </div>
+      </div>
       <div class="chart-box"><canvas id="columns" tabindex="0" aria-label="Colour of daylight against depth in ten Jerlov water types"></canvas></div>
       <div class="depth-row">
         <label for="depth">Depth</label>
@@ -124,6 +133,7 @@ a { color: var(--accent); }
         <label id="depth-val" for="depth">20 m</label>
       </div>
       <p class="hint" id="mode-hint">Each band is shown at full brightness, so only the colour changes. Switch to “Colour and brightness” to see how dark it gets.</p>
+      <p class="hint" id="below-hint"></p>
     </div>
 
     <div class="panel" aria-live="polite">
@@ -133,12 +143,14 @@ a { color: var(--accent); }
           <div class="readout-sub">Jerlov type</div>
           <div class="readout-title" id="r-title">II at 20 m</div>
           <div class="readout-sub" id="r-kind">open ocean</div>
+          <div class="readout-sub" id="r-here" hidden></div>
           <div id="r-chip" class="chip" hidden>outside sRGB, shown clipped</div>
         </div>
       </div>
       <dl class="stats">
         <dt>Brightness to the eye (luminance), share of the surface</dt><dd id="s-lum"></dd>
         <dt>PAR photons (400–700 nm), share of the surface</dt><dd id="s-par"></dd>
+        <dt class="other" id="s-other-label" hidden>the same, if the water were the surface type's all the way</dt><dd id="s-other" hidden></dd>
         <dt>PAR falls to 10 %</dt><dd id="s-d10"></dd>
         <dt>PAR falls to 1 % (usual bottom of the euphotic zone)</dt><dd id="s-d1"></dd>
         <dt>PAR falls to 0.1 %</dt><dd id="s-d01"></dd>
@@ -154,7 +166,7 @@ a { color: var(--accent); }
     <div class="why">
       <div>
         <svg id="why" role="img" aria-label="Kd against wavelength for the ten types, with pure water's absorption"></svg>
-        <p class="small">Kd of the ten types on a log scale; the chosen type is drawn heavily, with a dot where its printed Kd is least. Dashed: the absorption of pure water alone (Pope &amp; Fry 1997). At {{BELOW_NM}} nm the Kd Jerlov printed for types {{BELOW_TYPES}} lies below it, by up to {{BELOW_PERCENT}} %. Austin &amp; Petzold (1986) pointed this out and recommended replacing Jerlov's Kd; jerlov ships their values as the source <code>austin1986</code> (its DATA.md section 3).</p>
+        <p class="small">Kd of the ten types on a log scale; the chosen type is drawn heavily, with a dot where its printed Kd is least; with the water as typically found, the type at the chosen depth is. Dashed: the absorption of pure water alone (Pope &amp; Fry 1997). At {{BELOW_NM}} nm the Kd Jerlov printed for types {{BELOW_TYPES}} lies below it, by up to {{BELOW_PERCENT}} %. Austin &amp; Petzold (1986) pointed this out and recommended replacing Jerlov's Kd; jerlov ships their values as the source <code>austin1986</code> (its DATA.md section 3).</p>
       </div>
       <div>
         <p>The light that is left lies where Kd is least, so its colour follows that window. Among the wavelengths Jerlov printed, Kd is least at {{WINDOWS}}.</p>
@@ -177,7 +189,8 @@ a { color: var(--accent); }
     <div>
       <h2>What this page assumes</h2>
       <ul>
-        <li>Kd is the surface type's all the way down. Real water changes with depth; jerlov's <code>descend</code> follows the typical profile of Williamson &amp; Hollins (2023), which moves the PAR 1 % depth of type I from {{I_ONE_KD}} m to {{I_LAYERED}} m. It is not used here.</li>
+        <li>Unless “As typically found” is chosen, Kd is the surface type's all the way down. Real water changes with depth: turbid coastal water clears, and the clearest ocean water turns a little less clear. The choice follows the typical profile of Williamson &amp; Hollins (2023), as jerlov's <code>descend</code> does, in layers of 10 m. It moves the PAR 1 % depth of type I from {{I_ONE_KD}} m to {{I_LAYERED}} m.</li>
+        <li>That profile is what was typical across more than 2500 campaigns, not what holds at one place or season. They declared no typical water for {{ENDS}}, too few campaigns showing one, and the page leaves those depths empty.</li>
         <li>Jerlov's Kd belongs to one sun. His tables do not say which; the surface spectrum here is for a sun {{SUN}}° from the zenith, and Kd is not changed for it.</li>
         <li>Only 380–700 nm count, the range where both the sky model and Kd are given here. The surface spectrum over the same range is the white.</li>
         <li>Colours are what a camera white-balanced at the surface would record, not a prediction of what an eye adapted to the water sees. Many of them lie outside sRGB and are clipped.</li>
@@ -189,6 +202,7 @@ a { color: var(--accent); }
       <h2>Where the numbers come from</h2>
       <ul>
         <li><b>Kd:</b> N. G. Jerlov, <i>Marine Optics</i> (Elsevier, 1976), Table XXVII, printed at 16 wavelengths from 310 to 700 nm and read at 1 nm from the dataset that interpolates it.</li>
+        <li><b>The typical water below each type:</b> Williamson &amp; Hollins (2023), as jerlov's <code>water_type_at_depth</code> gives it.</li>
         <li><b>Sunlight just below the surface:</b> Gregg &amp; Carder (1990), Limnol. Oceanogr. 35, 1657–1675, doi:10.4319/lo.1990.35.8.1657, clear sky, sun {{SUN}}° from the zenith, 21 June, visibility {{VISIBILITY}} km, and the standard atmosphere of their Table 5.</li>
         <li><b>Pure water's absorption:</b> Pope &amp; Fry (1997), Appl. Opt. 36, 8710–8723, doi:10.1364/AO.36.008710.</li>
         <li><b>Jerlov's Kd below pure water:</b> Austin &amp; Petzold (1986), Opt. Eng. 25, 471–479, doi:10.1117/12.7973845, section 7.</li>
@@ -214,7 +228,7 @@ const MAT = { white_pvc: "White PVC", black_abs: "Black ABS", grey_concrete: "Gr
   blue_green_hdpe: "Blue-green HDPE", blue_nylon: "Blue nylon", violet_cobalt: "Cobalt violet" };
 const C = Core.make(DATA);
 const ZMAX = 100;
-const state = { type: "II", z: 20, mode: "hue" };
+const state = { type: "II", z: 20, mode: "hue", typical: false };
 try { const s = JSON.parse(localStorage.getItem("jerlov-dive") || "null"); if (s && TYPES.includes(s.type)) Object.assign(state, s); } catch (e) {}
 const save = () => { try { localStorage.setItem("jerlov-dive", JSON.stringify(state)); } catch (e) {} };
 document.getElementById("ver").textContent = DATA.jerlov_version;
@@ -226,15 +240,15 @@ const varc = (name) => getComputedStyle(document.documentElement).getPropertyVal
 
 // Precompute the columns at 0.5 m.
 const ZS = Array.from({ length: 2 * ZMAX + 1 }, (_, i) => i / 2);
-const COLS = {};
-for (const t of TYPES) {
-  COLS[t] = ZS.map((z) => {
-    const lin = C.linear(C.edAt(t, z));
-    return { hue: C.encode(C.hue(lin)), abs: C.encode(lin) };
-  });
-}
-const DEPTHS = {};
-for (const t of TYPES) DEPTHS[t] = [0.1, 0.01, 0.001].map((f) => C.depthOfParFraction(t, f));
+const cols = (typical) => Object.fromEntries(TYPES.map((t) => [t, ZS.map((z) => {
+  if (!C.known(t, z, typical)) return null;
+  const lin = C.linear(C.edAt(t, z, typical));
+  return { hue: C.encode(C.hue(lin)), abs: C.encode(lin) };
+})]));
+const parDepths = (typical) => Object.fromEntries(TYPES.map((t) =>
+  [t, [0.1, 0.01, 0.001].map((f) => C.depthOfParFraction(t, f, typical))]));
+const ALL = { false: { cols: cols(false), depths: parDepths(false) }, true: { cols: cols(true), depths: parDepths(true) } };
+const now = () => ALL[state.typical === true];
 
 const canvas = document.getElementById("columns");
 const ctx = canvas.getContext("2d");
@@ -245,6 +259,16 @@ function geom() {
   const y = (z) => PAD.t + (z / ZMAX) * (h - PAD.t - PAD.b);
   return { w, h, cw, y };
 }
+// Where no typical water is known: diagonal lines, no colour.
+function hatch(x, y, w, h, colour) {
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.strokeStyle = colour; ctx.globalAlpha = 0.35; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let d = -h; d < w; d += 8) { ctx.moveTo(x + d, y + h); ctx.lineTo(x + d + h, y); }
+  ctx.stroke();
+  ctx.restore();
+}
 function drawColumns() {
   const dpr = window.devicePixelRatio || 1;
   const { w, h, cw, y } = geom();
@@ -254,8 +278,10 @@ function drawColumns() {
   const fg = varc("--fg"), muted = varc("--muted"), accent = varc("--accent");
   TYPES.forEach((t, j) => {
     const x0 = PAD.l + j * cw + 1.5, x1 = PAD.l + (j + 1) * cw - 1.5;
+    const col = now().cols[t];
     for (let i = 0; i < ZS.length - 1; i++) {
-      ctx.fillStyle = css(COLS[t][i][state.mode]);
+      if (!col[i + 1]) { hatch(x0, y(ZS[i]), x1 - x0, y(ZMAX) - y(ZS[i]), muted); break; }
+      ctx.fillStyle = css(col[i][state.mode]);
       const ya = y(ZS[i]), yb = y(ZS[i + 1]);
       ctx.fillRect(x0, ya, x1 - x0, yb - ya + 0.6);
     }
@@ -290,9 +316,13 @@ function drawSpectrum() {
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const p = { l: 8, r: 8, t: 38, b: 22 };
   const wl = C.wl, x = (l) => p.l + ((l - 380) / 320) * (W - p.l - p.r), yv = (v) => H - p.b - v * (H - p.t - p.b);
-  const ed = C.edAt(state.type, state.z), mx = Math.max(...ed), m0 = Math.max(...DATA.es);
+  if (!C.known(state.type, state.z, state.typical)) {
+    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" font-size="12" text-anchor="middle" class="ax">no typical water known here</text>`;
+    return;
+  }
+  const ed = C.edAt(state.type, state.z, state.typical), mx = Math.max(...ed), m0 = Math.max(...DATA.es);
   const path = (arr, m) => arr.map((v, i) => `${i ? "L" : "M"}${x(wl[i]).toFixed(1)},${yv(v / m).toFixed(1)}`).join("");
-  const sw = css(COLS[state.type][Math.round(state.z * 2)].hue);
+  const sw = css(now().cols[state.type][Math.round(state.z * 2)].hue);
   let g = "";
   for (const l of [400, 450, 500, 550, 600, 650, 700]) {
     g += `<line x1="${x(l)}" x2="${x(l)}" y1="${p.t}" y2="${H - p.b}" style="stroke:var(--line)" stroke-width="1"/>`;
@@ -304,7 +334,7 @@ function drawSpectrum() {
   g += `<path d="${path(ed, mx)}" fill="none" style="stroke:var(--fg)" stroke-width="1.6"/>`;
   let pk = 0; ed.forEach((v, i) => { if (v > ed[pk]) pk = i; });
   g += `<text x="${W - p.r}" y="12" font-size="11" text-anchor="end" class="pk">peak ${wl[pk]} nm</text>`;
-  const k = C.enlargement(state.type, state.z);
+  const k = C.enlargement(state.type, state.z, state.typical);
   if (k > 1.05) {
     g += `<text x="${W - p.r}" y="27" font-size="11" text-anchor="end" class="pk">solid line drawn \u00d7 ${times(k)}</text>`;
   }
@@ -320,6 +350,8 @@ function drawWhy() {
   const x = (l) => p.l + ((l - 380) / 320) * (W - p.l - p.r);
   const y = (v) => p.t + (hi - Math.log10(Math.max(v, 0.003))) / (hi - lo) * (H - p.t - p.b);
   const path = (arr) => arr.map((v, i) => `${i ? "L" : "M"}${x(DATA.wl[i]).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const known = C.known(state.type, state.z, state.typical);
+  const here = known ? C.typeAt(state.type, state.z, state.typical) : state.type;
   let g = "";
   for (const l of [400, 450, 500, 550, 600, 650, 700]) {
     g += `<line x1="${x(l)}" x2="${x(l)}" y1="${p.t}" y2="${H - p.b}" style="stroke:var(--line)" stroke-width="1"/>`;
@@ -331,14 +363,14 @@ function drawWhy() {
   }
   g += `<text x="${p.l}" y="12" font-size="10" class="ax">per metre</text>`;
   for (const t of TYPES) {
-    if (t !== state.type) g += `<path d="${path(DATA.kd[t])}" fill="none" style="stroke:var(--muted)" stroke-opacity="0.45" stroke-width="1"/>`;
+    if (t !== here) g += `<path d="${path(DATA.kd[t])}" fill="none" style="stroke:var(--muted)" stroke-opacity="0.45" stroke-width="1"/>`;
   }
   g += `<path d="${path(DATA.aw)}" fill="none" style="stroke:var(--fg)" stroke-width="1.2" stroke-dasharray="4 3"/>`;
-  const sw = css(COLS[state.type][Math.round(state.z * 2)].hue);
-  g += `<path d="${path(DATA.kd[state.type])}" fill="none" style="stroke:var(--accent)" stroke-width="2.4"/>`;
-  const wn = DATA.window[state.type], i = DATA.wl.indexOf(wn);
-  g += `<circle cx="${x(wn)}" cy="${y(DATA.kd[state.type][i])}" r="5" fill="${sw}" style="stroke:var(--fg)" stroke-width="1.2"/>`;
-  g += `<text x="${W - p.r}" y="12" font-size="11" text-anchor="end" class="pk">${state.type}: least at ${wn} nm</text>`;
+  const sw = known ? css(now().cols[state.type][Math.round(state.z * 2)].hue) : "none";
+  g += `<path d="${path(DATA.kd[here])}" fill="none" style="stroke:var(--accent)" stroke-width="2.4"/>`;
+  const wn = DATA.window[here], i = DATA.wl.indexOf(wn);
+  g += `<circle cx="${x(wn)}" cy="${y(DATA.kd[here][i])}" r="5" fill="${sw}" style="stroke:var(--fg)" stroke-width="1.2"/>`;
+  g += `<text x="${W - p.r}" y="12" font-size="11" text-anchor="end" class="pk">${here}: least at ${wn} nm</text>`;
   svg.innerHTML = g;
 }
 
@@ -346,27 +378,40 @@ function drawObjects() {
   const box = document.getElementById("objects");
   box.innerHTML = "";
   for (const m of Object.keys(MAT)) {
-    const s = C.objectLinear(m, state.type, 0), d = C.objectLinear(m, state.type, state.z);
+    const s = C.objectLinear(m, state.type, 0);
+    const there = C.known(state.type, state.z, state.typical)
+      ? `background:${css(C.encode(C.objectLinear(m, state.type, state.z, state.typical)))}` : "";
     const el = document.createElement("div");
     el.className = "obj";
-    el.innerHTML = `<div class="pair"><span style="background:${css(C.encode(s))}"></span><span style="background:${css(C.encode(d))}"></span></div>${MAT[m]}`;
+    el.innerHTML = `<div class="pair"><span style="background:${css(C.encode(s))}"></span><span style="${there}"></span></div>${MAT[m]}`;
     box.appendChild(el);
   }
 }
 
 function update() {
   const t = state.type, z = state.z;
-  const lin = C.linear(C.edAt(t, z));
-  document.getElementById("swatch").style.background = css(C.encode(C.hue(lin)));
+  const typical = state.typical === true, known = C.known(t, z, typical), end = C.endOfProfile(t);
+  const lin = known ? C.linear(C.edAt(t, z, typical)) : null;
+  document.getElementById("swatch").style.background = known ? css(C.encode(C.hue(lin))) : "none";
   document.getElementById("r-title").textContent = `${t} at ${z % 1 ? z.toFixed(1) : z} m`;
   document.getElementById("r-kind").textContent = KIND[t];
-  document.getElementById("r-chip").hidden = !C.outside(lin);
-  document.getElementById("s-lum").textContent = fmtPct(C.Y(C.edAt(t, z)));
-  document.getElementById("s-par").textContent = fmtPct(C.parFraction(t, z));
-  const [d10, d1, d01] = DEPTHS[t];
-  document.getElementById("s-d10").textContent = fmtM(d10);
-  document.getElementById("s-d1").textContent = fmtM(d1);
-  document.getElementById("s-d01").textContent = fmtM(d01);
+  document.getElementById("r-chip").hidden = !(known && C.outside(lin));
+  const here = document.getElementById("r-here");
+  here.hidden = !typical;
+  here.textContent = known ? `typical water here: ${C.typeAt(t, z, typical)}` : `no typical water known below ${end} m`;
+  document.getElementById("s-lum").textContent = known ? fmtPct(C.Y(C.edAt(t, z, typical))) : "\u2014";
+  document.getElementById("s-par").textContent = known ? fmtPct(C.parFraction(t, z, typical)) : "\u2014";
+  document.getElementById("s-other").textContent = fmtPct(C.parFraction(t, z));
+  for (const id of ["s-other", "s-other-label"]) document.getElementById(id).hidden = !typical;
+  ["s-d10", "s-d1", "s-d01"].forEach((id, k) => {
+    const d = now().depths[t][k];
+    document.getElementById(id).textContent = typical && !isFinite(d) ? `below ${end} m` : fmtM(d);
+  });
+  document.getElementById("below-same").setAttribute("aria-pressed", String(!typical));
+  document.getElementById("below-typical").setAttribute("aria-pressed", String(typical));
+  document.getElementById("below-hint").textContent = typical
+    ? "Each column begins as its type and changes every 10 m to the water typically found there (Williamson & Hollins 2023). Hatched: no typical water is known."
+    : "Each column is its own type from top to bottom. Real water changes with depth: switch to \u201cAs typically found\u201d.";
   document.getElementById("depth").value = z;
   document.getElementById("depth-val").textContent = `${z % 1 ? z.toFixed(1) : z} m`;
   for (const k of ["hue", "abs"]) document.getElementById("mode-" + k).setAttribute("aria-pressed", String(state.mode === k));
@@ -400,6 +445,8 @@ canvas.addEventListener("keydown", (e) => {
   e.preventDefault(); update();
 });
 document.getElementById("depth").addEventListener("input", (e) => { state.z = parseFloat(e.target.value); update(); });
+document.getElementById("below-same").addEventListener("click", () => { state.typical = false; update(); });
+document.getElementById("below-typical").addEventListener("click", () => { state.typical = true; update(); });
 document.getElementById("mode-hue").addEventListener("click", () => { state.mode = "hue"; update(); });
 document.getElementById("mode-abs").addEventListener("click", () => { state.mode = "abs"; update(); });
 window.addEventListener("resize", () => { drawColumns(); drawSpectrum(); drawWhy(); });

@@ -15382,3 +15382,45 @@ passes 5 percent, marked in the output.
 The section's examples share no code with the package's tests of the same
 functions; those (sections 156, 165, 167 and 170) are the checks of the
 functions themselves.
+
+## 206. Water that changes with depth on the first site page (the release after 1.45.4): the plan
+
+"The colour of daylight on the way down" takes the surface type's Kd to 100 m
+and says in its notes that real water changes. The tutorial's chapter on
+layers and `chlorophyll_profile.py` now show how much that matters, so the
+page gets a switch between the same water all the way down, which stays the
+first thing shown, and the water as typically found below each type,
+Williamson & Hollins's (2023) profile as `jerlov.descend` follows it.
+
+- The page embeds, for each type, the type of each 10 m layer to where the
+  profile ends (`water_type_at_depth`, at most 200 m), and its arithmetic
+  sums Kd over them. Everything on the page follows the switch: the columns,
+  the numbers, the spectrum, the Kd chart, the materials.
+- **Below the end of a profile nothing is drawn or printed.** For 9C that is
+  10 m, for 5C and 7C 20, for 3C 70. The columns are hatched there and the
+  numbers say that no typical water is known. A PAR depth beyond the end is
+  given as below it, not extrapolated.
+- With the typical water chosen, the share of PAR with the same water all
+  the way stands beside it.
+
+**Checks.** The colour and PAR of the page's own script against
+`jerlov.descend`, `spectrum_to_srgb` and `par_profile`, within section 109's
+1e-5, at depths within layers and at their edges; the PAR 1 percent depths
+within 1e-3 m; no value beyond a profile's end; the page looked at in a
+browser, wide and at phone width, light and dark.
+
+## 207. Water that changes with depth on the first site page (the release after 1.45.4): what was done
+
+As planned in section 206. `tests/test_site_pages.py` runs the page's own
+script at 12 depths, within layers and at their edges, against
+`jerlov.descend` with `spectrum_to_srgb` and with the PAR of the same
+spectrum: within 1e-5 in both; the PAR 1 and 0.1 percent depths within 1e-3
+m of `par_profile`'s where they lie within the profile, and none given where
+they do not; no value below a profile's end. The page was looked at in
+Chromium at 1200 and 390 pixels, light and dark.
+
+For 1C at 45 m the switch takes the share of PAR from 0.085 to 0.15 percent,
+since the coastal water clears below 20 m; for I at 60 m from 9.4 to 5.9,
+since the clearest water does not last. The Kd chart draws the water at the
+chosen depth heavily while the switch is on. The page on shallow water embeds
+the same arithmetic and does not use the new part.

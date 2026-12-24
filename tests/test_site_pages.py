@@ -255,6 +255,80 @@ console.log(JSON.stringify(out));
     assert seen_outside == {True, False}, "the cases should include colours in and out of sRGB"
 
 
+# -- the typical water below each type (DECISIONS.md section 206) --------------
+
+#: Within layers and at their edges, to the profiles' ends.
+TYPICAL_CHECKS = [("I", 0.0), ("I", 35.0), ("I", 100.0), ("IA", 30.0),
+                  ("III", 45.5), ("1C", 20.0), ("1C", 45.0), ("1C", 95.0),
+                  ("3C", 70.0), ("5C", 20.0), ("7C", 12.5), ("9C", 10.0)]
+BEYOND = [("3C", 70.5), ("5C", 20.5), ("7C", 100.0), ("9C", 10.5)]
+
+
+def test_the_first_page_embeds_the_typical_profile():
+    data = _data(_page("dive.html"))
+    for t, layers in data["profile"].items():
+        end = len(layers) * data["layer_m"]
+        assert end == jerlov.profile_depth(t)
+        if end:
+            found = jerlov.descend(t, end, [500.0]).layers
+            assert [name for _, _, name in found] == layers, t
+    page = _flat(_page("dive.html"))
+    assert ("no typical water for 9C below 10 m, 5C and 7C below 20 m and 3C "
+            "below 70 m") in page
+    assert {t for t in data["profile"]
+            if jerlov.profile_depth(t) < 100} == {"3C", "5C", "7C", "9C"}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_typical_water_is_descends(tmp_path):
+    """The page's script against descend, spectrum_to_srgb and par_profile."""
+    tool = _tool()
+    (tmp_path / "data.json").write_text(json.dumps(_data(_page("dive.html"))))
+    core = ROOT / "tools" / "site_pages" / "dive_core.js"
+    (tmp_path / "run.js").write_text(f"""
+const c = require({json.dumps(str(core))}).make(require("./data.json"));
+const at = {json.dumps(TYPICAL_CHECKS)}.map(([t, z]) => [c.linear(c.edAt(t, z, true)), c.parFraction(t, z, true),
+  c.known(t, z, true)]);
+const depths = Object.fromEntries({json.dumps(list(tool.TYPES))}.map((t) =>
+  [t, [0.01, 0.001].map((f) => c.depthOfParFraction(t, f, true))]));
+const beyond = {json.dumps(BEYOND)}.map(([t, z]) => [c.known(t, z, true), c.edAt(t, z, true).every(Number.isNaN),
+  c.known(t, z, false)]);
+console.log(JSON.stringify([at, depths, beyond]));
+""")
+    result = subprocess.run(["node", str(tmp_path / "run.js")], capture_output=True,
+                            text=True, check=True, cwd=tmp_path)
+    at, depths, beyond = json.loads(result.stdout)
+    wl = tool.DIVE_WL
+    sky = _sky(tool, wl)
+    for (t, z), (linear, par, known) in zip(TYPICAL_CHECKS, at):
+        passed = (np.asarray(jerlov.descend(t, z, wl).transmittance) if z
+                  else np.ones_like(wl))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", jerlov.GamutWarning)
+            warnings.simplefilter("ignore", jerlov.CoverageWarning)
+            rgb = jerlov.spectrum_to_srgb(sky * passed, wl, white=sky, clip=False)
+        expected = trapezoid((sky * wl * passed)[wl >= 400], wl[wl >= 400]) \
+            / trapezoid((sky * wl)[wl >= 400], wl[wl >= 400])
+        assert known
+        assert np.max(np.abs(_signed_gamma(np.asarray(linear)) - rgb)) < 1e-5, (t, z)
+        assert abs(par / expected - 1) < 1e-5, (t, z)
+    reached = 0
+    for t, found in depths.items():
+        whole = jerlov.descend(t, jerlov.profile_depth(t), wl)
+        for fraction, depth in zip((0.01, 0.001), found):
+            left = jerlov.par_profile(sky, wl, jerlov.profile_depth(t), kd=whole,
+                                      unit="energy").fraction
+            if np.asarray(left).ravel()[-1] > fraction:     # not by the profile's end
+                assert depth is None, t
+                continue
+            reached += 1
+            expected = jerlov.par_profile(sky, wl, 0.0, kd=whole, unit="energy"
+                                          ).depth_of_fraction(fraction)
+            assert abs(depth - expected) < 1e-3, (t, fraction, depth, expected)
+    assert reached > 10
+    assert beyond == [[False, True, True]] * len(BEYOND)
+
+
 # -- the second page: what it draws and what it quotes -------------------------
 
 def test_the_second_page_outlines_the_cells_open_questions_names():

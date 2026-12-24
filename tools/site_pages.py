@@ -88,12 +88,26 @@ def dive_inputs() -> dict:
         aw=_rounded(jerlov.pure_water_absorption_table(
             DIVE_WL, source=PURE_WATER_SOURCE), 6),
         window={t: window_nm(t) for t in TYPES},
+        layer_m=LAYER_M,
+        profile={t: typical_layers(t) for t in TYPES},
         cmf=[_rounded(np.interp(DIVE_WL, cmf_wl, cmf[:, k]), 7)
              for k in range(3)],
         refl=refl,
         xyz_to_srgb=np.asarray(XYZ_TO_LINEAR_SRGB).tolist(),
         srgb_white=[float(v) for v in SRGB_WHITEPOINT_XYZ],
     )
+
+
+#: The layers of the typical profile, metres.
+LAYER_M = 10.0
+
+
+def typical_layers(water_type: str) -> list[str]:
+    """The type of each 10 m layer below a surface type, to where Williamson
+    & Hollins's (2023) typical profile ends (DECISIONS.md section 206)."""
+    layers = int(round(jerlov.profile_depth(water_type) / LAYER_M))
+    return [jerlov.water_type_at_depth(water_type, (k + 0.5) * LAYER_M)
+            for k in range(layers)]
 
 
 def window_nm(water_type: str) -> float:
@@ -161,6 +175,18 @@ def why_figures() -> dict:
     }
 
 
+def profile_ends() -> str:
+    """The types whose typical profile ends above 100 m, as prose."""
+    ends: dict[float, list[str]] = {}
+    for t in TYPES:
+        depth = jerlov.profile_depth(t)
+        if depth < 100.0:
+            ends.setdefault(depth, []).append(t)
+    parts = [f"{' and '.join(names)} below {depth:.0f} m"
+             for depth, names in sorted(ends.items())]
+    return ", ".join(parts[:-1]) + f" and {parts[-1]}"
+
+
 def dive_figures(inputs: dict) -> dict:
     """The numbers the first page's prose gives: the PAR 1 percent depth of
     type I with one Kd all the way down, and through the typical profile."""
@@ -174,6 +200,7 @@ def dive_figures(inputs: dict) -> dict:
         **why_figures(),
         "I_ONE_KD": f"{flat.depth_of_fraction():.0f}",
         "I_LAYERED": f"{layered.depth_of_fraction():.0f}",
+        "ENDS": profile_ends(),
         "SUN": f"{SUN_DEG:g}",
         "VISIBILITY": f"{VISIBILITY_KM:g}",
     }

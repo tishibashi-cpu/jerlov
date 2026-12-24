@@ -71,7 +71,8 @@ Pages to look at
 ----------------
 
 - `Daylight on the way down <dive.html>`_: the colour and amount of
-  sunlight left at each depth in the ten types, from 0 to 100 m.
+  sunlight left at each depth in the ten types, from 0 to 100 m, with the
+  same water all the way down or as it typically changes.
 - `Where the sources disagree <disagree.html>`_: the open questions,
   one figure each.
 - `The waters side by side <waters.html>`_: every source of each type on
