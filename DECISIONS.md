@@ -15084,3 +15084,100 @@ stays open for a particle of one size; for a mean over sizes the rays are
 within 10 percent from 600 at m = 1.05 (section 195). Beyond 250 the same
 method needs more memory, not another idea; a harder particle needs a
 better solver. Nothing enters the package.
+
+## 198. Should the package take the large particles? The plan of the decision
+
+Asked on 2026-12-24 to settle whether the tools for large soft spheroids
+(sections 193 to 197) go into the package, whose spheroids stop at x_v =
+30, or 40 for soft ones (section 192). Nothing here changes the package.
+
+**The ways to do it.** (A) `tools/forward_wave.py`, the one-way wave.
+(B) `tools/volume_wave.py`, the volume integral equation. (C) A table made
+once with B, shipped and interpolated. (D) Spheres in place of the
+spheroids beyond the limit, by the Mie theory the package has. (E) To
+leave it, and say what the limit costs.
+
+**What entering takes, set now.** A `SpheroidScattering` is taken by the
+Monte Carlo functions, so its phase function has to hold, not its cross
+sections alone.
+
+1. Accuracy: C_ext within 1 percent, 1 - g within 5, the backscattered
+   fraction within 10 and the light in 140 to 180 degrees within 10, the
+   limits of sections 193 and 196. These are already far looser than the
+   package's 1e-6.
+2. Time: a size distribution from the present limit to x_v = 100 within
+   an hour on the four threads here. For C the hour is the user's, and
+   making the table must take no more than a week here.
+3. Range: the soft range of `size_parameter_max` (n 1.01 to 1.05, k to
+   0.005) and a/b from 0.5 to 3.
+
+**What is measured**, by `tools/large_in_package.py`:
+
+1. What the limit cuts off: the share of scattering and of backscattering
+   by spheres larger than x = 40, 100 and 250, for Junge's law with slopes
+   of 3.5, 4 and 4.5 from 0.05 to 50 um at 550 nm in water, m = 1.02, 1.05
+   and 1.05 + 0.005i.
+2. The time of A and B for a size distribution, from the stored times and
+   the package's 32 sizes per factor e (section 189).
+3. D against the T matrix: spheres of equal volume and of equal mean
+   projected area, each averaged over sizes within 2 percent, against
+   random spheroids at x_v = 60 (a/b 0.5, 2, 3) and 100 (a/b 2), m = 1.05;
+   and, over a law of sizes (Junge, slope 4, x_v 20 to 30), against the
+   package's own spheroids at a/b 0.5, 2 and 3, m = 1.05.
+
+A way that misses a condition does not go in. If none meets all, the
+answer is E, with the numbers of 1 given to users; whether to ship D as a
+documented approximation is the user's to say if it misses by little.
+
+## 199. The large particles stay in tools (1.45.3): the decision
+
+Made by `tools/large_in_package.py`; the numbers are in
+`examples/data/large/package_*.csv` and tested by
+`tests/test_large_in_package_tool.py`.
+
+**No way meets the three conditions of section 198, so the package keeps
+its limit** (E), and its documentation now says what the limit costs.
+
+- **A, the one-way wave: fails accuracy.** Its cross sections hold (0.2
+  percent), its time too (about 11 minutes for 30 sizes from x_v 40 to 100,
+  one shape and index), but the backscattered fraction is 37 to 74 percent
+  low and 1 - g 12 to 20 percent (section 195). A `SpheroidScattering` made
+  of it would put that into the Monte Carlo functions unseen.
+- **B, the volume integral equation: fails time.** It meets every limit
+  (section 197), at an estimated 14 hours for the same law and about 410
+  to x_v 250, from the power law through its times at 60 and 100.
+- **C, a table made with B: fails time, by the smallest margin.** A week
+  holds about 12 pairs of shape and index at m = 1.05. Five shapes, three
+  real and two imaginary indices need about 250 hours, counting lower
+  indices as cheaper by their products with the operator; shapes cannot be
+  much sparser, since a sphere's extinction over the law of 40 to 100 is 11
+  to 13 percent below that of its neighbours at a/b 0.5 and 2. This is an
+  estimate, not a run, and holds for this machine; it is the way to look
+  at again with a larger one.
+- **D, spheres instead: fails accuracy, not by little.** At one size
+  (`package_spheres.csv`) C_ext is off by 20 to 33 percent at x_v = 60 and
+  by 9 (equal volume) and 24 (equal area) at 100. Over Junge's law from
+  x_v 20 to 30 (`package_laws.csv`), against the package's spheroids,
+  spheres of equal volume are 4 to 13 percent high in C_ext and within 7
+  percent in the backscattered fraction, those of equal area 18 to 63
+  percent high; from 40 to 100, against the wave
+  (`package_wave_laws.csv`, a check added after the plan), equal volume is
+  11 to 24 percent low and equal area 7 to 11 percent low. Neither is the
+  better one throughout, so no correction suggests itself.
+
+**What the limit costs** (`package_share.csv`; spheres, 0.05 to 50 um, 550
+nm). With a slope of 4 spheres beyond x = 40 give 22 to 64 percent of the
+scattering but 1 to 6 percent of the backscattering; with 4.5, 10 to 41
+percent and under 1 percent; with 3.5, 41 to 81 percent and 8 to 36
+percent. So for the usual slopes the backscattering, which reflectance
+depends on, is nearly whole within the package's range, and what is lost
+is light sent forward. **This corrects a judgement in NEXT_STEPS and
+section 195**, that these particles' backscattering is what ocean colour
+depends on most: that is so only for laws with many large particles.
+
+**For users.** The documentation gives these shares and says that the rest
+of a law can be computed with `mie_junge` as spheres, with the errors of D.
+No function does it for them: which sphere to take is a choice with an
+error of tens of percent at worst, and the package does not make such
+choices silently. A patch release, 1.45.3, documentation and tools; the
+default author.

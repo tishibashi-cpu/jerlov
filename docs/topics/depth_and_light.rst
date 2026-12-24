@@ -239,6 +239,37 @@ size parameter of 40, about 2.6 micrometres
 (:func:`~jerlov.size_parameter_max`); beyond it double precision no
 longer holds the results to 1e-6 (DECISIONS.md sections 190 to 192).
 
+What that limit cuts off depends on the size distribution. For spheres
+under Junge's law from 0.05 to 50 micrometres at 550 nm, with relative
+indices of 1.02, 1.05 and 1.05 + 0.005i, those beyond a size parameter of
+40 give:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Slope
+     - Share of the scattering
+     - Share of the backscattering
+   * - 3.5
+     - 41 to 81 %
+     - 8 to 36 %
+   * - 4
+     - 22 to 64 %
+     - 1 to 6 %
+   * - 4.5
+     - 10 to 41 %
+     - under 1 %
+
+So for slopes of 4 and above the backscattering is nearly whole within
+the limit, and what is missing is mostly light sent forward. The rest of
+the distribution can be computed as spheres with
+:func:`~jerlov.mie_junge`, but spheres are not spheroids: from size
+parameters of 40 to 100, at an index of 1.05 and a / b of 0.5, 2 and 3,
+the extinction of spheres of equal volume is 11 to 24 % low. More exact
+methods for these sizes exist in the repository's ``tools``, not in the
+package: they are too slow or miss the backscattering (DECISIONS.md
+section 199).
+
 Under a wavy surface the light flickers. Two field studies that give it only
 in figures are shipped as values read off those figures, each with its
 conditions and the precision of the reading:

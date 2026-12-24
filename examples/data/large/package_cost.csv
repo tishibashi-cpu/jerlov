@@ -1,0 +1,5 @@
+method,from,to,sizes,power,hours
+wave,40,100,30,2.27,0.179
+wave,40,250,59,2.27,1.58
+volume,40,100,30,3.72,13.5
+volume,40,250,59,3.72,414
