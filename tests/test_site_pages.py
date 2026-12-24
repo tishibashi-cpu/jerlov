@@ -79,7 +79,8 @@ def _close(made, kept, where):
 
 # -- the pages are what the tool writes now ----------------------------------
 
-PAGE_NAMES = ["dive.html", "disagree.html", "waters.html", "shallow.html"]
+PAGE_NAMES = ["dive.html", "disagree.html", "waters.html", "shallow.html",
+              "light.html"]
 
 
 @pytest.mark.parametrize("name", PAGE_NAMES)
@@ -112,7 +113,9 @@ def test_the_site_carries_the_pages_and_links_to_them():
     assert "<waters.html>`_" in index and "<shallow.html>`_" in index
     assert '"waters.html"' in conf.split("_EXTRA_PAGES")[1].splitlines()[0]
     assert '"shallow.html"' in conf.split("_EXTRA_PAGES")[1].splitlines()[0]
-    # Each page's navigation names the other three (DECISIONS.md section 121).
+    assert '"light.html"' in conf.split("_EXTRA_PAGES")[1].splitlines()[1]
+    assert "<light.html>`_" in index
+    # Each page's navigation names the others (DECISIONS.md section 121).
     for name in PAGE_NAMES:
         nav = _page(name).split('<nav class="nav">')[1].split("</nav>")[0]
         for other in PAGE_NAMES:
@@ -442,7 +445,7 @@ def test_the_site_writes_a_sitemap_with_its_pages():
     assert 'html_baseurl = "https://tishibashi-cpu.github.io/jerlov/"' in conf
     assert 'app.connect("build-finished", _sitemap)' in conf
     assert ('_EXTRA_PAGES = ("dive.html", "disagree.html", "waters.html", '
-            '"shallow.html")') in conf
+            '"shallow.html",\n                "light.html")') in conf
     # The docs workflow reads the built sitemap back.
     docs_yml = (ROOT / ".github" / "workflows" / "docs.yml").read_text()
     for page in ("index.html", "dive.html", "shallow.html"):

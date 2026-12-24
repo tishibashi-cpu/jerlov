@@ -120,6 +120,9 @@ highest it moves Kd by about a fifth and R more than threefold. That is
 what an unknown phase function costs, and it is a reason to report the ratio
 with any reflectance.
 
+The page `Sun, wind and a hidden layer <../light.html>`_ lets you make such
+changes with buttons, in clearer water.
+
 What moved what
 ---------------
 

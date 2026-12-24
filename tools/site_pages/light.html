@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sun, wind and a hidden layer · jerlov</title>
+<meta name="description" content="How the sun, the wind and a layer of chlorophyll below the surface change the light in the sea, one change at a time.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="jerlov">
+<meta property="og:title" content="Sun, wind and a hidden layer · jerlov">
+<meta property="og:description" content="How the sun, the wind and a layer of chlorophyll below the surface change the light in the sea, one change at a time.">
+<meta property="og:image" content="https://tishibashi-cpu.github.io/jerlov/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://tishibashi-cpu.github.io/jerlov/light.html">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Written by tools/site_pages.py from tools/site_pages/; do not edit the copy in docs/pages/ (DECISIONS.md section 208). -->
+<style>
+/* Layout: the choices on top, the two charts side by side, what the change did in words, then what the page assumes. */
+:root {
+  --bg: #f3f6f7;
+  --surface: #ffffff;
+  --fg: #12232b;
+  --muted: #56707b;
+  --line: #d3dee2;
+  --accent: #0b6e8a;
+  --warn: #9a5b00;
+  --layer: #5f9e3f;
+  --display: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #071318; --surface: #0d1e25; --fg: #e3eef1; --muted: #8aa5af; --line: #1f3740;
+    --accent: #5cc6e2; --warn: #f0b35a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #071318; --surface: #0d1e25; --fg: #e3eef1; --muted: #8aa5af; --line: #1f3740;
+  --accent: #5cc6e2; --warn: #f0b35a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+img { max-width: 100%; }
+/* The hidden attribute must win over a class's display (DECISIONS.md section 111). */
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 56px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(30px, 5vw, 46px); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+.lede { max-width: 66ch; color: var(--muted); margin: 10px 0 0; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; margin-top: 28px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+.columns-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { font: 500 13px var(--body); border: 0; background: transparent; color: var(--muted); padding: 6px 10px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chart-box { position: relative; width: 100%; }
+#columns { width: 100%; height: 460px; display: block; cursor: crosshair; touch-action: none; }
+.hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.below-head { margin-top: 10px; }
+.below-label { font-size: 13px; color: var(--muted); }
+.depth-row { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.depth-row label { font-family: var(--mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
+.depth-row input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.readout-top { display: flex; gap: 16px; align-items: stretch; }
+.swatch { width: 120px; min-height: 120px; border-radius: 8px; border: 1px solid var(--line); flex: none; }
+.readout-title { font-family: var(--display); font-size: 28px; font-weight: 800; line-height: 1.1; }
+.readout-sub { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.chip { display: inline-block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 1px 8px; margin-top: 8px; }
+dl.stats { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; margin: 16px 0 0; font-size: 14px; }
+dl.stats dt { color: var(--muted); }
+dl.stats dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+#spectrum text.ax { font-family: var(--mono); fill: var(--muted); }
+#spectrum text.pk { font-family: var(--mono); fill: var(--fg); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+#spectrum { width: 100%; height: 190px; display: block; margin-top: 8px; }
+#why text.ax { font-family: var(--mono); fill: var(--muted); }
+#why text.pk { font-family: var(--mono); fill: var(--fg); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+#why { width: 100%; height: 260px; display: block; }
+.why { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 860px) { .why { grid-template-columns: minmax(0, 1fr); } }
+.why p { margin: 0 0 10px; max-width: 66ch; }
+blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+.objects { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .objects { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.obj { font-size: 12px; color: var(--muted); }
+.obj .pair { display: flex; height: 54px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); margin-bottom: 4px; }
+.obj .pair span { flex: 1; }
+.section { margin-top: 28px; }
+.notes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+@media (max-width: 860px) { .notes { grid-template-columns: minmax(0, 1fr); } }
+.notes ul { margin: 0; padding-left: 18px; }
+.notes li { margin-bottom: 8px; max-width: 66ch; }
+.small { font-size: 13px; color: var(--muted); }
+code { font-family: var(--mono); font-size: 0.92em; }
+a { color: var(--accent); }
+.nav { font-size: 13px; margin-bottom: 22px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.first { margin-top: 24px; }
+.choices { display: flex; flex-wrap: wrap; gap: 14px 30px; }
+.choice > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.choice .seg { display: flex; width: max-content; max-width: 100%; }
+.choice .seg button { padding: 6px 9px; }
+.choice select { font: 500 14px var(--body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.keep { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.keep button { font: 500 13px var(--body); border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.charts { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; margin-top: 28px; }
+@media (max-width: 860px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+.charts svg { width: 100%; height: 380px; display: block; }
+.charts text { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+.charts text.fg { fill: var(--fg); }
+.key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.key i { display: inline-block; width: 22px; border-top: 2.5px solid var(--accent); vertical-align: middle; margin-right: 6px; }
+.key .old i { border-top: 2px dashed var(--fg); }
+table.did { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.did th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; }
+table.did th, table.did td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.did td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 620px) {
+  table.did, table.did tbody, table.did tr, table.did td { display: block; }
+  table.did thead { display: none; }
+  table.did tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  table.did td { padding: 2px 0; border: 0; }
+  table.did td.n::before { content: attr(data-l) ": "; color: var(--muted); }
+}
+.tries button { font: 500 13px var(--body); border: 0; background: none; color: var(--accent); padding: 0; cursor: pointer; text-decoration: underline; text-align: left; }
+.tries { list-style: none; padding: 0 !important; }
+.tries li { margin-bottom: 8px; }
+.choice select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.keep button:disabled { opacity: 0.45; cursor: default; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="nav"><a href="index.html">jerlov documentation</a> · <a href="dive.html">Daylight on the way down</a> · <a href="shallow.html">When the bottom shows through</a> · <a href="waters.html">The waters side by side</a> · <a href="disagree.html">Where the sources disagree</a></nav>
+  <div class="eyebrow">Clear ocean water · 0–100 m</div>
+  <h1>Sun, wind and a hidden layer</h1>
+  <p class="lede">The light in the sea depends on the water, and also on the sun and the surface. Change one thing at a time and see what moves: the light on the way down, and what comes back up to be seen from above.</p>
+
+  <div class="panel first">
+    <div class="choices">
+      <div class="choice"><span id="l-sun">The sun, degrees from overhead</span><div class="seg" role="group" aria-labelledby="l-sun" data-k="sun"></div></div>
+      <div class="choice"><span id="l-wind">The surface</span><div class="seg" role="group" aria-labelledby="l-wind" data-k="wind"></div></div>
+      <div class="choice"><span id="l-peak">Chlorophyll peak, centred at</span><div class="seg" role="group" aria-labelledby="l-peak" data-k="peak"></div></div>
+      <div class="choice"><span id="l-light"><label for="light">The light looked at</label></span><select id="light"></select></div>
+    </div>
+    <div class="keep"><span>Compared with: <b id="kept"></b></span><button type="button" id="keep">Compare with the present case instead</button></div>
+  </div>
+
+  <div class="charts">
+    <div class="panel">
+      <h2>On the way down</h2>
+      <p class="key"><span><i></i>now</span><span class="old"><i></i>compared with</span></p>
+      <svg id="down" role="img" aria-label="Light left against depth"></svg>
+      <p class="small" id="down-note"></p>
+    </div>
+    <div class="panel">
+      <h2>Seen from above</h2>
+      <p class="key"><span><i></i>now</span><span class="old"><i></i>compared with</span></p>
+      <svg id="up" role="img" aria-label="Share of the light that comes back up, by wavelength"></svg>
+      <p class="small">The share of the downwelling light that comes back up, Eu / Ed, 1 m below the surface, at each wavelength. Bars: one standard error either way.</p>
+    </div>
+  </div>
+
+  <div class="panel section" aria-live="polite">
+    <h2>What the change did</h2>
+    <table class="did"><thead><tr><th>Quantity</th><th>Compared with</th><th>Now</th><th>Did it change?</th></tr></thead><tbody id="did"></tbody></table>
+    <p class="small">Each case was computed by following photons at random, so every number has an error. “Yes”: the two differ by more than 3 standard errors. “Not that these runs can show”: by less than 2. Between the two, the runs cannot tell.</p>
+  </div>
+
+  <div class="notes section">
+    <div>
+      <h2>Things to try</h2>
+      <ul class="tries" id="tries"></ul>
+      <p class="small">The <a href="tutorial/index.html">tutorial</a> does the same in Python, with water, sun and layers of your own.</p>
+    </div>
+    <div>
+      <h2>What this page assumes</h2>
+      <ul>
+        <li>Every choice is a run of jerlov's <code>monte_carlo_layered_light_field</code>, 40,000 photons at each of 13 wavelengths. Nothing between the choices is guessed, which is why there are no sliders.</li>
+        <li>The water is clear ocean water with 0.1 mg/m³ of chlorophyll, and at a peak 1.5 more, falling off over some 10 m above and below. It has no dissolved coloured matter, which would take more of the blue.</li>
+        <li>The particles send back 1 % of what they scatter, a choice and not a measurement.</li>
+        <li>The light above is the sun's beam alone, or an overcast sky equally bright all over; everything is a share of what falls on the surface. PAR counts photons from 400 to 700 nm in the sunlight of a clear sky with the sun at 30° for every case, so that a low sun's redder light is left out.</li>
+        <li>The waves have slopes by Cox and Munk (1954) and no foam. They show here in the mean light only, not in its flicker.</li>
+      </ul>
+      <p class="small">Made with <a href="index.html">jerlov</a> <span id="ver"></span>; the runs are in its repository (<code>tools/light_page.py</code>).</p>
+    </div>
+  </div>
+</div>
+<script>
+/*CORE*/
+</script>
+<script>
+const DATA = /*DATA*/;
+const D = DATA, L = Light.make(D);
+const $ = (id) => document.getElementById(id);
+const LABEL = { sun: { 30: "30°", 60: "60°", 80: "80°", overcast: "overcast" }, wind: { flat: "flat", 5: "wind 5 m/s", 10: "10 m/s" },
+  peak: { none: "no peak", 10: "10 m", 30: "30 m", 50: "50 m", 70: "70 m" } };
+const CHOICES = { sun: D.suns, wind: D.winds, peak: D.peaks };
+const START = { sun: "30", wind: "flat", peak: "none" };
+let now = { ...START, peak: "50" }, old = { ...START }, light = "par";
+const { key, up, usable } = L;
+const down = (c) => L.down(c, light);
+const same = (a, b) => key(a) === key(b);
+const say = (c) => `${c.sun === "overcast" ? "overcast sky" : "sun at " + c.sun + "°"}, ${c.wind === "flat" ? "flat surface" : "wind " + c.wind + " m/s"}, ${c.peak === "none" ? "no peak" : "peak at " + c.peak + " m"}`;
+
+const W = (svg) => svg.clientWidth || 480, H = 380;
+const path = (p) => p.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join("");
+const LOW = 1e-4;
+function drawDown() {
+  const svg = $("down"), w = W(svg), p = { l: 40, r: 14, t: 24, b: 30 };
+  svg.setAttribute("viewBox", `0 0 ${w} ${H}`);
+  const x = (v) => p.l + (Math.log10(v) - Math.log10(LOW)) / -Math.log10(LOW) * (w - p.l - p.r);
+  const y = (z) => p.t + (z / 100) * (H - p.t - p.b);
+  let g = "";
+  // The peak: darker where there is more chlorophyll.
+  const shade = (c, style) => {
+    if (c.peak === "none") return "";
+    let s = "";
+    for (let z = 0; z < 100; z += 2) {
+      const a = Math.exp(-0.5 * ((z + 1 - c.peak) / 10) ** 2);
+      if (a > 0.02) s += `<rect x="${p.l}" width="${w - p.l - p.r}" y="${y(z)}" height="${y(2) - y(0) + 0.3}" style="fill:var(--layer)" fill-opacity="${(0.42 * a).toFixed(3)}"/>`;
+    }
+    return s;
+  };
+  g += shade(now);
+  for (let z = 0; z <= 100; z += 20) g += `<line x1="${p.l}" x2="${w - p.r}" y1="${y(z)}" y2="${y(z)}" style="stroke:var(--line)"/><text x="${p.l - 5}" y="${y(z) + 4}" text-anchor="end">${z} m</text>`;
+  for (const [v, t] of [[1, "100 %"], [0.1, "10 %"], [0.01, "1 %"], [0.001, "0.1 %"], [0.0001, "0.01 %"]]) {
+    g += `<line x1="${x(v)}" x2="${x(v)}" y1="${p.t}" y2="${H - p.b}" style="stroke:var(--line)"/><text x="${x(v)}" y="${H - 12}" text-anchor="${v === 1 ? "end" : v === LOW ? "start" : "middle"}">${t}</text>`;
+  }
+  if (now.peak !== "none") g += `<text class="fg" x="${p.l + 8}" y="${y(+now.peak) + 4}">chlorophyll peak</text>`;
+  const line = (c, style) => {
+    const d = down(c), q = [];
+    for (let k = 0; k < D.depths.length && usable(d, k); k++) {
+      if (d.v[k] < LOW) {
+        if (q.length) { // stop at the chart's edge
+          const a = Math.log(d.v[k - 1]), b = Math.log(d.v[k]), f = (a - Math.log(LOW)) / (a - b);
+          q.push([x(LOW), y(D.depths[k - 1] + f * (D.depths[k] - D.depths[k - 1]))]);
+        }
+        break;
+      }
+      q.push([x(d.v[k]), y(D.depths[k])]);
+    }
+    return `<path d="${path(q)}" fill="none" style="${style}"/>`;
+  };
+  g += line(now, "stroke:var(--accent);stroke-width:2.6");
+  g += line(old, "stroke:var(--fg);stroke-width:1.6;stroke-dasharray:6 4");
+  svg.innerHTML = g;
+  $("down-note").textContent = `${light === "par" ? "PAR, photons from 400 to 700 nm" : "The light at " + light + " nm"}, as a share of what falls on the surface, on a log scale: a straight line means the same Kd all the way. A line ends where too few photons came to say.`;
+}
+function drawUp() {
+  const svg = $("up"), w = W(svg), p = { l: 48, r: 12, t: 24, b: 30 };
+  svg.setAttribute("viewBox", `0 0 ${w} ${H}`);
+  const lo = -4, hi = Math.log10(0.2);
+  const x = (l) => p.l + ((l - 400) / 300) * (w - p.l - p.r);
+  const y = (v) => p.t + (hi - Math.log10(Math.max(v, 1e-4))) / (hi - lo) * (H - p.t - p.b);
+  let g = "";
+  for (let l = 400; l <= 700; l += 50) g += `<line x1="${x(l)}" x2="${x(l)}" y1="${p.t}" y2="${H - p.b}" style="stroke:var(--line)"/><text x="${x(l)}" y="${H - 12}" text-anchor="${l === 700 ? "end" : "middle"}">${l}</text>`;
+  for (const [v, t] of [[0.1, "10 %"], [0.01, "1 %"], [0.001, "0.1 %"], [0.0001, "0.01 %"]]) g += `<line x1="${p.l}" x2="${w - p.r}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${p.l - 5}" y="${y(v) + 4}" text-anchor="end">${t}</text>`;
+  g += `<text x="${w - p.r}" y="14" text-anchor="end">wavelength, nm</text>`;
+  if (light !== "par") g += `<line x1="${x(+light)}" x2="${x(+light)}" y1="${p.t}" y2="${H - p.b}" style="stroke:var(--accent);stroke-opacity:0.35;stroke-width:6"/>`;
+  const line = (c, style, bars) => {
+    const d = up(c);
+    let s = `<path d="${path(d.v.map((v, i) => [x(D.wl[i]), y(v)]))}" fill="none" style="${style}"/>`;
+    if (bars) d.v.forEach((v, i) => { s += `<line x1="${x(D.wl[i])}" x2="${x(D.wl[i])}" y1="${y(v * (1 + d.se[i]))}" y2="${y(v * (1 - d.se[i]))}" style="stroke:var(--accent);stroke-width:2"/>`; });
+    return s;
+  };
+  g += line(now, "stroke:var(--accent);stroke-width:2.6", true);
+  g += line(old, "stroke:var(--fg);stroke-width:1.6;stroke-dasharray:6 4", false);
+  svg.innerHTML = g;
+}
+
+const pct = (v) => { const q = 100 * v; return (q >= 10 ? q.toFixed(1) : q >= 0.01 ? q.toPrecision(2) : q.toExponential(1)) + " %"; };
+const ROWS = () => [
+  ["How fast the light fades near the surface, Kd from 1 to 10 m", (c) => L.kd(c, light), (v) => v.toFixed(3) + " per m"],
+  ["Where 1 % of the light is left", (c) => L.depthOf(c, light, 0.01), (v) => v.toFixed(0) + " m"],
+  ["The light left at 100 m", (c) => L.at(c, light, 100), pct],
+  [`The share that comes back up at ${light === "par" ? 450 : light} nm, seen from above`, (c) => L.back(c, light), pct],
+];
+const TRIES = [
+  ["Hide a layer: a peak at 70 m, against none. Then move it up to 10 m and watch the chart on the right.", { sun: "30", wind: "flat", peak: "70" }, START],
+  ["Is the wind seen under a high sun?", { sun: "30", wind: "10", peak: "none" }, START],
+  ["And under a low one?", { sun: "80", wind: "10", peak: "none" }, { sun: "80", wind: "flat", peak: "none" }],
+  ["The same water, another Kd: lower the sun to 80°.", { sun: "80", wind: "flat", peak: "none" }, START],
+];
+$("tries").innerHTML = TRIES.map((t, i) => `<li><button type="button" data-i="${i}">${t[0]}</button></li>`).join("");
+$("tries").addEventListener("click", (e) => { const t = TRIES[e.target.dataset.i]; if (t) { now = { ...t[1] }; old = { ...t[2] }; update(); $("kept").scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } });
+document.querySelectorAll(".seg").forEach((s) => {
+  const k = s.dataset.k;
+  s.innerHTML = CHOICES[k].map((v) => `<button type="button" data-v="${v}">${LABEL[k][v]}</button>`).join("");
+  s.addEventListener("click", (e) => { if (e.target.dataset.v) { now[k] = e.target.dataset.v; update(); } });
+});
+$("light").innerHTML = `<option value="par">PAR, 400–700 nm</option>` + D.wl.map((l) => `<option value="${l}">${l} nm</option>`).join("");
+$("light").addEventListener("change", (e) => { light = e.target.value; update(); });
+$("keep").addEventListener("click", () => { old = { ...now }; update(); });
+$("ver").textContent = D.jerlov_version;
+function update() {
+  document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(now[b.parentNode.dataset.k] === b.dataset.v)));
+  $("kept").textContent = say(old);
+  $("keep").disabled = same(now, old);
+  $("did").innerHTML = ROWS().map(([name, f, show]) => {
+    const a = f(old), b = f(now);
+    const none = (c) => name.startsWith("Where") && L.at(c, light, 100) ? "below 100 m" : "too little light";
+    return `<tr><td>${name}</td><td class="n" data-l="compared with">${a ? show(a.v) : none(old)}</td><td class="n" data-l="now">${b ? show(b.v) : none(now)}</td><td>${same(now, old) ? "the same case" : name.startsWith("Where") ? L.beyond(old, now, light, 0.01) : L.verdict(a, b)}</td></tr>`;
+  }).join("");
+  drawDown(); drawUp();
+}
+window.addEventListener("resize", () => { drawDown(); drawUp(); });
+update();
+</script>
+</body>
+</html>

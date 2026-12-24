@@ -13,6 +13,7 @@ their standard errors relative to them.
 from __future__ import annotations
 
 import csv
+import functools
 import itertools
 import math
 import pathlib
@@ -128,6 +129,7 @@ FINE = np.arange(400, 701)
 TRUSTED = 0.1
 
 
+@functools.lru_cache
 def photons():
     """Sunlight's photons by nanometre, a clear sky with the sun at 30
     degrees, in relative units."""
@@ -139,6 +141,7 @@ def photons():
     return np.asarray(sky, dtype=float) * FINE
 
 
+@functools.lru_cache
 def absorbed(peak, wavelengths):
     """The water's absorption summed from the surface to DEPTHS, by
     wavelength (rows) and depth."""
@@ -176,7 +179,7 @@ def par(rows, case, wavelengths=WAVELENGTHS):
     standard error."""
     ed, se = spectra(rows, case, wavelengths)
     peak = case[2]
-    coarse, fine = absorbed(peak, wavelengths), absorbed(peak, FINE)
+    coarse, fine = absorbed(peak, wavelengths), absorbed(peak, tuple(FINE))
     # to 1 m: what is left over exp(-absorption), nearly the same at every
     # wavelength; from there on: attenuation over absorption
     start = ed[:, 0] / np.exp(-coarse[:, 0])

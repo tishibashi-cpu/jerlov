@@ -136,7 +136,8 @@ sea's reflectance that well. It sees the top of the ocean, roughly the first
 1 / Kd, and hardly a layer below that.
 
 ``examples/chlorophyll_profile.py`` goes on from here: a smooth peak instead
-of a block, and which uniform sea it is taken for.
+of a block, and which uniform sea it is taken for. The page `Sun, wind and a
+hidden layer <../light.html>`_ shows that sea under other suns and winds.
 
 Exercises
 ---------

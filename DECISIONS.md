@@ -15473,3 +15473,27 @@ phone width, light and dark. (6) Under 300 kB, and nothing asked of another
 host.
 
 A prototype is shown to the author before the page joins the site.
+
+## 209. A page on the sun, the wind and a hidden layer (the release after the tutorial's, or with it): what was done
+
+`docs/pages/light.html`, from the 780 runs of `tools/light_page.py` in
+`examples/data/light_page/runs.csv`. The author saw the prototype and had it
+join the site. The checks of section 208, in `tests/test_light_page.py`:
+
+1. PAR from 13 wavelengths against 25 is within 0.7 percent at every depth
+   to 100 m, for no peak and for one at 50 m, where the plan allowed 2.
+2. The layers are the example's own, a and b alike.
+3. The script that the page runs gives Kd, the depth of 1 percent, the light
+   at 100 m and Eu / Ed as NumPy does, to 1e-5. PAR is not the script's work,
+   as the plan had it, but the tool's; the page carries it ready made.
+4. The words follow the thresholds, tested on made-up pairs and on the
+   page's own suggestions.
+5. Looked at in Chromium at 1200 and 390 pixels, light and dark, and drawn
+   once for each of the 60 cases and 14 choices of light without a missing
+   number.
+6. 168 kB, and nothing asked of another host.
+
+**What it shows.** Under a sun at 30 degrees a wind of 10 m/s changes neither
+Kd nor Eu / Ed that these runs can show; at 80 degrees it raises Kd of PAR
+near the surface by 6 percent. The peak at 70 m leaves 0.22 of the light at
+100 m and does not show in Eu / Ed at 450 nm.

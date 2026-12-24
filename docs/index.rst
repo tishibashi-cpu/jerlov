@@ -81,7 +81,11 @@ Pages to look at
   depth and albedo under each type, and how it changes the reflectance
   and colour seen from above.
 
-All four are made from the package's own values by ``tools/site_pages.py``
+- `Sun, wind and a hidden layer <light.html>`_: the light in clear ocean
+  water with a chlorophyll peak at a chosen depth, under a chosen sun and
+  wind, one case against another.
+
+All five are made from the package's own values by ``tools/site_pages.py``
 and say on the page what they assume.
 
 Where to go next
