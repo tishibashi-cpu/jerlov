@@ -94,3 +94,37 @@ def test_the_steps():
         assert abs(float(r["rel_cext"]) - float(base["rel_cext"])) < 1e-3
         assert float(r["back_tool"]) == pytest.approx(
             float(base["back_tool"]), rel=0.05)
+
+
+def _within(row):
+    assert abs(float(row["rel_cext"])) < 0.01
+    assert abs(float(row["rel_csca"])) < 0.01
+    assert abs(float(row["rel_one_minus_g"])) < 0.05
+    assert abs(float(row["rel_back"])) < 0.10
+    assert abs(float(row["band_140_180"]) - 1) < 0.10
+
+
+def test_the_spheres():
+    rows = _rows("volume_spheres.csv")
+    soft = {(r["x"], r["m"]) for r in rows if float(
+        complex(r["m"].replace("i", "j")).real) <= 1.05}
+    assert soft >= {(x, m) for x in ("60", "100", "150", "200")
+                    for m in ("1.02+0i", "1.05+0i", "1.05+0.005i")}
+    for r in rows:
+        if (r["x"], r["m"]) in soft:
+            _within(r)
+
+
+def test_the_random_spheroids():
+    rows = _rows("volume_spheroids.csv")
+    assert {(r["x_v"], r["a_over_b"]) for r in rows} >= {
+        ("60", "2"), ("60", "0.5")}
+    for r in rows:
+        _within(r)
+
+
+def test_the_tilts_against_adda():
+    rows = _rows("volume_adda.csv")
+    assert [r["tilt"] for r in rows] == ["0", "45", "90"]
+    for r in rows:
+        assert abs(float(r["cext"]) / float(r["cext_adda"]) - 1) < 0.015
