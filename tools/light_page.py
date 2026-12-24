@@ -120,6 +120,117 @@ def complete(name, todo, processes=1):
                 print(f"{k} of {len(left)}", flush=True)
 
 
+# -- PAR (DECISIONS.md section 208) -------------------------------------------
+
+FINE = np.arange(400, 701)
+#: Fewer photons than this relative standard error needs, and the light is
+#: continued from the depth above.
+TRUSTED = 0.1
+
+
+def photons():
+    """Sunlight's photons by nanometre, a clear sky with the sun at 30
+    degrees, in relative units."""
+    sky = jerlov.gregg1990_irradiance(
+        FINE, sun_zenith_deg=30.0, visibility_km=15.0, day_of_year=172,
+        pressure_hpa=1013.25, air_mass_type=1, relative_humidity=80.0,
+        precipitable_water_cm=1.5, wind_speed_24h=3.0, wind_speed=5.0,
+        ozone_du=300.0).above
+    return np.asarray(sky, dtype=float) * FINE
+
+
+def absorbed(peak, wavelengths):
+    """The water's absorption summed from the surface to DEPTHS, by
+    wavelength (rows) and depth."""
+    nm = np.asarray(wavelengths, dtype=float)
+    made = example()
+    if peak == "none":
+        tops, chl = [0.0], [made["BACKGROUND"]]
+    else:
+        tops = list(np.arange(0.0, made["CUT_M"], LAYER_M))
+        chl = [float(made["chlorophyll"](
+            top + (np.arange(50) + 0.5) * LAYER_M / 50, float(peak)).mean())
+            for top in tops]
+        tops, chl = [*tops, made["CUT_M"]], [*chl, made["BACKGROUND"]]
+    aw = np.asarray(jerlov.pure_water_absorption_table(nm, source="pope1997"))
+    out = aw[:, None] * np.array(DEPTHS)
+    for top, below, c in zip(tops, [*tops[1:], math.inf], chl, strict=True):
+        aph = np.asarray(jerlov.bricaud1995_aph(nm, chlorophyll_mg_m3=c))
+        inside = np.clip(np.array(DEPTHS), top, below) - top
+        out = out + aph[:, None] * inside
+    return out
+
+
+def spectra(rows, case, wavelengths=WAVELENGTHS, q="ed"):
+    """Ed (or Eu) of a case by wavelength and depth, and the relative
+    standard errors, infinite where no photon came."""
+    found = [rows[(*case, str(nm))] for nm in wavelengths]
+    value = np.array([[float(r[f"{q}_{z:g}"]) for z in DEPTHS] for r in found])
+    se = np.array([[float(r[f"{q}_se_{z:g}"] or "inf") for z in DEPTHS]
+                   for r in found])
+    return value, se
+
+
+def par(rows, case, wavelengths=WAVELENGTHS):
+    """PAR over PAR just above the surface at DEPTHS, and its relative
+    standard error."""
+    ed, se = spectra(rows, case, wavelengths)
+    peak = case[2]
+    coarse, fine = absorbed(peak, wavelengths), absorbed(peak, FINE)
+    # to 1 m: what is left over exp(-absorption), nearly the same at every
+    # wavelength; from there on: attenuation over absorption
+    start = ed[:, 0] / np.exp(-coarse[:, 0])
+    ratio = np.ones_like(ed)
+    for i in range(len(ed)):
+        for k in range(1, len(DEPTHS)):
+            good = se[i, k] < TRUSTED
+            ratio[i, k] = (math.log(ed[i, 0] / ed[i, k])
+                           / (coarse[i, k] - coarse[i, 0]) if good
+                           else ratio[i, k - 1])
+    nm, weight = np.asarray(wavelengths, dtype=float), photons()
+    out, error = [], []
+    for k in range(len(DEPTHS)):
+        first = np.interp(FINE, nm, start) * np.exp(-fine[:, 0])
+        left = first * np.exp(-np.interp(FINE, nm, ratio[:, k])
+                              * (fine[:, k] - fine[:, 0]))
+        parts = weight * left
+        out.append(parts.sum() / weight.sum())
+        # each run's error weighs as the light near its wavelength
+        near = np.abs(FINE[:, None] - nm).argmin(axis=1)
+        share = np.array([parts[near == i].sum() for i in range(len(nm))])
+        share /= parts.sum()
+        known = np.where(se[:, k] < TRUSTED, se[:, k], TRUSTED)
+        error.append(math.sqrt(float(np.sum((share * known) ** 2))))
+    return np.array(out), np.array(error)
+
+
+def page_data():
+    """What the page embeds, for the cases whose runs are all there."""
+    rows = read()
+
+    def numbers(values, digits):
+        return [None if not np.isfinite(v) else float(f"{v:.{digits}g}")
+                for v in values]
+
+    runs = {}
+    for case in itertools.product(SUNS, WINDS, PEAKS):
+        if any((*case, str(nm)) not in rows for nm in WAVELENGTHS):
+            continue
+        ed, ed_se = spectra(rows, case)
+        eu, eu_se = spectra(rows, case, q="eu")
+        total, total_se = par(rows, case)
+        runs["|".join(case)] = {
+            "par": numbers(total, 4), "par_se": numbers(total_se, 2),
+            "ed": [numbers(v, 4) for v in ed],
+            "ed_se": [numbers(v, 2) for v in ed_se],
+            "r": numbers(eu[:, 0] / ed[:, 0], 4),
+            # Ed is nearly certain at 1 m beside Eu
+            "r_se": numbers(np.hypot(eu_se[:, 0], ed_se[:, 0]), 2)}
+    return {"jerlov_version": jerlov.__version__, "suns": list(SUNS),
+            "winds": list(WINDS), "peaks": list(PEAKS),
+            "wl": list(WAVELENGTHS), "depths": list(DEPTHS), "runs": runs}
+
+
 def main(argv):
     if argv[:1] == ["run"]:
         complete("runs.csv", cases(), int(argv[1]) if argv[1:] else 1)
