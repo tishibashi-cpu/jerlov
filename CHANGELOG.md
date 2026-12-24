@@ -4,6 +4,24 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.45.3 — 2026-12-24
+
+Large soft spheroids stay in tools (DECISIONS.md sections 198 and 199).
+The package's functions are unchanged. No shipped value changed.
+
+**Decided.** Four ways to take spheroids beyond the package's size limit
+were held against conditions set beforehand, and none met them: the
+one-way wave misses the backscattering, the volume integral equation takes
+hours for one size distribution, a table made with it more than a week
+here, and spheres in place of spheroids are off by up to 33 percent in
+extinction.
+
+**Documented.** What the limit cuts off. Under Junge's law with a slope of
+4, spheres beyond size parameter 40 give 22 to 64 percent of the
+scattering but only 1 to 6 percent of the backscattering.
+
+**New.** `tools/large_in_package.py` makes the numbers.
+
 ## 1.45.2 — 2026-12-24
 
 Backscattering by large soft spheroids, in tools (DECISIONS.md sections
