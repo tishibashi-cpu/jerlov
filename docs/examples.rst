@@ -68,8 +68,8 @@ examples below it print the numbers.
        `measured_scattering.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/measured_scattering.py>`_,
        `phase_function_choice.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/phase_function_choice.py>`_
 
-All thirty-two
---------------
+All thirty-three
+----------------
 
 
 .. list-table::

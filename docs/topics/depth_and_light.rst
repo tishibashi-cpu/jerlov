@@ -115,9 +115,9 @@ depth and the bottom, the photons and the seed among them. It gives Ed, Eu,
 Eo, Kd, the mean cosine, the radiance in cells, the radiance looking
 straight down at each depth by a collision estimator (``lu``, since
 1.36.0, which stays precise where few photons come back) and rrs, each with its
-standard error over batches, and says what it leaves out (an atmosphere,
-polarisation, inelastic scattering, layers). For those, use OSOAA
-or HydroLight. Since 1.34.0 it takes a wind for a surface of Cox and
+standard error over batches, and says what it leaves out. Layers, Raman
+scattering and polarisation have come since, below; for an atmosphere, use
+OSOAA or HydroLight. :doc:`../tutorial/index` starts from nothing. Since 1.34.0 it takes a wind for a surface of Cox and
 Munk's slopes, and since 1.35.0 ``surface_facets`` says whether light
 that a facet sends back towards the surface is dropped, as OSOAA does
 (``"one"``), or followed over every facet it meets (``"all"``); with the

@@ -22,10 +22,14 @@ source_tree = pytest.mark.skipif(
 
 PAGES = ["index.rst", "guides/light_at_depth.rst", "guides/euphotic_zone.rst",
          "guides/colours_through_water.rst"]
+#: The tutorial's chapters, in order (DECISIONS.md section 202).
+CHAPTERS = ["tutorial/overview.rst", "tutorial/first_run.rst",
+            "tutorial/one_change.rst", "tutorial/layers.rst",
+            "tutorial/checking.rst"]
 
 
 @source_tree
-@pytest.mark.parametrize("page", PAGES)
+@pytest.mark.parametrize("page", PAGES + CHAPTERS)
 def test_every_number_a_page_prints_is_what_the_package_computes(page):
     with warnings.catch_warnings():
         # The euphotic zone guide says why jerlov1977_quanta warns for IA,
@@ -45,6 +49,23 @@ def test_the_guides_are_all_tested_and_all_listed():
     index = (DOCS / "index.rst").read_text()
     for guide in guides:
         assert guide.removesuffix(".rst") in index, guide
+
+
+@source_tree
+def test_the_tutorial_is_all_tested_and_in_order():
+    chapters = sorted(p.relative_to(DOCS).as_posix()
+                      for p in DOCS.glob("tutorial/*.rst"))
+    assert chapters == sorted(CHAPTERS + ["tutorial/index.rst"])
+    tree = (DOCS / "tutorial/index.rst").read_text().split("toctree::")[1]
+    listed = re.findall(r"^   (\w+)$", tree, re.MULTILINE)
+    assert [f"tutorial/{name}.rst" for name in listed] == CHAPTERS
+    assert "tutorial/index" in (DOCS / "index.rst").read_text()
+    for number, page in enumerate(CHAPTERS, 1):
+        text = (DOCS / page).read_text()
+        assert text.startswith(f"{number}. "), page
+        assert "\nExercises\n" in text and "\nAnswers\n" in text, page
+        # A prompt after other text on its line is not run by doctest.
+        assert not re.search(r"\S.*>>> ", text), page
 
 
 @source_tree
@@ -105,7 +126,7 @@ def test_the_map_has_every_public_function():
 
 
 @source_tree
-@pytest.mark.parametrize("page", ["choosing.rst"] + TOPICS)
+@pytest.mark.parametrize("page", ["choosing.rst"] + TOPICS + CHAPTERS)
 def test_every_name_a_page_gives_exists_and_is_public(page):
     text = (DOCS / page).read_text()
     names = _linked(text) | set(re.findall(r"\bjerlov\.(\w+(?:\.\w+)?)",

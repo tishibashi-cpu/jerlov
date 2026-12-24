@@ -129,6 +129,10 @@ The guides on the site work through three calculations with every number
 checked: the colour of the light at depth, the euphotic zone, and colours
 through water.
 
+[A tutorial](https://tishibashi-cpu.github.io/jerlov/tutorial/index.html), in five
+short chapters with exercises, starts from absorption and scattering and
+ends with a light field and how to check it.
+
 ## Examples
 
 ```

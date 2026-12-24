@@ -88,6 +88,12 @@ Where to go next
 
 .. toctree::
    :maxdepth: 1
+   :caption: Tutorial
+
+   tutorial/index
+
+.. toctree::
+   :maxdepth: 1
    :caption: Guides
 
    guides/light_at_depth

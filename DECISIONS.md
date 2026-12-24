@@ -15273,3 +15273,40 @@ no example uses: water in layers, particles from Mie theory and spheroids
 to a light field, and Raman scattering. They get a plan of their own. A
 page with controls for the sun, the wind and a layer is left for later. A
 patch release; the default author.
+
+## 203. The tutorial (the release after 1.45.4): what was done
+
+The five chapters are in `docs/tutorial/`, with two figures drawn by
+`tools/site_figures.py`, one of them from the runs of chapter 4. The checks
+of section 202:
+
+1. Every printed number is run by `tests/test_docs.py`, which also requires
+   every chapter to be tested, listed in order and to have exercises and
+   answers.
+2. Changes are given with their distance from the standard run in standard
+   errors. One falls between the two rules, neither seen nor not seen: a
+   bright bottom at 11 m moves Kd by 2 percent, 2.2 standard errors. The
+   text says that it is too little to be sure of.
+3. All five pages with the other tests of the chapters took 52 s on one
+   thread, with another calculation running beside it.
+4. They pass with NumPy 1.24.0 and 2.4.6.
+5. The site builds without warnings.
+
+**A change from the first draft.** Chapters 3 and 4 were to compare rrs. In
+runs of a few seconds rrs is too uncertain for that: in type III at 500 nm
+its standard error did not even fall between 10 000 and 40 000 photons,
+since it rests on rare photons sent straight up. They compare Eu / Ed at 1 m
+instead, and chapter 5 uses the behaviour of rrs to show that a standard
+error needs checking too.
+
+**What the runs teach, as found.** In the clear sea of chapter 4 a layer of
+3 mg/m3 lowers Eu / Ed at 490 nm by 26 percent at the surface, by 12 from 10
+m and by 4 from 30 m, the last not distinguishable (1.3 standard errors),
+though it leaves a quarter of the light below it. Kd from the same recipe is
+below Morel and Maritorena's (2001) fit, 0.094 against 0.171 per metre at 3
+mg/m3; the chapter gives this as its lesson on what the recipe leaves out.
+
+"Water for other software" and the light field's topic now say that layers,
+waves, Raman scattering and polarisation are there, and the table of
+examples is headed thirty-three. The three new examples of section 202 are
+still to come.

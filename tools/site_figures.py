@@ -1,14 +1,15 @@
 """The static figures of the documentation site: DECISIONS.md section 120.
 
 ``tools/site_pages.py`` calls :func:`figures` and writes each SVG into
-``docs/figures/``: one for the front page (``kd_types.svg``) and six cards
-for the gallery of examples. Every value drawn comes from jerlov here; the
-SVGs are plain files with fixed colours, drawn on white as the
-documentation's theme is.
+``docs/figures/``: one for the front page (``kd_types.svg``), six cards for
+the gallery of examples and two for the tutorial (section 202). Every value
+drawn comes from jerlov here; the SVGs are plain files with fixed colours,
+drawn on white as the documentation's theme is.
 """
 
 from __future__ import annotations
 
+import math
 import warnings
 from xml.sax.saxutils import escape
 
@@ -288,6 +289,106 @@ def card_scattering() -> str:
     return svg.done()
 
 
+# -- the tutorial (DECISIONS.md section 202) ----------------------------------
+
+def tutorial_overview() -> str:
+    """What a radiative transfer calculation needs and gives; no data."""
+    W, H = 680, 300
+    svg = Svg(W, H, "Inputs to a radiative transfer calculation on the left, "
+              "its results on the right")
+    left = [("the water", ["a, b at each depth", "phase function"], True),
+            ("the light above", ["sun's angle, or a sky"], False),
+            ("the surface", ["flat, or a wind"], False),
+            ("the bottom", ["none, or depth and albedo"], False)]
+    right = [("irradiances", ["Ed, Eu, Eo with depth"]),
+             ("radiance", ["in every direction"]),
+             ("rates and ratios", ["Kd, Eu / Ed, rrs"])]
+
+    def box(x, y, w, h, title, lines, fill="#ffffff"):
+        svg.rect(x, y, w, h, fill, stroke=MUTED, rx=4)
+        svg.text(x + 12, y + 20, title, fill=INK, size=12, weight=700)
+        for k, line in enumerate(lines):
+            svg.text(x + 12, y + 36 + 14 * k, line, fill=INK, size=11)
+
+    def arrow(x1, y1, x2, y2):
+        svg.line(x1, y1, x2, y2, stroke=MUTED, width=1.4)
+        # The head: two strokes back from the tip, 25 degrees either side.
+        back = np.arctan2(y1 - y2, x1 - x2)
+        for turn in (-0.44, 0.44):
+            svg.line(x2, y2, round(x2 + 8 * float(np.cos(back + turn)), 1),
+                     round(y2 + 8 * float(np.sin(back + turn)), 1),
+                     stroke=MUTED, width=1.4)
+
+    svg.text(20, 18, "you state", size=11)
+    svg.text(264, 18, "the code follows the light", size=11)
+    svg.text(480, 18, "you read", size=11)
+    y = 28
+    for title, lines, water in left:
+        h = 30 + 14 * len(lines)
+        box(20, y, 200, h, title, lines, "#e3f0f4" if water else "#ffffff")
+        arrow(220, y + h / 2, 262, 150)
+        y += h + 18
+    box(264, 112, 168, 76, "light field", ["absorbed or scattered,", "again and again"], "#fbeee3")
+    for k, (title, lines) in enumerate(right):
+        top = 46 + 76 * k
+        box(480, top, 180, 50, title, lines)
+        arrow(432, 150, 478, top + 25)
+    return svg.done()
+
+
+def tutorial_layers():
+    """The two seas of docs/tutorial/layers.rst, as that page computes
+    them: Ed at 490 nm without and with 3 mg/m3 between 30 and 50 m."""
+    wl, salinity, ratio = 490.0, 35.0, 0.01
+    particles = jerlov.mobley2002_fournier_forand(ratio)
+    aw = jerlov.pure_water_absorption_table(wl, source="pope1997")
+    bw = jerlov.pure_water_scattering(wl, salinity_psu=salinity)
+
+    def layer(top_m, chlorophyll):
+        a = aw + jerlov.bricaud1995_aph(wl, chlorophyll_mg_m3=chlorophyll)
+        bp = jerlov.morel2001_bbp(wl, chlorophyll_mg_m3=chlorophyll) / ratio
+        return jerlov.WaterLayer(
+            top_m=top_m, a=a, b=bw + bp, pure_water_b=bw,
+            phase_function=particles, station_salinity_psu=None,
+            polarisation=None)
+
+    def run(layers, seed):
+        return jerlov.monte_carlo_layered_light_field(
+            layers, wl, salinity_psu=salinity, cut_deg=1.0,
+            refractive_index=1.34, sun_zenith_deg=30.0,
+            wind=5.0, surface_facets="all",
+            depth_m=math.inf, bottom_albedo=None,
+            depths_m=[1.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0],
+            slab_m=1.0, zenith_step_deg=10.0, azimuth_step_deg=45.0,
+            photons=2_000, batches=10, seed=seed)
+
+    return (run([layer(0.0, 0.1)], 100),
+            run([layer(0.0, 0.1), layer(30.0, 3.0), layer(50.0, 0.1)], 200))
+
+
+def tutorial_layer() -> str:
+    clear, deep = tutorial_layers()
+    W, H = 560, 330
+    m = dict(l=46, r=20, t=26, b=34)
+    svg = Svg(W, H, "Ed at 490 nm from 1 to 60 m, with and without a "
+              "chlorophyll layer between 30 and 50 m")
+    x = logs(0.03, 1.0, m["l"], W - m["r"])
+    y = lin(0, 60, m["t"], H - m["b"])
+    svg.rect(m["l"], float(y(30)), W - m["l"] - m["r"],
+             float(y(50)) - float(y(30)), "#e4efdc", rx=0)
+    axes(svg, x, y, m, (0.03, 0.1, 0.3, 1.0), (0, 10, 20, 30, 40, 50, 60),
+         lambda v: f"{v:g}", lambda v: f"{v}",
+         "Ed at 490 nm, over Ed above the surface (log scale)", "depth, m")
+    svg.text(m["l"] + 10, float(y(40)) + 4, "3 mg/m3 of chlorophyll",
+             fill=INK, size=11)
+    svg.text(m["l"] + 10, float(y(5)) + 4, "0.1 mg/m3", fill=INK, size=11)
+    for k, (f, name) in enumerate(((clear, "no layer"), (deep, "with the layer"))):
+        svg.path(list(zip(x(f.ed), y(f.depths_m))), SERIES[k], 2.0)
+        svg.rect(W - m["r"] - 124, m["t"] + 236 + 14 * k, 14, 3, SERIES[k], rx=1)
+        svg.text(W - m["r"] - 104, m["t"] + 241 + 14 * k, name, fill=INK, size=11)
+    return svg.done()
+
+
 def figures() -> dict[str, str]:
     """Every figure, by file name."""
     with warnings.catch_warnings():
@@ -307,4 +408,6 @@ def figures() -> dict[str, str]:
             "card_heating.svg": card_heating(),
             "card_chlorophyll.svg": card_chlorophyll(),
             "card_scattering.svg": card_scattering(),
+            "tutorial_overview.svg": tutorial_overview(),
+            "tutorial_layer.svg": tutorial_layer(),
         }
