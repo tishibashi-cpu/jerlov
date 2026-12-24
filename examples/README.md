@@ -1,6 +1,6 @@
 # Examples
 
-Thirty-three scripts. Each runs against the installed package and needs nothing beyond
+Thirty-six scripts. Each runs against the installed package and needs nothing beyond
 NumPy, except `fq_at_45_degrees.py`, which reads your own copy of Morel et
 al.'s f/Q archive given as `--archive PATH` and without it only says so;
 `closure_with_jerlov_kd.py` and `shallow_water_closure.py` also read results kept beside them in
@@ -31,6 +31,9 @@ python examples/sunlight_and_d65.py
 python examples/looking_up_and_down.py
 python examples/snells_window.py
 python examples/polarised_light.py
+python examples/chlorophyll_profile.py
+python examples/particles_to_light_field.py
+python examples/raman_red_light.py
 python examples/rendering_export.py
 python examples/rgb_versus_spectral.py
 python examples/water_lookup_tables.py
@@ -77,6 +80,9 @@ copy of the package silently wins over the working tree. In a clone, run
 | see under water along a slanted line, looking up or down | `looking_up_and_down.py` |
 | look up from under water, or study what animals see from below | `snells_window.py` |
 | see how polarised the light under water is, and in which plane | `polarised_light.py` |
+| have chlorophyll by depth, or chlorophyll from a satellite | `chlorophyll_profile.py` |
+| have a size distribution of particles, from a counter or a microscope | `particles_to_light_field.py` |
+| look at, photograph or measure red light below 20 m | `raman_red_light.py` |
 | render water, in film, games or simulation | `rendering_export.py` |
 | make images of water in RGB, and wonder what it costs the colours | `rgb_versus_spectral.py` |
 | draw water every frame from a precomputed table, in a game or simulator | `water_lookup_tables.py` |
@@ -364,6 +370,31 @@ right angles to the sun, and a turbid water's by less than a fifth; what
 the scalar equation misses (a few percent in the light coming up); and how
 much that whole-water matrix, given as the particles', counts pure water's
 polarisation twice (DECISIONS.md section 152).
+
+**`chlorophyll_profile.py`** — a sea of 0.1 mg/m3 with a peak of 1.5 more
+at 10 to 70 m, in layers (`monte_carlo_layered_light_field`), at 443 nm. By
+its reflectance the sea with the peak at 50 m looks like a uniform one of
+0.18 mg/m3, and the profile's mean weighted by the way there and back,
+exp(-2 Kd z), is 0.18 too. That uniform sea is 3.1 times too bright at 100 m;
+with the peak at 10 m it is the other way, 0.03 times. Smearing the peak over
+layers of 20 m makes the sea too dark (DECISIONS.md sections 204 and 205).
+
+**`particles_to_light_field.py`** — from Junge's law of sizes, an index and a
+volume of particles to a, b and the phase function by Mie theory
+(`mie_junge`), and on to Kd and Eu/Ed at 550 nm. One ppm of hard particles
+(relative index 1.15) with a slope of 4 scatters 1.14 per metre, of watery
+ones (1.05) 0.37, and reflects about ten times as much. Particles below 0.5
+um give 87 percent of the watery ones' backscattering and 15 percent of
+their scattering. Small flat particles against spheres of the same volumes
+(`spheroid_junge`): 6 percent less Eu/Ed.
+
+**`raman_red_light.py`** — the sun's red and the red that Raman scattering
+makes from green light on the way down (`monte_carlo_raman_light_field`), in
+clear water. The second overtakes the first at 37 m at 600 nm and at 27 m at
+650 nm, whichever of three published coefficients is taken, within half a
+metre. Below, the red fades as the green that makes it, 0.054 per metre at
+650 nm where water absorbs 0.341. Near the surface Raman light is 27 percent
+as much as the sun's in what comes straight up.
 
 **`rendering_export.py`** — Jerlov III and 1C as a renderer in RGB takes
 them: one extinction, absorption and scattering coefficient per channel

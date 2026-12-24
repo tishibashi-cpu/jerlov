@@ -15347,3 +15347,38 @@ holds to 2 percent. (3) In the third, where the sun's part has run out of
 photons its light is continued with its last well-determined Kd, and the
 output says from which depth. (4) Tests run each example once and check the
 sentences it prints and the numbers quoted in `examples/README.md`.
+
+## 205. Three examples of light fields (the release after 1.45.4): what was done
+
+`examples/chlorophyll_profile.py`, `particles_to_light_field.py` and
+`raman_red_light.py`, tested by `tests/test_light_field_examples.py`, which
+runs each once. The checks of section 204 hold: statements of a difference
+rest on more than 3 standard errors; the mean volume by formula and by
+summing agree to 1e-3; the energy balance holds to 2 percent; the sun's red
+is continued with its last Kd from the first depth where its standard error
+passes 5 percent, marked in the output.
+
+**What they show.**
+
+- *A chlorophyll peak.* The uniform sea that reflects the same at 443 nm has
+  close to the mean of the profile weighted by exp(-2 Kd z), for all four
+  peaks tried (10 to 70 m): within 25 percent, the worst at 30 m, 0.42
+  against 0.35 mg/m3, about two standard errors of the reflectance apart.
+  The weight is the way there and back; it was derived here, not taken from
+  a paper, and the literature on it was not searched. That uniform sea is
+  far too dark at 100 m if the peak is near the surface and several times
+  too bright if it is deep.
+- *Layers* must be no thicker than the peak's sigma. The trial's first
+  wording, that light below the peak hardly depends on the cut, was wrong:
+  with layers of 20 m against 5 the light at 40 m is 4 percent lower, more
+  than 4 standard errors, because absorption grows more slowly than
+  chlorophyll and smearing the peak raises it. The example says so.
+- *Particles.* Index and slope move Eu / Ed by more than ten times; being
+  flat, for small hard particles, by 6 percent.
+- *Red light.* In clear water Raman light is more than half of the red below
+  37 m at 600 nm and 27 m at 650 nm, and adds 27 percent to the sun's
+  radiance straight up at 1 m.
+
+The section's examples share no code with the package's tests of the same
+functions; those (sections 156, 165, 167 and 170) are the checks of the
+functions themselves.

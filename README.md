@@ -159,6 +159,9 @@ python examples/sunlight_and_d65.py            the clear sky at the surface agai
 python examples/looking_up_and_down.py         contrast looking up, across and down
 python examples/snells_window.py               the sky seen from under water
 python examples/polarised_light.py             polarised light under water
+python examples/chlorophyll_profile.py         a deep chlorophyll peak, and what it is taken for
+python examples/particles_to_light_field.py    from a size distribution to the light
+python examples/raman_red_light.py             red deep down: the sun's or water's own
 python examples/rendering_export.py            water for Mitsuba, pbrt and Blender
 python examples/rgb_versus_spectral.py         what RGB rendering does to colours
 python examples/water_lookup_tables.py         tables for games and real-time shaders
@@ -171,7 +174,7 @@ python examples/fq_at_45_degrees.py --archive PATH   an open question: f/Q at a 
 python examples/jerlov_kd_below_pure_water.py  an open question: Kd below pure water
 ```
 
-Thirty-three scripts, each aimed at a different reader; `examples/README.md` says
+Thirty-six scripts, each aimed at a different reader; `examples/README.md` says
 which to start with. CI runs all of them on every push, so an example that has
 stopped working is a failed build. Every one ends with the assumptions it
 made.
