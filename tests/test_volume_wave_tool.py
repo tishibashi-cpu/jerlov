@@ -235,3 +235,31 @@ def test_the_hard_random_spheroids():
     for r in rows:
         assert r["m"] == "1.2+0.005i"
         _within(r)
+
+
+def test_the_sphere_outside_a_limit_sits_on_a_resonance(tool):
+    look = {r["change"]: r for r in _rows("hard_look.csv")}
+    # neither a smaller residual nor a finer step brings it within
+    assert 0.07 < float(look["residual=1e-05"]["rel_back"]) < 0.08
+    assert 0.10 < float(look["step=0.9375"]["rel_back"]) < 0.11
+    near = {r["added"]: r for r in _rows("hard_near.csv")}
+    back = [float(r["rel_back"]) for r in near.values()]
+    assert min(back) < -0.10 and max(back) > 0.38
+    # the exact result of a sphere 0.017 percent larger is the tool's
+    larger, got = near["0.025"], look["residual=1e-05"]
+    for key, limit in (("rel_cext", 2e-4), ("rel_one_minus_g", 0.003),
+                       ("rel_back", 0.002), ("band_140_180", 0.002)):
+        assert float(larger[key]) == pytest.approx(float(got[key]),
+                                                   abs=limit)
+    again = tool.near_rows(20.0, 1.1, 0.0, 1)[0]
+    assert float(again["rel_cext"]) == 0 and again["band_0_10"] == "1.0000"
+
+
+def test_the_time_of_a_random_soft_spheroid():
+    rows = _by_case("hard_soft.csv", "x_v", "a_over_b")
+    old = _by_case("volume_spheroids.csv", "x_v", "a_over_b")
+    for r in rows.values():
+        _within(r)
+    seconds = [int(rows[x, "2"]["seconds"]) for x in ("60", "100")]
+    assert seconds == [568, 2579]
+    assert [int(old[x, "2"]["seconds"]) for x in ("60", "100")] == [856, 5715]

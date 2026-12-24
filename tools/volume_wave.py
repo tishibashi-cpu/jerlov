@@ -487,6 +487,19 @@ def rays_tilt_row(eps, x_v, m, tilt, nphi=0):
                      r, f, mu, w, exact, v["moments"][3:])
 
 
+def near_rows(x, m, width=0.2, n=17):
+    """Lorenz-Mie at sizes within width of x, against that at x: what a
+    sphere a little larger or smaller changes (section 201)."""
+    exact, bands = lorenz_mie(x, m)
+    rows = []
+    for d in np.linspace(-width, width, n):
+        got, light = lorenz_mie(x + d, m)
+        rows.append(forward_wave._bands(pgoh._compared(
+            {"x": f"{x:g}", "m": pgoh._index_text(m), "added": f"{d:.3f}"},
+            got, exact), light, bands))
+    return rows
+
+
 def _timed(fn, *args, **kw):
     import time
     t0 = time.time()
@@ -521,6 +534,7 @@ def main(argv):
     python tools/volume_wave.py hard reference A_OVER_B X_V [NMAX POINTS]
     python tools/volume_wave.py hard spheroid A_OVER_B X_V TILTS
     python tools/volume_wave.py hard look X M step|residual
+    python tools/volume_wave.py hard near X M
     python tools/volume_wave.py hard soft A_OVER_B X_V TILTS"""
     import csv
     if argv[:1] == ["steps"]:
@@ -576,6 +590,9 @@ def main(argv):
         change = next(c for c in CHANGES if c and c[0][0] == argv[4])
         _add(DATA / "hard_look.csv",
              _timed(step_row, float(argv[2]), complex(argv[3]), change))
+    elif argv[:2] == ["hard", "near"]:         # the exact result around it
+        pgoh._write(DATA / "hard_near.csv",
+                    near_rows(float(argv[2]), complex(argv[3])))
     elif argv[:2] == ["hard", "soft"]:         # check 5: the time at m 1.05
         eps, x_v = float(argv[2]), float(argv[3])
         with open(DATA / "tmatrix.csv") as fh:
