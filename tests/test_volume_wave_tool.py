@@ -118,7 +118,7 @@ def test_the_spheres():
 def test_the_random_spheroids():
     rows = _rows("volume_spheroids.csv")
     assert {(r["x_v"], r["a_over_b"]) for r in rows} >= {
-        ("60", "2"), ("60", "0.5")}
+        ("60", "2"), ("60", "0.5"), ("60", "3"), ("100", "2")}
     for r in rows:
         _within(r)
 
