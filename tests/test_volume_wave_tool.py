@@ -201,7 +201,7 @@ def test_the_new_solver_against_the_old_at_60():
 
 
 #: Hard spheres outside a limit, and which (section 201).
-MISSED = {("150", "1.1+0i")}
+MISSED = {("150", "1.1+0i"), ("200", "1.15+0i")}
 
 
 def test_the_hard_spheres():
@@ -218,6 +218,11 @@ def test_the_hard_spheres():
     assert 0.05 < float(r["rel_one_minus_g"]) < 0.055
     assert 0.10 < float(r["rel_back"]) < 0.11
     assert 1.16 < float(r["band_140_180"]) < 1.18
+    r = rows["200", "1.15+0i"]
+    assert abs(float(r["rel_cext"])) < 0.01
+    assert -0.07 < float(r["rel_one_minus_g"]) < -0.065
+    assert -0.11 < float(r["rel_back"]) < -0.10
+    assert 0.75 < float(r["band_140_180"]) < 0.77
 
 
 def test_a_mineral_index_is_beyond_it():
@@ -237,20 +242,32 @@ def test_the_hard_random_spheroids():
         _within(r)
 
 
-def test_the_sphere_outside_a_limit_sits_on_a_resonance(tool):
+def test_the_spheres_outside_a_limit_sit_on_resonances(tool):
     look = {r["change"]: r for r in _rows("hard_look.csv")}
     # neither a smaller residual nor a finer step brings it within
     assert 0.07 < float(look["residual=1e-05"]["rel_back"]) < 0.08
     assert 0.10 < float(look["step=0.9375"]["rel_back"]) < 0.11
-    near = {r["added"]: r for r in _rows("hard_near.csv")}
+    rows = _by_case("hard_near.csv", "x", "added")
+    near = {d: r for (x, d), r in rows.items() if x == "150"}
     back = [float(r["rel_back"]) for r in near.values()]
     assert min(back) < -0.10 and max(back) > 0.38
     # the exact result of a sphere 0.017 percent larger is the tool's
-    larger, got = near["0.025"], look["residual=1e-05"]
+    larger, got = near["0.0250"], look["residual=1e-05"]
     for key, limit in (("rel_cext", 2e-4), ("rel_one_minus_g", 0.003),
                        ("rel_back", 0.002), ("band_140_180", 0.002)):
         assert float(larger[key]) == pytest.approx(float(got[key]),
                                                    abs=limit)
+    # at 200 a peak a few thousandths wide, and the tool's result is that
+    # of a sphere 0.04 percent larger, beside it
+    near = {float(d): r for (x, d), r in rows.items() if x == "200"}
+    assert float(near[-0.005]["rel_back"]) > 0.17
+    assert float(near[-0.0125]["rel_back"]) < -0.019
+    assert float(near[0.0025]["rel_back"]) < -0.03
+    got = _by_case("hard_spheres.csv", "x", "m")["200", "1.15+0i"]
+    for key, limit in (("rel_cext", 0.002), ("rel_one_minus_g", 0.004),
+                       ("rel_back", 0.002), ("band_140_180", 0.012)):
+        assert float(near[0.075][key]) == pytest.approx(float(got[key]),
+                                                        abs=limit)
     again = tool.near_rows(20.0, 1.1, 0.0, 1)[0]
     assert float(again["rel_cext"]) == 0 and again["band_0_10"] == "1.0000"
 
