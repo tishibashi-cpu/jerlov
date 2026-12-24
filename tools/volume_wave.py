@@ -400,6 +400,48 @@ def adda_row(row):
             "csca_angles": f"{r['moments'][0]:.10g}", "back": f"{back:.6g}"}
 
 
+def rays_sphere_row(x, m):
+    """Check 5: the rays' surface integral (tools/pgoh.py) at the sphere of
+    sphere_row."""
+    exact, bands = lorenz_mie(x, m)
+    mu, w = (np.asarray(v) for v in
+             tmatrix.gauss_legendre(2 * int(1.25 * x + 50)))
+    th = np.arccos(mu)
+    r = pgoh.fixed((x, x), m, 0.0, th, np.zeros_like(th), "surface")
+    s2, _, _, s1 = r["s"]
+    return _rays_row({"shape": "sphere", "x": f"{x:g}", "tilt": "",
+                      "m": pgoh._index_text(m)}, r,
+                     (abs(s1) ** 2 + abs(s2) ** 2) / 2, mu, w, exact, bands)
+
+
+def _rays_row(head, r, f11, mu, w, exact, bands):
+    c, g, back = pgoh.integrals(f11, mu, w)
+    light = 2 * math.pi * np.histogram(np.arccos(mu), np.radians(BANDS),
+                                       weights=w * f11)[0]
+    return forward_wave._bands(pgoh._compared(head, np.array(
+        [r["cext"], r["cext"] - r["cabs"], c, c * g, c * back]), exact),
+        light, bands)
+
+
+def rays_tilt_row(eps, x_v, m, tilt, nphi=0):
+    """Check 5: the same at one tilt of a spheroid, against the volume
+    integral equation in place of an exact result."""
+    semi = pgoh.spheroid_semi(eps, x_v)
+    v = one(semi, m, math.radians(tilt))
+    n = int(2.5 * max(semi) + 80)
+    mu, w = (np.asarray(u) for u in tmatrix.gauss_legendre(n))
+    nphi = nphi or int(1.25 * max(semi) + 40)  # half a turn: a mirror plane
+    phi = (np.arange(nphi) + 0.5) * math.pi / nphi
+    th, ph = np.meshgrid(np.arccos(mu), phi, indexing="ij")
+    r = pgoh.fixed(semi, m, math.radians(tilt), th.ravel(), ph.ravel(),
+                   "surface")
+    f = sum(abs(s.reshape(th.shape)) ** 2 for s in r["s"]).mean(axis=1) / 2
+    exact = np.array([v["cext"], v["cext"] - v["cabs"], *v["moments"][:3]])
+    return _rays_row({"shape": f"a/b {eps:g}", "x": f"{x_v:g}",
+                      "tilt": f"{tilt:g}", "m": pgoh._index_text(m)},
+                     r, f, mu, w, exact, v["moments"][3:])
+
+
 def _timed(fn, *args, **kw):
     import time
     t0 = time.time()
@@ -412,8 +454,8 @@ def _timed(fn, *args, **kw):
 def _add(path, row):
     """Add a row to the file, in place of the one with the same case."""
     import csv
-    keys = [k for k in ("x", "x_v", "a_over_b", "m", "change", "step",
-                        "tilt") if k in row]
+    keys = [k for k in ("shape", "x", "x_v", "a_over_b", "m", "change",
+                        "step", "tilt") if k in row]
     rows = []
     if path.exists():
         with open(path) as fh:
@@ -426,7 +468,9 @@ def main(argv):
     """python tools/volume_wave.py steps
     python tools/volume_wave.py sphere X M [STEP]
     python tools/volume_wave.py spheroid A_OVER_B X_V TILTS
-    python tools/volume_wave.py adda TILT"""
+    python tools/volume_wave.py adda TILT
+    python tools/volume_wave.py rays sphere X M
+    python tools/volume_wave.py rays A_OVER_B X_V TILT"""
     import csv
     if argv[:1] == ["steps"]:
         for change in CHANGES:
@@ -450,6 +494,13 @@ def main(argv):
             row = next(r for r in csv.DictReader(fh)
                        if r["a_over_b"] == "2" and r["tilt"] == argv[1])
         _add(DATA / "volume_adda.csv", _timed(adda_row, row))
+    elif argv[:2] == ["rays", "sphere"]:
+        _add(DATA / "volume_rays.csv",
+             _timed(rays_sphere_row, float(argv[2]), complex(argv[3])))
+    elif argv[:1] == ["rays"]:
+        eps, x_v, tilt = (float(v) for v in argv[1:])
+        _add(DATA / "volume_rays.csv",
+             _timed(rays_tilt_row, eps, x_v, 1.05, tilt))
     else:
         raise SystemExit(main.__doc__)
 
