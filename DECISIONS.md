@@ -15223,3 +15223,53 @@ degrees 10. Required up to a real index of 1.2, reported above.
 
 A limit missed is recorded and not moved. A patch release, 1.45.4, tools
 and data only; the default author.
+
+## 202. A tutorial on the light field (the release after 1.45.4): the plan
+
+Section 201 is kept for the results of section 200, which run while this is
+written.
+
+Asked on 2026-12-24 whether, beside the examples, a tutorial like those of
+other radiative transfer codes would serve. It would: thirty-three examples
+each answer one reader's question, and the three guides stop at Kd. Nothing
+leads a newcomer from a, b and a phase function to a light field and on to
+doubting it. Two lectures were read for how they are built, Lafrance and
+Chami's tutorial on OSOAA (one simulation set up in full and run, then one
+setting changed at a time) and Hedley's introduction to HydroLight (the
+whole path from inputs to outputs first, and what the model does not know).
+Only the order of ideas is taken; no text, figure or setting is copied.
+
+**Five chapters** in `docs/tutorial/`, in English, pages of the site rather
+than slides, since a page's numbers can be tested as section 63's are:
+
+1. What goes in and what comes out: a, b, the phase function, the sun, the
+   surface, the bottom; which of them a Jerlov type gives.
+2. A first light field: type III at 500 nm, every setting named; Ed, Eu,
+   Eo, Kd, rrs and their standard errors; what was left out.
+3. One change at a time: the sun, an overcast sky, wind, a bottom, the
+   phase function; which moves Kd and which moves rrs.
+4. A chlorophyll layer at 30 to 50 m in clear water, by layers; what of it
+   shows from above.
+5. How to doubt it: more photons, the energy balance, a second method, a
+   measurement, and the way on to OSOAA and HydroLight.
+
+Each ends with exercises whose answers are run on the same page.
+
+**Checks.** (1) Every number printed by a code block is tested by doctest,
+as in the guides, and each page is tested; numbers in the prose are those
+printed, or rounded from them. (2) Where the prose says a change is or is
+not seen, the difference against its standard error is stated: seen, more
+than 3 standard errors of the difference; not seen, less than 2. (3) The
+five pages run in about a minute on one thread. (4) The pages pass with
+the oldest NumPy, 1.24, and the newest. (5) The site builds without
+warnings.
+
+Two texts found out of date on the way are corrected with it: "Water for
+other software" still says the Monte Carlo knows one layer under a flat
+surface only, and the page of examples heads its table "All thirty-two".
+
+After the tutorial, in the same release, three examples for functions that
+no example uses: water in layers, particles from Mie theory and spheroids
+to a light field, and Raman scattering. They get a plan of their own. A
+page with controls for the sun, the wind and a layer is left for later. A
+patch release; the default author.
