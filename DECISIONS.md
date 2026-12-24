@@ -15497,3 +15497,100 @@ join the site. The checks of section 208, in `tests/test_light_page.py`:
 Kd nor Eu / Ed that these runs can show; at 80 degrees it raises Kd of PAR
 near the surface by 6 percent. The peak at 70 m leaves 0.22 of the light at
 100 m and does not show in Eu / Ed at 450 nm.
+
+## 210. A table of large soft spheroids for the package (after the light page's release): the plan
+
+Section 199 left the large soft particles in tools and named a table made
+once, its way C, as the one to look at again. Section 201's solver takes
+2579 s where the earlier one took 5715 for random spheroids at x_v = 100, m
+= 1.05, a/b = 2, so the question is open again. The plan was asked for on
+2026-12-25 (Japan); making the table was not, and is asked for separately
+after step 3. Nothing is computed yet.
+
+**What it would be worth.** By `package_share.csv`, with Junge's slope of 4
+and m = 1.05, spheres beyond x = 40 give 27 percent of the scattering and 6.1
+of the backscattering; beyond 100, 9.0 and 4.4. At m = 1.02 it is 64 and 1.8
+percent against 25 and 0.8. So a table from 40 to 100 brings back about two
+thirds of the scattering now cut off, and little backscattering. It does not
+close the question of the size limit; to 250 the same solver needs about 117
+hours for each pair of shape and index and is not considered.
+
+**What it would be.** For random spheroids at x_v from 40 to 100: C_ext, C_sca
+and the scattering matrix, as expansion coefficients, one entry for each size,
+shape and index. The sums over sizes in `spheroid_junge` and
+`spheroid_lognormal` would take the T matrix up to 40, as now, and the table
+beyond. Real indices 1.01 to 1.05 and imaginary to 0.005, the soft range of
+`size_parameter_max`; harder particles keep their limit of 30.
+
+**What entering takes.** Section 198's limits stand: over a law of sizes C_ext
+within 1 percent, 1 - g within 5, the backscattered fraction within 10 and the
+light in 140 to 180 degrees within 10; at most a week, 168 hours, of
+computing here; the soft range of index and a/b from 0.5 to 3. They cover the
+whole error, the solver's and the interpolation's. Three are added here:
+
+- Interpolation alone may use half of each limit: 0.5, 2.5, 5 and 5 percent.
+- The ratios of the matrix, F12/F11, F22/F11, F33/F11, F34/F11 and F44/F11,
+  within 0.02 where F11 is above 1e-3 of its value at 90 degrees, since the
+  polarised Monte Carlo functions read them.
+- The table adds at most 5 MB to the wheel, and the package still needs
+  NumPy only.
+
+**The steps, cheapest first. A step that fails stops the work**, except where
+it names a way on.
+
+1. **The grid of the table**, by the package's own T matrix at x_v 20 to 40
+   and by the one-way wave (C_ext only, good to 0.2 percent) at 40 to 100. No
+   run of the new solver.
+   - *Sizes:* 32, 16 and 8 for each factor e, the values between
+     interpolated, against the finest. 32 was set by spheres of m = 1.2 +
+     0.005i (section 189); soft random spheroids may need fewer.
+     The fewest that keep the interpolation limits are taken.
+   - *Real index:* nodes at 1.01, 1.03 and 1.05, tested at 1.02 and 1.04,
+     interpolated at equal x and at equal phase shift 2 x (n - 1); the better
+     one is taken.
+   - *Imaginary index:* nodes at 0 and 0.005, tested at 0.0005 and 0.002; a
+     third node at 0.0015 if two do not do.
+   - *Shape:* nodes at a/b 0.5, 0.7, 1.5, 2 and 3, with spheres from
+     Lorenz-Mie, tested at 0.6, 1.2 and 2.5. Spheres differ from their
+     neighbours by more than 10 percent (section 199), so this is the likely
+     failure. **The way on:** beyond x_v = 40 only the shapes of the table
+     are accepted and another a/b is refused by name; mixtures of them are
+     what `aspect_weights` is for.
+2. **The matrix by angle.** `far` in `tools/volume_wave.py` returns integrals
+   over angle. It has to give the averaged matrix. Checked at x_v = 30, a/b
+   0.5, 2 and 3, m = 1.05 and 1.05 + 0.005i, against the package: the limits
+   above, at one size.
+3. **The time.** One tilt at x_v = 60 and 100 for each index of the grid and
+   each shape, the machine doing nothing else; the products counted. The sum
+   over the grid step 1 chose is the estimate. Above 168 hours the shapes are
+   cut first, then the imaginary index; a/b 0.5, 2 and 3 and the range of
+   index are not cut, and if that is not enough the answer is section 199's.
+4. **The user decides**, with the estimate, what the table would hold and what
+   steps 1 to 3 found.
+5. **The table**, one entry a file as it is finished, so that a restart loses
+   one. The first entries are x_v = 60, a/b 0.5, 2 and 3 and x_v = 100, a/b
+   2, m = 1.05, whose T matrix is stored: outside the limits there, it stops.
+6. **In the package.** At x_v = 40, where both exist, table and T matrix agree
+   within the limits for every shape and index computed. A law to x_v = 60 at
+   m = 1.05, a/b 2, agrees with the tool's T matrix summed over the same
+   sizes. Laws ending at 40 or below give bit for bit what they gave. The
+   documentation says which part of a result comes from the table and that it
+   is good to 1 to 10 percent, not to the 1e-6 of the rest; the result's
+   `inputs` say so too.
+
+**What the time may be**, from two numbers and to be replaced by step 3. By
+the power law through 568 and 2579 s a pair of shape and index takes 7.4
+hours with 32 sizes for each factor e, 30 sizes, and 3.7 with 16, 15 sizes.
+Five shapes, three real and two imaginary indices are 30 pairs: 222 hours or
+111 if no index is cheaper than m = 1.05. Lower indices take fewer products
+and a sphere takes none, so both are meant as upper bounds, but elongated
+shapes at other a/b were not timed with the new solver. A third imaginary node
+makes 45 pairs, 166 hours with 16 sizes, at the edge. So the number of sizes
+decides, and step 1 comes first.
+
+**Against it, to weigh at step 4.** The package's spheroids are exact to 1e-6
+now; past 40 they would not be. The table fixes the grid of shapes. And what
+it brings is mostly light scattered forward, which moves reflectance little.
+
+A minor release if it goes in, a new range of an existing function; if it does
+not, the results are a section and nothing in the package changes.
