@@ -115,9 +115,9 @@ depth and the bottom, the photons and the seed among them. It gives Ed, Eu,
 Eo, Kd, the mean cosine, the radiance in cells, the radiance looking
 straight down at each depth by a collision estimator (``lu``, since
 1.36.0, which stays precise where few photons come back) and rrs, each with its
-standard error over batches, and says what it leaves out (an atmosphere,
-polarisation, inelastic scattering, layers). For those, use OSOAA
-or HydroLight. Since 1.34.0 it takes a wind for a surface of Cox and
+standard error over batches, and says what it leaves out. Layers, Raman
+scattering and polarisation have come since, below; for an atmosphere, use
+OSOAA or HydroLight. :doc:`../tutorial/index` starts from nothing. Since 1.34.0 it takes a wind for a surface of Cox and
 Munk's slopes, and since 1.35.0 ``surface_facets`` says whether light
 that a facet sends back towards the surface is dropped, as OSOAA does
 (``"one"``), or followed over every facet it meets (``"all"``); with the
@@ -171,7 +171,9 @@ result bit for bit; every argument is required, ``wind`` and
 ``surface_facets`` too. It was checked against problem 3 of Mobley et al.
 (1993), stratified water, and against an independent implementation with
 two layers of different particles and matrices (DECISIONS.md sections 164
-and 165).
+and 165). `chlorophyll_profile.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/chlorophyll_profile.py>`_
+puts a deep chlorophyll peak into layers and finds the uniform sea that
+reflects the same.
 
 Since 1.39.0, :func:`~jerlov.monte_carlo_raman_light_field` adds the light
 that Raman scattering by water shifts into the wavelength from a shorter
@@ -188,7 +190,8 @@ with ``polarisation=`` the particles' :class:`~jerlov.ScatteringMatrix` as
 matrix is Kattawar & Xu's (1994), which is pure water's form with the
 depolarisation ratio the function already takes (DECISIONS.md section
 158). Leaving ``polarisation`` out takes the scalar equation with a
-FutureWarning.
+FutureWarning. `raman_red_light.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/raman_red_light.py>`_
+shows where the red under water is the sun's and where it is Raman light.
 
 Since 1.42.0, :func:`~jerlov.monte_carlo_layered_raman_light_field` does
 the same in water of layers: the water at the emitted wavelength and at
@@ -238,6 +241,10 @@ part of at most 1.05 and an imaginary part of at most 0.005, may reach a
 size parameter of 40, about 2.6 micrometres
 (:func:`~jerlov.size_parameter_max`); beyond it double precision no
 longer holds the results to 1e-6 (DECISIONS.md sections 190 to 192).
+
+`particles_to_light_field.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/particles_to_light_field.py>`_
+goes from a size distribution and a volume of particles to a, b and the
+light field, with spheres and with flat spheroids.
 
 What that limit cuts off depends on the size distribution. For spheres
 under Junge's law from 0.05 to 50 micrometres at 550 nm, with relative

@@ -9,12 +9,13 @@ amount of daylight left at each depth in the ten Jerlov types;
 figure each (questions 5 and 6 since 1.26.6, section 119);
 ``docs/pages/waters.html`` sets every source of each type side by side,
 ``docs/pages/shallow.html`` puts a bottom under the water (1.26.8,
-section 121),
+section 121), ``docs/pages/light.html`` shows the runs of
+``tools/light_page.py`` under other suns, winds and layers (section 208),
 and ``docs/figures/`` holds the front page's figure and the gallery of
 the examples (both since 1.26.7, section 120, drawn by
 ``tools/site_figures.py``). The templates are in ``tools/site_pages/``.
 Every value the pages draw is taken from jerlov here and embedded as JSON;
-the pages' scripts only multiply, integrate and draw. ``docs/conf.py``
+the pages' scripts only multiply, integrate, compare and draw. ``docs/conf.py``
 copies ``docs/pages/`` to the site's root.
 
 ``tests/test_site_pages.py`` checks that the pages in ``docs/pages/`` are
@@ -88,12 +89,26 @@ def dive_inputs() -> dict:
         aw=_rounded(jerlov.pure_water_absorption_table(
             DIVE_WL, source=PURE_WATER_SOURCE), 6),
         window={t: window_nm(t) for t in TYPES},
+        layer_m=LAYER_M,
+        profile={t: typical_layers(t) for t in TYPES},
         cmf=[_rounded(np.interp(DIVE_WL, cmf_wl, cmf[:, k]), 7)
              for k in range(3)],
         refl=refl,
         xyz_to_srgb=np.asarray(XYZ_TO_LINEAR_SRGB).tolist(),
         srgb_white=[float(v) for v in SRGB_WHITEPOINT_XYZ],
     )
+
+
+#: The layers of the typical profile, metres.
+LAYER_M = 10.0
+
+
+def typical_layers(water_type: str) -> list[str]:
+    """The type of each 10 m layer below a surface type, to where Williamson
+    & Hollins's (2023) typical profile ends (DECISIONS.md section 206)."""
+    layers = int(round(jerlov.profile_depth(water_type) / LAYER_M))
+    return [jerlov.water_type_at_depth(water_type, (k + 0.5) * LAYER_M)
+            for k in range(layers)]
 
 
 def window_nm(water_type: str) -> float:
@@ -161,6 +176,18 @@ def why_figures() -> dict:
     }
 
 
+def profile_ends() -> str:
+    """The types whose typical profile ends above 100 m, as prose."""
+    ends: dict[float, list[str]] = {}
+    for t in TYPES:
+        depth = jerlov.profile_depth(t)
+        if depth < 100.0:
+            ends.setdefault(depth, []).append(t)
+    parts = [f"{' and '.join(names)} below {depth:.0f} m"
+             for depth, names in sorted(ends.items())]
+    return ", ".join(parts[:-1]) + f" and {parts[-1]}"
+
+
 def dive_figures(inputs: dict) -> dict:
     """The numbers the first page's prose gives: the PAR 1 percent depth of
     type I with one Kd all the way down, and through the typical profile."""
@@ -174,6 +201,7 @@ def dive_figures(inputs: dict) -> dict:
         **why_figures(),
         "I_ONE_KD": f"{flat.depth_of_fraction():.0f}",
         "I_LAYERED": f"{layered.depth_of_fraction():.0f}",
+        "ENDS": profile_ends(),
         "SUN": f"{SUN_DEG:g}",
         "VISIBILITY": f"{VISIBILITY_KM:g}",
     }
@@ -514,6 +542,16 @@ def _fill(template: str, data: dict, figures: dict, core: str = "") -> str:
     return page
 
 
+def _light_page():
+    """tools/light_page.py: the runs behind the fifth page."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "light_page", ROOT / "tools" / "light_page.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def pages() -> dict[str, str]:
     """The pages, by file name."""
     with warnings.catch_warnings():
@@ -526,6 +564,7 @@ def pages() -> dict[str, str]:
         shallow = shallow_inputs()
         figures = dive_figures(dive)
         shallow_numbers = shallow_figures()
+        light = _light_page().page_data()
     return {
         "dive.html": _fill((TEMPLATES / "dive.html").read_text(), dive, figures,
                            (TEMPLATES / "dive_core.js").read_text()),
@@ -537,6 +576,8 @@ def pages() -> dict[str, str]:
                               shallow, shallow_numbers,
                               (TEMPLATES / "dive_core.js").read_text()
                               + (TEMPLATES / "shallow_core.js").read_text()),
+        "light.html": _fill((TEMPLATES / "light.html").read_text(), light, {},
+                            (TEMPLATES / "light_core.js").read_text()),
     }
 
 

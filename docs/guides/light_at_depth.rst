@@ -97,6 +97,8 @@ Where to go next
 
 - :func:`jerlov.water_type_at_depth` gives the type at a depth on its own,
   and :func:`jerlov.profile_depth` how deep a descent can go.
+- :doc:`../tutorial/index` computes the light field itself, from a and b,
+  where this guide takes Kd from a table.
 - ``examples/light_at_depth.py`` goes further down, and
   ``examples/what_an_eye_sees.py`` counts the light as photoreceptors would.
 - The colour of the light as an RGB value weighs the spectrum by the CIE

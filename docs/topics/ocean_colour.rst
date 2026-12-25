@@ -97,7 +97,9 @@ inverse comes in two versions: QAA_v6 reproduces the results its author's
 spreadsheet stored, and the IOCCG Report 5 version reproduces that report's
 statistics on its synthetic data (DATA.md section 28). Nothing here reads
 satellite files; pass the Rrs you have read (DECISIONS.md sections 66 and
-67).
+67). What a satellite makes of chlorophyll that peaks below the surface is in
+the tutorial (:doc:`../tutorial/layers`) and in `chlorophyll_profile.py
+<https://github.com/tishibashi-cpu/jerlov/blob/main/examples/chlorophyll_profile.py>`_.
 
 The light at the sea surface under a clear sky
 ----------------------------------------------

@@ -15315,3 +15315,374 @@ index of 1.15 at most, where section 197 had 1.2 only at 60; the
 size-to-size wandering of single spheres apart. Spheroids in random
 orientation, whose average has no such peaks, were checked to x_v = 60.
 Nothing enters the package.
+
+## 202. A tutorial on the light field (the release after 1.45.4): the plan
+
+Section 201 is kept for the results of section 200, which run while this is
+written.
+
+Asked on 2026-12-24 whether, beside the examples, a tutorial like those of
+other radiative transfer codes would serve. It would: thirty-three examples
+each answer one reader's question, and the three guides stop at Kd. Nothing
+leads a newcomer from a, b and a phase function to a light field and on to
+doubting it. Two lectures were read for how they are built, Lafrance and
+Chami's tutorial on OSOAA (one simulation set up in full and run, then one
+setting changed at a time) and Hedley's introduction to HydroLight (the
+whole path from inputs to outputs first, and what the model does not know).
+Only the order of ideas is taken; no text, figure or setting is copied.
+
+**Five chapters** in `docs/tutorial/`, in English, pages of the site rather
+than slides, since a page's numbers can be tested as section 63's are:
+
+1. What goes in and what comes out: a, b, the phase function, the sun, the
+   surface, the bottom; which of them a Jerlov type gives.
+2. A first light field: type III at 500 nm, every setting named; Ed, Eu,
+   Eo, Kd, rrs and their standard errors; what was left out.
+3. One change at a time: the sun, an overcast sky, wind, a bottom, the
+   phase function; which moves Kd and which moves rrs.
+4. A chlorophyll layer at 30 to 50 m in clear water, by layers; what of it
+   shows from above.
+5. How to doubt it: more photons, the energy balance, a second method, a
+   measurement, and the way on to OSOAA and HydroLight.
+
+Each ends with exercises whose answers are run on the same page.
+
+**Checks.** (1) Every number printed by a code block is tested by doctest,
+as in the guides, and each page is tested; numbers in the prose are those
+printed, or rounded from them. (2) Where the prose says a change is or is
+not seen, the difference against its standard error is stated: seen, more
+than 3 standard errors of the difference; not seen, less than 2. (3) The
+five pages run in about a minute on one thread. (4) The pages pass with
+the oldest NumPy, 1.24, and the newest. (5) The site builds without
+warnings.
+
+Two texts found out of date on the way are corrected with it: "Water for
+other software" still says the Monte Carlo knows one layer under a flat
+surface only, and the page of examples heads its table "All thirty-two".
+
+After the tutorial, in the same release, three examples for functions that
+no example uses: water in layers, particles from Mie theory and spheroids
+to a light field, and Raman scattering. They get a plan of their own. A
+page with controls for the sun, the wind and a layer is left for later. A
+patch release; the default author.
+
+## 203. The tutorial (the release after 1.45.4): what was done
+
+The five chapters are in `docs/tutorial/`, with two figures drawn by
+`tools/site_figures.py`, one of them from the runs of chapter 4. The checks
+of section 202:
+
+1. Every printed number is run by `tests/test_docs.py`, which also requires
+   every chapter to be tested, listed in order and to have exercises and
+   answers.
+2. Changes are given with their distance from the standard run in standard
+   errors. One falls between the two rules, neither seen nor not seen: a
+   bright bottom at 11 m moves Kd by 2 percent, 2.2 standard errors. The
+   text says that it is too little to be sure of.
+3. All five pages with the other tests of the chapters took 52 s on one
+   thread, with another calculation running beside it.
+4. They pass with NumPy 1.24.0 and 2.4.6.
+5. The site builds without warnings.
+
+**A change from the first draft.** Chapters 3 and 4 were to compare rrs. In
+runs of a few seconds rrs is too uncertain for that: in type III at 500 nm
+its standard error did not even fall between 10 000 and 40 000 photons,
+since it rests on rare photons sent straight up. They compare Eu / Ed at 1 m
+instead, and chapter 5 uses the behaviour of rrs to show that a standard
+error needs checking too.
+
+**What the runs teach, as found.** In the clear sea of chapter 4 a layer of
+3 mg/m3 lowers Eu / Ed at 490 nm by 26 percent at the surface, by 12 from 10
+m and by 4 from 30 m, the last not distinguishable (1.3 standard errors),
+though it leaves a quarter of the light below it. Kd from the same recipe is
+below Morel and Maritorena's (2001) fit, 0.094 against 0.171 per metre at 3
+mg/m3; the chapter gives this as its lesson on what the recipe leaves out.
+
+"Water for other software" and the light field's topic now say that layers,
+waves, Raman scattering and polarisation are there, and the table of
+examples is headed thirty-three. The three new examples of section 202 are
+still to come.
+
+## 204. Three examples of light fields (the release after 1.45.4): the plan
+
+The three of section 202, for functions no example uses. Each follows the
+others' form: a reader named at the top, numbered parts, the assumptions at
+the end, NumPy only, no stored data, a minute or so on one thread. Trial
+runs before this plan showed that each is feasible, and gave the choices
+below.
+
+1. `chlorophyll_profile.py`, for those who work with chlorophyll profiles
+   or with satellite chlorophyll: `monte_carlo_layered_light_field`. A sea
+   of 0.1 mg/m3 with a Gaussian peak of 1.5 more, 10 m wide (sigma), at
+   443 nm. How thin the layers must be; the uniform sea with the same
+   Eu / Ed, for peaks at several depths, against the mean of the profile
+   weighted by the way there and back, exp(-2 Kd z); and how much light that
+   uniform sea wrongly puts at 100 m. The tutorial's chapter 4 has one
+   block-shaped layer; this has a profile and asks what it is taken for.
+2. `particles_to_light_field.py`, for those who have a size distribution
+   from a counter: `mie_junge` and `spheroid_junge`. From a law of sizes, an
+   index and a volume of particles to a, b, the phase function, and Kd and
+   Eu / Ed at 550 nm; organic-like and mineral-like, two slopes; then
+   spheres against flat spheroids for small particles, where the package's
+   T matrix takes seconds.
+3. `raman_red_light.py`, for those who look at red under water:
+   `monte_carlo_raman_light_field`. The sun's light and the Raman light at
+   600 and 650 nm down to 60 m, where the second overtakes the first, how
+   fast the red then fades, what the 12 percent between published Raman
+   coefficients does, and its share in what comes up at the surface.
+
+**Checks.** (1) Statements that something differs rest on more than 3
+standard errors, and that it does not on less than 2, as in section 202;
+between, the text says so. (2) In the second, the volume per particle by
+formula and by summing agree to 1e-3, and the light field's energy balance
+holds to 2 percent. (3) In the third, where the sun's part has run out of
+photons its light is continued with its last well-determined Kd, and the
+output says from which depth. (4) Tests run each example once and check the
+sentences it prints and the numbers quoted in `examples/README.md`.
+
+## 205. Three examples of light fields (the release after 1.45.4): what was done
+
+`examples/chlorophyll_profile.py`, `particles_to_light_field.py` and
+`raman_red_light.py`, tested by `tests/test_light_field_examples.py`, which
+runs each once. The checks of section 204 hold: statements of a difference
+rest on more than 3 standard errors; the mean volume by formula and by
+summing agree to 1e-3; the energy balance holds to 2 percent; the sun's red
+is continued with its last Kd from the first depth where its standard error
+passes 5 percent, marked in the output.
+
+**What they show.**
+
+- *A chlorophyll peak.* The uniform sea that reflects the same at 443 nm has
+  close to the mean of the profile weighted by exp(-2 Kd z), for all four
+  peaks tried (10 to 70 m): within 25 percent, the worst at 30 m, 0.42
+  against 0.35 mg/m3, about two standard errors of the reflectance apart.
+  The weight is the way there and back; it was derived here, not taken from
+  a paper, and the literature on it was not searched. That uniform sea is
+  far too dark at 100 m if the peak is near the surface and several times
+  too bright if it is deep.
+- *Layers* must be no thicker than the peak's sigma. The trial's first
+  wording, that light below the peak hardly depends on the cut, was wrong:
+  with layers of 20 m against 5 the light at 40 m is 4 percent lower, more
+  than 4 standard errors, because absorption grows more slowly than
+  chlorophyll and smearing the peak raises it. The example says so.
+- *Particles.* Index and slope move Eu / Ed by more than ten times; being
+  flat, for small hard particles, by 6 percent.
+- *Red light.* In clear water Raman light is more than half of the red below
+  37 m at 600 nm and 27 m at 650 nm, and adds 27 percent to the sun's
+  radiance straight up at 1 m.
+
+The section's examples share no code with the package's tests of the same
+functions; those (sections 156, 165, 167 and 170) are the checks of the
+functions themselves.
+
+## 206. Water that changes with depth on the first site page (the release after 1.45.4): the plan
+
+"The colour of daylight on the way down" takes the surface type's Kd to 100 m
+and says in its notes that real water changes. The tutorial's chapter on
+layers and `chlorophyll_profile.py` now show how much that matters, so the
+page gets a switch between the same water all the way down, which stays the
+first thing shown, and the water as typically found below each type,
+Williamson & Hollins's (2023) profile as `jerlov.descend` follows it.
+
+- The page embeds, for each type, the type of each 10 m layer to where the
+  profile ends (`water_type_at_depth`, at most 200 m), and its arithmetic
+  sums Kd over them. Everything on the page follows the switch: the columns,
+  the numbers, the spectrum, the Kd chart, the materials.
+- **Below the end of a profile nothing is drawn or printed.** For 9C that is
+  10 m, for 5C and 7C 20, for 3C 70. The columns are hatched there and the
+  numbers say that no typical water is known. A PAR depth beyond the end is
+  given as below it, not extrapolated.
+- With the typical water chosen, the share of PAR with the same water all
+  the way stands beside it.
+
+**Checks.** The colour and PAR of the page's own script against
+`jerlov.descend`, `spectrum_to_srgb` and `par_profile`, within section 109's
+1e-5, at depths within layers and at their edges; the PAR 1 percent depths
+within 1e-3 m; no value beyond a profile's end; the page looked at in a
+browser, wide and at phone width, light and dark.
+
+## 207. Water that changes with depth on the first site page (the release after 1.45.4): what was done
+
+As planned in section 206. `tests/test_site_pages.py` runs the page's own
+script at 12 depths, within layers and at their edges, against
+`jerlov.descend` with `spectrum_to_srgb` and with the PAR of the same
+spectrum: within 1e-5 in both; the PAR 1 and 0.1 percent depths within 1e-3
+m of `par_profile`'s where they lie within the profile, and none given where
+they do not; no value below a profile's end. The page was looked at in
+Chromium at 1200 and 390 pixels, light and dark.
+
+For 1C at 45 m the switch takes the share of PAR from 0.085 to 0.15 percent,
+since the coastal water clears below 20 m; for I at 60 m from 9.4 to 5.9,
+since the clearest water does not last. The Kd chart draws the water at the
+chosen depth heavily while the switch is on. The page on shallow water embeds
+the same arithmetic and does not use the new part.
+
+## 208. A page on the sun, the wind and a hidden layer (the release after the tutorial's, or with it): the plan
+
+The page section 202 left for later. The tutorial's chapters 3 and 4 as
+something to try without Python: choose the sun, the wind and the depth of a
+chlorophyll peak, and see the light with depth and what shows from above.
+
+**What it shows.** `light.html`, the fifth page.
+
+- *Controls*, each a few choices: the sun 30, 60 or 80 degrees from the
+  zenith, or an overcast sky; a flat surface, or a wind of 5 or 10 m/s; no
+  peak, or one centred at 10, 30, 50 or 70 m; and the light looked at, PAR or
+  one of 13 wavelengths.
+- *One case kept for comparison*, drawn dashed, since the tutorial's lesson
+  is to change one thing at a time. A button takes the present case as the
+  one kept.
+- *Two charts*: the light left against depth, 1 to 100 m, with the layer
+  shaded; and Eu / Ed at 1 m against wavelength, what is seen from above.
+- *A sentence for each quantity* on what the change did: Kd near the
+  surface, the depth of 1 percent, the light at 100 m, Eu / Ed. It says that
+  something changed where the difference passes 3 standard errors, that
+  these runs show no change below 2, and between them that they cannot tell.
+
+**Only computed cases.** Every choice is a run of
+`monte_carlo_layered_light_field`; nothing is interpolated between choices,
+so there are no sliders for the sun or the wind. The water is that of
+`examples/chlorophyll_profile.py`: 0.1 mg/m3 with a peak of 1.5 more, 10 m
+wide (sigma), in layers of 5 m. 4 suns x 3 winds x 5 peaks x 13 wavelengths
+(400 to 700 nm by 25) are 780 runs of 10 x 4000 photons, in
+`examples/data/light_page/runs.csv`, made by `tools/light_page.py`.
+
+**PAR.** Interpolating the attenuation itself between 13 wavelengths misses
+PAR by up to 4 percent at 100 m in a trial, since pure water's absorption
+bends in between. What is interpolated is the attenuation to a depth over
+the water's absorption to it, and the absorption is taken at every
+nanometre. Where fewer photons than 10 percent precision needs arrive, that
+ratio is continued from the depth above; no such light counts in PAR.
+Sunlight's spectrum is that of a clear sky with the sun at 30 degrees in
+every case, so that only the water's part changes; the page says so.
+
+**Checks.** (1) PAR against runs at the 12 wavelengths between, for two
+cases: within 2 percent at every depth to 100 m where PAR is above 0.1
+percent. (2) The run of one case against the example's own function. (3) The
+page's arithmetic in its own script against NumPy's within 1e-5. (4) The
+sentences' thresholds as in section 202. (5) The page looked at wide and at
+phone width, light and dark. (6) Under 300 kB, and nothing asked of another
+host.
+
+A prototype is shown to the author before the page joins the site.
+
+## 209. A page on the sun, the wind and a hidden layer (the release after the tutorial's, or with it): what was done
+
+`docs/pages/light.html`, from the 780 runs of `tools/light_page.py` in
+`examples/data/light_page/runs.csv`. The author saw the prototype and had it
+join the site. The checks of section 208, in `tests/test_light_page.py`:
+
+1. PAR from 13 wavelengths against 25 is within 0.7 percent at every depth
+   to 100 m, for no peak and for one at 50 m, where the plan allowed 2.
+2. The layers are the example's own, a and b alike.
+3. The script that the page runs gives Kd, the depth of 1 percent, the light
+   at 100 m and Eu / Ed as NumPy does, to 1e-5. PAR is not the script's work,
+   as the plan had it, but the tool's; the page carries it ready made.
+4. The words follow the thresholds, tested on made-up pairs and on the
+   page's own suggestions.
+5. Looked at in Chromium at 1200 and 390 pixels, light and dark, and drawn
+   once for each of the 60 cases and 14 choices of light without a missing
+   number.
+6. 168 kB, and nothing asked of another host.
+
+**What it shows.** Under a sun at 30 degrees a wind of 10 m/s changes neither
+Kd nor Eu / Ed that these runs can show; at 80 degrees it raises Kd of PAR
+near the surface by 6 percent. The peak at 70 m leaves 0.22 of the light at
+100 m and does not show in Eu / Ed at 450 nm.
+
+## 210. A table of large soft spheroids for the package (after the light page's release): the plan
+
+Section 199 left the large soft particles in tools and named a table made
+once, its way C, as the one to look at again. Section 201's solver takes
+2579 s where the earlier one took 5715 for random spheroids at x_v = 100, m
+= 1.05, a/b = 2, so the question is open again. The plan was asked for on
+2026-12-25 (Japan); making the table was not, and is asked for separately
+after step 3. Nothing is computed yet.
+
+**What it would be worth.** By `package_share.csv`, with Junge's slope of 4
+and m = 1.05, spheres beyond x = 40 give 27 percent of the scattering and 6.1
+of the backscattering; beyond 100, 9.0 and 4.4. At m = 1.02 it is 64 and 1.8
+percent against 25 and 0.8. So a table from 40 to 100 brings back about two
+thirds of the scattering now cut off, and little backscattering. It does not
+close the question of the size limit; to 250 the same solver needs about 117
+hours for each pair of shape and index and is not considered.
+
+**What it would be.** For random spheroids at x_v from 40 to 100: C_ext, C_sca
+and the scattering matrix, as expansion coefficients, one entry for each size,
+shape and index. The sums over sizes in `spheroid_junge` and
+`spheroid_lognormal` would take the T matrix up to 40, as now, and the table
+beyond. Real indices 1.01 to 1.05 and imaginary to 0.005, the soft range of
+`size_parameter_max`; harder particles keep their limit of 30.
+
+**What entering takes.** Section 198's limits stand: over a law of sizes C_ext
+within 1 percent, 1 - g within 5, the backscattered fraction within 10 and the
+light in 140 to 180 degrees within 10; at most a week, 168 hours, of
+computing here; the soft range of index and a/b from 0.5 to 3. They cover the
+whole error, the solver's and the interpolation's. Three are added here:
+
+- Interpolation alone may use half of each limit: 0.5, 2.5, 5 and 5 percent.
+- The ratios of the matrix, F12/F11, F22/F11, F33/F11, F34/F11 and F44/F11,
+  within 0.02 where F11 is above 1e-3 of its value at 90 degrees, since the
+  polarised Monte Carlo functions read them.
+- The table adds at most 5 MB to the wheel, and the package still needs
+  NumPy only.
+
+**The steps, cheapest first. A step that fails stops the work**, except where
+it names a way on.
+
+1. **The grid of the table**, by the package's own T matrix at x_v 20 to 40
+   and by the one-way wave (C_ext only, good to 0.2 percent) at 40 to 100. No
+   run of the new solver.
+   - *Sizes:* 32, 16 and 8 for each factor e, the values between
+     interpolated, against the finest. 32 was set by spheres of m = 1.2 +
+     0.005i (section 189); soft random spheroids may need fewer.
+     The fewest that keep the interpolation limits are taken.
+   - *Real index:* nodes at 1.01, 1.03 and 1.05, tested at 1.02 and 1.04,
+     interpolated at equal x and at equal phase shift 2 x (n - 1); the better
+     one is taken.
+   - *Imaginary index:* nodes at 0 and 0.005, tested at 0.0005 and 0.002; a
+     third node at 0.0015 if two do not do.
+   - *Shape:* nodes at a/b 0.5, 0.7, 1.5, 2 and 3, with spheres from
+     Lorenz-Mie, tested at 0.6, 1.2 and 2.5. Spheres differ from their
+     neighbours by more than 10 percent (section 199), so this is the likely
+     failure. **The way on:** beyond x_v = 40 only the shapes of the table
+     are accepted and another a/b is refused by name; mixtures of them are
+     what `aspect_weights` is for.
+2. **The matrix by angle.** `far` in `tools/volume_wave.py` returns integrals
+   over angle. It has to give the averaged matrix. Checked at x_v = 30, a/b
+   0.5, 2 and 3, m = 1.05 and 1.05 + 0.005i, against the package: the limits
+   above, at one size.
+3. **The time.** One tilt at x_v = 60 and 100 for each index of the grid and
+   each shape, the machine doing nothing else; the products counted. The sum
+   over the grid step 1 chose is the estimate. Above 168 hours the shapes are
+   cut first, then the imaginary index; a/b 0.5, 2 and 3 and the range of
+   index are not cut, and if that is not enough the answer is section 199's.
+4. **The user decides**, with the estimate, what the table would hold and what
+   steps 1 to 3 found.
+5. **The table**, one entry a file as it is finished, so that a restart loses
+   one. The first entries are x_v = 60, a/b 0.5, 2 and 3 and x_v = 100, a/b
+   2, m = 1.05, whose T matrix is stored: outside the limits there, it stops.
+6. **In the package.** At x_v = 40, where both exist, table and T matrix agree
+   within the limits for every shape and index computed. A law to x_v = 60 at
+   m = 1.05, a/b 2, agrees with the tool's T matrix summed over the same
+   sizes. Laws ending at 40 or below give bit for bit what they gave. The
+   documentation says which part of a result comes from the table and that it
+   is good to 1 to 10 percent, not to the 1e-6 of the rest; the result's
+   `inputs` say so too.
+
+**What the time may be**, from two numbers and to be replaced by step 3. By
+the power law through 568 and 2579 s a pair of shape and index takes 7.4
+hours with 32 sizes for each factor e, 30 sizes, and 3.7 with 16, 15 sizes.
+Five shapes, three real and two imaginary indices are 30 pairs: 222 hours or
+111 if no index is cheaper than m = 1.05. Lower indices take fewer products
+and a sphere takes none, so both are meant as upper bounds, but elongated
+shapes at other a/b were not timed with the new solver. A third imaginary node
+makes 45 pairs, 166 hours with 16 sizes, at the edge. So the number of sizes
+decides, and step 1 comes first.
+
+**Against it, to weigh at step 4.** The package's spheroids are exact to 1e-6
+now; past 40 they would not be. The table fixes the grid of shapes. And what
+it brings is mostly light scattered forward, which moves reflectance little.
+
+A minor release if it goes in, a new range of an existing function; if it does
+not, the results are a section and nothing in the package changes.

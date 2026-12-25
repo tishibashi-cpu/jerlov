@@ -103,5 +103,7 @@ Where to go next
   ``kd_uncertainty=`` and :meth:`jerlov.ParProfile.depth_of_fraction_bounds`.
 - PAR on a spherical sensor needs a mean cosine and a reflectance that the
   caller gives: :meth:`jerlov.ParProfile.scalar_par`.
+- :doc:`../tutorial/index` shows what Kd depends on besides the water: the
+  sun, the waves, the bottom.
 - ``examples/euphotic_zone.py``, ``examples/seagrass_depth_limit.py`` and
   ``examples/isolumes.py`` go further.

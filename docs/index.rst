@@ -71,7 +71,8 @@ Pages to look at
 ----------------
 
 - `Daylight on the way down <dive.html>`_: the colour and amount of
-  sunlight left at each depth in the ten types, from 0 to 100 m.
+  sunlight left at each depth in the ten types, from 0 to 100 m, with the
+  same water all the way down or as it typically changes.
 - `Where the sources disagree <disagree.html>`_: the open questions,
   one figure each.
 - `The waters side by side <waters.html>`_: every source of each type on
@@ -80,11 +81,21 @@ Pages to look at
   depth and albedo under each type, and how it changes the reflectance
   and colour seen from above.
 
-All four are made from the package's own values by ``tools/site_pages.py``
+- `Sun, wind and a hidden layer <light.html>`_: the light in clear ocean
+  water with a chlorophyll peak at a chosen depth, under a chosen sun and
+  wind, one case against another.
+
+All five are made from the package's own values by ``tools/site_pages.py``
 and say on the page what they assume.
 
 Where to go next
 ----------------
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Tutorial
+
+   tutorial/index
 
 .. toctree::
    :maxdepth: 1

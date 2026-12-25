@@ -1,7 +1,7 @@
 Examples
 ========
 
-Thirty-three scripts, each for one kind of reader. Each runs against the
+Thirty-six scripts, each for one kind of reader. Each runs against the
 installed package, needs nothing beyond NumPy, and prints what it
 computes; ``closure_with_jerlov_kd.py`` and ``shallow_water_closure.py``
 also read results kept beside them, and so does part 3 of ``phase_function_choice.py``. CI runs every one of them, so an example that has stopped working is
@@ -68,7 +68,7 @@ examples below it print the numbers.
        `measured_scattering.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/measured_scattering.py>`_,
        `phase_function_choice.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/phase_function_choice.py>`_
 
-All thirty-two
+All thirty-six
 --------------
 
 
@@ -124,6 +124,12 @@ All thirty-two
      - `snells_window.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/snells_window.py>`_
    * - see how polarised the light under water is, and in which plane
      - `polarised_light.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/polarised_light.py>`_
+   * - have chlorophyll by depth, or chlorophyll from a satellite
+     - `chlorophyll_profile.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/chlorophyll_profile.py>`_
+   * - have a size distribution of particles, from a counter or a microscope
+     - `particles_to_light_field.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/particles_to_light_field.py>`_
+   * - look at, photograph or measure red light below 20 m
+     - `raman_red_light.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/raman_red_light.py>`_
    * - render water, in film, games or simulation
      - `rendering_export.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/rendering_export.py>`_
    * - make images of water in RGB, and wonder what it costs the colours
