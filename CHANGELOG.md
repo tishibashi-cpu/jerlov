@@ -4,6 +4,35 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.45.5 — 2026-12-25
+
+A tutorial, three examples and a new page (DECISIONS.md sections 202 to
+209). The package's functions are unchanged. No shipped value changed.
+
+**New.**
+
+- A tutorial of five chapters on the light under water, from the first run
+  of the Monte Carlo to layers and to checking a result, with exercises and
+  answers. Every number it prints is run by the tests.
+- `examples/chlorophyll_profile.py`: a chlorophyll peak at depth, and the
+  uniform sea that reflects the same.
+- `examples/particles_to_light_field.py`: from the sizes, index and shape of
+  particles to absorption, scattering and the light field.
+- `examples/raman_red_light.py`: where the red light under water is the
+  sun's and where Raman scattering makes it.
+- A page on the site, "light.html": the sun's height, the wind and a hidden
+  layer of chlorophyll, from 780 stored runs made by `tools/light_page.py`.
+
+**Changed.** The page that dives through the water types has a switch for
+water that changes with depth, by the package's typical profiles, and gives
+the same as `descend` and `par_profile`.
+
+**Corrected.** The topics on other software and on light at depth still said
+that the Monte Carlo had no layers, Raman scattering or polarisation.
+
+**Planned.** A table of large soft spheroids, section 210. Nothing of it is
+computed yet.
+
 ## 1.45.4 — 2026-12-25
 
 Harder particles in tools (DECISIONS.md sections 200 and 201). The package
