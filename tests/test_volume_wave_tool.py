@@ -207,8 +207,8 @@ MISSED = {("150", "1.1+0i"), ("200", "1.15+0i")}
 def test_the_hard_spheres():
     rows = _by_case("hard_spheres.csv", "x", "m")
     indices = ("1.1+0i", "1.15+0i", "1.2+0i", "1.2+0.005i")
-    assert set(rows) >= {(x, m) for x in ("60", "100", "150")
-                         for m in indices}
+    assert set(rows) >= {(x, m) for x in ("60", "100", "150", "200")
+                         for m in indices} - {("200", "1.2+0i")}
     for (x, m), r in rows.items():
         if m not in indices or (x, m) in MISSED:
             continue
@@ -218,6 +218,7 @@ def test_the_hard_spheres():
     assert 0.05 < float(r["rel_one_minus_g"]) < 0.055
     assert 0.10 < float(r["rel_back"]) < 0.11
     assert 1.16 < float(r["band_140_180"]) < 1.18
+    assert ("200", "1.2+0i") not in rows         # did not converge in 600
     r = rows["200", "1.15+0i"]
     assert abs(float(r["rel_cext"])) < 0.01
     assert -0.07 < float(r["rel_one_minus_g"]) < -0.065
