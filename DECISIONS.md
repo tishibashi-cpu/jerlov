@@ -15181,3 +15181,137 @@ No function does it for them: which sphere to take is a choice with an
 error of tens of percent at worst, and the package does not make such
 choices silently. A patch release, 1.45.3, documentation and tools; the
 default author.
+
+## 200. Harder particles by a preconditioner (1.45.4): the plan
+
+Asked on 2026-12-24 to go on to harder particles (relative index 1.2),
+where section 197's solution did not converge at x = 100.
+
+**The idea.** The solver's products grew as x^1.7 at m = 1.2 + 0.005i (36
+at x = 15, 106 at 30, 356 at 60): the free-space operator has to build the
+wave inside, whose wavelength is another one, by repeated scattering. In an
+endless medium of index m the same equation has a closed solution, E = r +
+(I + grad div / m^2) g_m * ((m^2 - 1) r), with g_m the Green's function of
+that medium. Used within the particle it is an approximate inverse that
+errs only at the surface. It costs the same as a product with the operator
+and needs the same grid. Derived here; the literature was not searched for
+it.
+
+**A trial before this plan** (spheres, a residual of 1e-4, products of both
+kinds counted): at m = 1.2 + 0.005i 40 products against 106 at x = 30 and
+44 against 356 at 60, with C_ext within 9e-4 there; at m = 1.05 and x = 60
+16 against 20; at m = 1.53 + 0.008i and x = 20 116 products, C_ext 0.7
+percent low. GMRES and IDR(4) without it saved at most a fifth.
+
+**The checks, set now.** The limits are section 196's: C_ext and C_sca 1
+percent, 1 - g 5, the backscattered fraction 10, the light in 140 to 180
+degrees 10. Required up to a real index of 1.2, reported above.
+
+1. The preconditioned and the plain solution at x = 60, m = 1.05 and 1.2 +
+   0.005i: C_ext within 5e-4, the backscattered fraction within 1 percent.
+2. Settings at x = 60, m = 1.2 + 0.005i, as section 196's check 1: C_ext
+   moves by less than 1e-3 and the backscattered fraction by less than 5
+   percent.
+3. Spheres against Lorenz-Mie, x = 60, 100, 150 and 200, m = 1.1, 1.15,
+   1.2 and 1.2 + 0.005i. Reported: 1.53 + 0.008i at 20, 40 and 60.
+4. Random orientation against the T matrix, m = 1.2 + 0.005i, a/b 0.5, 2
+   and 3 at x_v = 30 (the package's own spheroids), and 60 where the tool's
+   T matrix converges.
+5. The time for a soft law of sizes again. If it now meets section 198's
+   conditions, that decision is opened again in a section of its own; it is
+   not changed here.
+
+A limit missed is recorded and not moved. A patch release, 1.45.4, tools
+and data only; the default author.
+
+## 201. Harder particles by a preconditioner (1.45.4): the results
+
+The numbers below are in `examples/data/large/hard_*.csv` and tested by
+`tests/test_volume_wave_tool.py`. The grid is section 197's, a step of 1.25
+/ k. A product with the approximate inverse costs what one with the operator
+does, and both are counted.
+
+1. **Against the plain solution: met but for one figure, by a hair.** At x =
+   60 and m = 1.05 C_ext differs by 3.8e-5 and the backscattered fraction by
+   0.3 percent. At 1.2 + 0.005i C_ext differs by 2.9e-5, and the
+   backscattered fraction by 1.04 percent where the limit was 1. The new
+   solution is the nearer one to Lorenz-Mie, 0.05 percent against 1.1: a
+   residual of 1e-4 leaves about that much open in either.
+2. **Settings: met** (`hard_steps.csv`). At x = 60, m = 1.2 + 0.005i a finer
+   step, a smaller residual, a wider skin, a wider cut and a tilt of the
+   sphere change C_ext by at most 6.1e-4 and the backscattered fraction by
+   at most 0.65 percent.
+3. **Spheres** (`hard_spheres.csv`), m = 1.1, 1.15, 1.2 and 1.2 + 0.005i:
+   **met at 60 and 100, at 150 but for m = 1.1, and at 200 for 1.1 and 1.2 +
+   0.005i but not for 1.15; at 200 and 1.2 there is no result**: the
+   residual was 2.7e-4 after the 600 products allowed, in 3.3 hours, where
+   1e-4 is asked. It was not run longer. Of the eleven that meet the limits
+   at 60 to 150 C_ext is within 0.25 percent, 1 - g within 3.7, the
+   backscattered fraction within 5.3 and the light in 140 to 180 degrees
+   within 8.5. At x = 150, m = 1.1, 1 - g is 5.4 percent high, the
+   backscattered fraction 10.9 and the light in 140 to 180 degrees 16.9;
+   C_ext is within 0.24 percent. The harder spheres of the same size do
+   better, so hardness is not the reason. **It sits on a resonance**, a
+   check added after the plan. Neither a residual of 1e-5 (the backscattered
+   fraction 7.9 percent high) nor a step of 0.94 (10.4) settles it
+   (`hard_look.csv`). The exact result itself moves by more: for sizes from
+   149.8 to 150.2 the backscattered fraction runs from 11 percent below to
+   40 above that at 150, in peaks about 0.25 apart (`hard_near.csv`). A
+   sphere 0.017 percent larger, 150.025, has exactly computed what the tool
+   gives at 150 with the smaller residual: C_ext, the backscattered fraction
+   and the light in 140 to 180 degrees within 0.1 percent and 1 - g within
+   0.3. A grid whose cells are 0.8 percent of the radius cannot be asked for
+   that. **The same at x = 200, m = 1.15**: 1 - g is 6.7 percent low, the
+   backscattered fraction 10.8 and the light in 140 to 180 degrees 24. There
+   200 itself stands on the flank of a peak about 0.005 wide, 0.003 percent
+   of the size, in which the exact backscattered fraction rises by a fifth;
+   a sphere 0.04 percent larger, beside it, has all of the tool's numbers
+   within 1.2 percent. Both sizes were found by looking, so this shows that
+   the misses are of the size of the resonances, not that they are nothing
+   else. The limits stay missed: single large spheres without absorption
+   test the size as much as the method.
+4. **Random orientation: met** (`hard_spheroids.csv`), m = 1.2 + 0.005i, 24
+   tilts, against the package's own T matrix at x_v = 30, a/b = 0.5, 2 and
+   3: C_ext within 0.21 percent, 1 - g within 0.26, the backscattered
+   fraction within 0.28, the light in 140 to 180 degrees 1 to 4 percent low.
+   **And at x_v = 60**, against the tool's T matrix in extended precision:
+   C_ext within 0.10 percent, 1 - g within 0.21, the backscattered fraction
+   within 0.37, the light in 140 to 180 degrees 2 to 5 percent low. At a/b 2
+   the T matrix is the same to 1e-10 at two orders and numbers of points; at
+   0.5 and 3 it was run at one, larger than either.
+5. **The time for a soft law of sizes: about half, and one condition of
+   section 198 may now be met.** Random spheroids of m = 1.05, a/b = 2 and
+   24 tilts take 568 s at x_v = 60 and 2579 s at 100 (`hard_soft.csv`),
+   where they took 856 and 5715, within every limit as before. By section
+   199's estimate, the power law through the two (2.96, where it was 3.72)
+   over the package's 32 sizes per factor e, a law from 40 to 100 takes 7.4
+   hours (13.5 before) and one to 250 takes 117 (414). So B, the solver in
+   the package, still fails its hour. **C, a table made once, was estimated
+   at 250 hours against a week, 168; in the same proportion it is now about
+   137.** That is a proportion of an estimate: how the products of the lower
+   indices fell was not measured, and with none of them cheaper than m =
+   1.05 it would be 222. Section 199's decision is therefore to be opened
+   again, in a section of its own and after that is measured; it stands
+   until then.
+
+**Reported, 1.53 + 0.008i**, a mineral's: it converges, in 116 to 136
+products at x = 20, 40 and 60, and C_ext is within 0.7 percent, but at 40
+and 60 the backscattered fraction is 11 percent low, 1 - g 7 percent and the
+light in 140 to 180 degrees 16 and 23. A wave inside is 1.53 times shorter
+and has 3.3 points on this grid where it has 4.2 at 1.2. A finer step was
+not tried.
+
+**What it costs.** Products at x = 60, 100 and 150: 28, 48 and 128 at m =
+1.1; 64, 136 and 176 at 1.15; 108, 140 and 332 at 1.2; and 44, 44 and 40 at
+1.2 + 0.005i, where the plain solver took 356 at 60 and had not converged
+after 600 at 100. So a little absorption settles it, and without any the
+products still grow with size. The times stored are from runs beside other
+work on the same machine and are upper bounds. At 200 they are 172, 344 and
+40 at 1.1, 1.15 and 1.2 + 0.005i.
+
+**What this settles.** Spheres of a relative index up to 1.2 are within
+reach of the tools to x = 150, and to 200 with a little absorption or an
+index of 1.15 at most, where section 197 had 1.2 only at 60; the
+size-to-size wandering of single spheres apart. Spheroids in random
+orientation, whose average has no such peaks, were checked to x_v = 60.
+Nothing enters the package.
