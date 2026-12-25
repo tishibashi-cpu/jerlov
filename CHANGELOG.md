@@ -4,6 +4,30 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.45.4 — 2026-12-25
+
+Harder particles in tools (DECISIONS.md sections 200 and 201). The package
+is unchanged. No shipped value changed.
+
+**New.** `tools/volume_wave.py` solves its equation after undoing the
+scattering of an endless medium of the particle's index. A sphere of size
+parameter 100 and relative index 1.2 + 0.005i, which had not converged after
+600 products with the operator, now takes 44.
+
+**Checks.** For relative indices from 1.1 to 1.2, spheres of size parameter
+60 to 150 are within 0.25 percent of Lorenz-Mie in extinction and 5.3
+percent in the backscattered fraction, but for one of the twelve: at 150 and
+an index of 1.1 the backscattered fraction is 10.9 percent high, outside the
+10 percent set beforehand. At 200 the spheres of index 1.1 and 1.2 + 0.005i
+are within the limits, that of 1.15 is not (10.8 percent low), and that of
+1.2 did not converge. Both misses lie on sharp resonances, where the exact
+result changes as much for a size 0.02 to 0.04 percent larger. Spheroids in
+random orientation, at 30 and 60, are within 0.3 percent of the T matrix in
+extinction and 0.4 in the backscattered fraction.
+
+**Not reached.** An index of 1.53, a mineral's: the light sent back is 11
+percent low at size parameters of 40 and 60.
+
 ## 1.45.3 — 2026-12-24
 
 Large soft spheroids stay in tools (DECISIONS.md sections 198 and 199).

@@ -237,10 +237,12 @@ def test_a_mineral_index_is_beyond_it():
 def test_the_hard_random_spheroids():
     rows = _rows("hard_spheroids.csv")
     assert {(r["x_v"], r["a_over_b"]) for r in rows} >= {
-        ("30", "0.5"), ("30", "2"), ("30", "3")}
+        (x, eps) for x in ("30", "60") for eps in ("0.5", "2", "3")}
     for r in rows:
         assert r["m"] == "1.2+0.005i"
         _within(r)
+        assert abs(float(r["rel_cext"])) < 0.0022
+        assert abs(float(r["rel_back"])) < 0.004
 
 
 def test_the_spheres_outside_a_limit_sit_on_resonances(tool):
