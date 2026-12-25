@@ -1,6 +1,6 @@
 """Large soft spheroids, every direction: the volume integral equation for
-the field inside, solved on a grid by FFT. DECISIONS.md sections 196 and
-197.
+the field inside, solved on a grid by FFT. DECISIONS.md sections 196,
+197, 200 and 201.
 
 The field inside, E = E_inc + (I + grad div) g * ((m^2 - 1) E), holds the
 light reflected inside the particle that tools/forward_wave.py leaves out.
@@ -9,8 +9,13 @@ highest frequency, so about five points a wavelength are enough. The
 convolution takes the Green's function cut off beyond the particle's
 diameter (the idea of Vico, Greengard and Ferrando 2016), its cut averaged
 over a range of radii. The far field is the volume integral over the
-solution. For indices close to 1: the jump of the normal field at the
-surface is smoothed over a step.
+solution. The jump of the normal field at the surface is smoothed over a
+step, so the method is for indices not far from 1: checked to 1.2.
+
+The equation is solved by BiCGStab. Each step first undoes the scattering as
+if the medium inside had no end, where the answer is known in closed form;
+without that the products needed at an index of 1.2 grow until it does not
+converge (section 200).
 
 Lengths are in units of the wavelength in the medium divided by 2 pi
 (k = 1), the time factor is exp(-i omega t), m = n + ik with k >= 0 for
@@ -482,6 +487,19 @@ def rays_tilt_row(eps, x_v, m, tilt, nphi=0):
                      r, f, mu, w, exact, v["moments"][3:])
 
 
+def near_rows(x, m, width=0.2, n=17):
+    """Lorenz-Mie at sizes within width of x, against that at x: what a
+    sphere a little larger or smaller changes (section 201)."""
+    exact, bands = lorenz_mie(x, m)
+    rows = []
+    for d in np.linspace(-width, width, n):
+        got, light = lorenz_mie(x + d, m)
+        rows.append(forward_wave._bands(pgoh._compared(
+            {"x": f"{x:g}", "m": pgoh._index_text(m), "added": f"{d:.4f}"},
+            got, exact), light, bands))
+    return rows
+
+
 def _timed(fn, *args, **kw):
     import time
     t0 = time.time()
@@ -495,7 +513,7 @@ def _add(path, row):
     """Add a row to the file, in place of the one with the same case."""
     import csv
     keys = [k for k in ("shape", "x", "x_v", "a_over_b", "m", "change",
-                        "step", "tilt") if k in row]
+                        "step", "tilt", "added") if k in row]
     rows = []
     if path.exists():
         with open(path) as fh:
@@ -514,7 +532,10 @@ def main(argv):
     python tools/volume_wave.py hard steps
     python tools/volume_wave.py hard sphere X M
     python tools/volume_wave.py hard reference A_OVER_B X_V [NMAX POINTS]
-    python tools/volume_wave.py hard spheroid A_OVER_B X_V TILTS"""
+    python tools/volume_wave.py hard spheroid A_OVER_B X_V TILTS
+    python tools/volume_wave.py hard look X M step|residual
+    python tools/volume_wave.py hard near X M [WIDTH]
+    python tools/volume_wave.py hard soft A_OVER_B X_V TILTS"""
     import csv
     if argv[:1] == ["steps"]:
         for change in CHANGES:
@@ -565,6 +586,23 @@ def main(argv):
                          == (eps, x_v))
         _add(DATA / "hard_spheroids.csv",
              _timed(spheroid_row, eps, x_v, HARD, int(argv[4]), exact))
+    elif argv[:2] == ["hard", "look"]:         # a sphere that left a limit
+        change = next(c for c in CHANGES if c and c[0][0] == argv[4])
+        _add(DATA / "hard_look.csv",
+             _timed(step_row, float(argv[2]), complex(argv[3]), change))
+    elif argv[:2] == ["hard", "near"]:         # the exact result around it
+        for row in near_rows(float(argv[2]), complex(argv[3]),
+                             *(float(v) for v in argv[4:])):
+            _add(DATA / "hard_near.csv", row)
+    elif argv[:2] == ["hard", "soft"]:         # check 5: the time at m 1.05
+        eps, x_v = float(argv[2]), float(argv[3])
+        with open(DATA / "tmatrix.csv") as fh:
+            exact = next(forward_wave.read_reference(r)
+                         for r in csv.DictReader(fh)
+                         if (float(r["a_over_b"]), float(r["x_v"]))
+                         == (eps, x_v))
+        _add(DATA / "hard_soft.csv",
+             _timed(spheroid_row, eps, x_v, 1.05, int(argv[4]), exact))
     else:
         raise SystemExit(main.__doc__)
 

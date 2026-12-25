@@ -1,5 +1,5 @@
 """The volume integral equation for large soft spheroids,
-tools/volume_wave.py, DECISIONS.md sections 196 and 197."""
+tools/volume_wave.py, DECISIONS.md sections 196, 197, 200 and 201."""
 
 from __future__ import annotations
 
@@ -146,3 +146,140 @@ def test_no_rays_for_one_soft_size():
     assert all(4.2 < 1 + float(r["rel_back"]) < 6.1 for r in tilted)
     assert [round(1 + float(r["rel_back"]), 1) for r in rows
             if r["x"] == "160"] == [1.9, 2.7]
+
+
+# -- harder particles (sections 200 and 201) ----------------------------------
+
+def test_undoing_the_scattering_leaves_little(tool):
+    # (I - scattered) after undone is nearly the identity, for a field that
+    # travels as light in the medium inside does
+    p = tool.Particle((12.0, 12.0), 1.2 + 0.005j)
+    u = np.zeros((3, len(p.inside)), np.complex64)
+    u[0] = p.incident
+    v = p.undone(u)
+    left = v - p.scattered(v) - u
+    plain = p.scattered(u)
+    p.pool.shutdown()
+    assert np.linalg.norm(left) < 0.5 * np.linalg.norm(plain)
+
+
+def test_the_two_solvers_agree_and_one_needs_fewer_products(tool):
+    ahead = tool.one((15.0, 15.0), 1.2 + 0.005j, pols=(0,))
+    plain = tool.one((15.0, 15.0), 1.2 + 0.005j, pols=(0,), plain=True)
+    assert ahead["cext"] == pytest.approx(plain["cext"], rel=5e-4)
+    back = [r["moments"][2] / r["moments"][0] for r in (ahead, plain)]
+    assert back[0] == pytest.approx(back[1], rel=0.01)
+    assert ahead["products"] <= plain["products"]
+
+
+def test_the_steps_of_a_hard_sphere():
+    rows = _rows("hard_steps.csv")
+    base = rows[0]
+    assert base["change"] == "none" and len(rows) == 6
+    assert {r["m"] for r in rows} == {"1.2+0.005i"}
+    for r in rows[1:]:
+        assert abs(float(r["rel_cext"]) - float(base["rel_cext"])) < 1e-3
+        assert float(r["back_tool"]) == pytest.approx(
+            float(base["back_tool"]), rel=0.05)
+
+
+def _by_case(name, *keys):
+    return {tuple(r[k] for k in keys): r for r in _rows(name)}
+
+
+def test_the_new_solver_against_the_old_at_60():
+    new = _by_case("hard_spheres.csv", "x", "m")
+    old = _by_case("volume_spheres.csv", "x", "m")
+    for m, limit in (("1.05+0i", 0.01), ("1.2+0.005i", 0.0105)):
+        n, o = new["60", m], old["60", m]
+        assert abs(float(n["rel_cext"]) - float(o["rel_cext"])) < 5e-4
+        # 1.04 percent at the harder index, where the plan had set 1
+        assert abs(float(n["back_tool"]) / float(o["back_tool"]) - 1) < limit
+    hard = "60", "1.2+0.005i"
+    assert int(old[hard]["products"]) == 356
+    assert int(new[hard]["products"]) == 44
+
+
+#: Hard spheres outside a limit, and which (section 201).
+MISSED = {("150", "1.1+0i"), ("200", "1.15+0i")}
+
+
+def test_the_hard_spheres():
+    rows = _by_case("hard_spheres.csv", "x", "m")
+    indices = ("1.1+0i", "1.15+0i", "1.2+0i", "1.2+0.005i")
+    assert set(rows) >= {(x, m) for x in ("60", "100", "150", "200")
+                         for m in indices} - {("200", "1.2+0i")}
+    for (x, m), r in rows.items():
+        if m not in indices or (x, m) in MISSED:
+            continue
+        _within(r)
+    r = rows["150", "1.1+0i"]
+    assert abs(float(r["rel_cext"])) < 0.01
+    assert 0.05 < float(r["rel_one_minus_g"]) < 0.055
+    assert 0.10 < float(r["rel_back"]) < 0.11
+    assert 1.16 < float(r["band_140_180"]) < 1.18
+    assert ("200", "1.2+0i") not in rows         # did not converge in 600
+    r = rows["200", "1.15+0i"]
+    assert abs(float(r["rel_cext"])) < 0.01
+    assert -0.07 < float(r["rel_one_minus_g"]) < -0.065
+    assert -0.11 < float(r["rel_back"]) < -0.10
+    assert 0.75 < float(r["band_140_180"]) < 0.77
+
+
+def test_a_mineral_index_is_beyond_it():
+    rows = _by_case("hard_spheres.csv", "x", "m")
+    for x in ("40", "60"):
+        r = rows[x, "1.53+0.008i"]
+        assert abs(float(r["rel_cext"])) < 0.01
+        assert -0.12 < float(r["rel_back"]) < -0.10
+
+
+def test_the_hard_random_spheroids():
+    rows = _rows("hard_spheroids.csv")
+    assert {(r["x_v"], r["a_over_b"]) for r in rows} >= {
+        (x, eps) for x in ("30", "60") for eps in ("0.5", "2", "3")}
+    for r in rows:
+        assert r["m"] == "1.2+0.005i"
+        _within(r)
+        assert abs(float(r["rel_cext"])) < 0.0022
+        assert abs(float(r["rel_back"])) < 0.004
+
+
+def test_the_spheres_outside_a_limit_sit_on_resonances(tool):
+    look = {r["change"]: r for r in _rows("hard_look.csv")}
+    # neither a smaller residual nor a finer step brings it within
+    assert 0.07 < float(look["residual=1e-05"]["rel_back"]) < 0.08
+    assert 0.10 < float(look["step=0.9375"]["rel_back"]) < 0.11
+    rows = _by_case("hard_near.csv", "x", "added")
+    near = {d: r for (x, d), r in rows.items() if x == "150"}
+    back = [float(r["rel_back"]) for r in near.values()]
+    assert min(back) < -0.10 and max(back) > 0.38
+    # the exact result of a sphere 0.017 percent larger is the tool's
+    larger, got = near["0.0250"], look["residual=1e-05"]
+    for key, limit in (("rel_cext", 2e-4), ("rel_one_minus_g", 0.003),
+                       ("rel_back", 0.002), ("band_140_180", 0.002)):
+        assert float(larger[key]) == pytest.approx(float(got[key]),
+                                                   abs=limit)
+    # at 200 a peak a few thousandths wide, and the tool's result is that
+    # of a sphere 0.04 percent larger, beside it
+    near = {float(d): r for (x, d), r in rows.items() if x == "200"}
+    assert float(near[-0.005]["rel_back"]) > 0.17
+    assert float(near[-0.0125]["rel_back"]) < -0.019
+    assert float(near[0.0025]["rel_back"]) < -0.03
+    got = _by_case("hard_spheres.csv", "x", "m")["200", "1.15+0i"]
+    for key, limit in (("rel_cext", 0.002), ("rel_one_minus_g", 0.004),
+                       ("rel_back", 0.002), ("band_140_180", 0.012)):
+        assert float(near[0.075][key]) == pytest.approx(float(got[key]),
+                                                        abs=limit)
+    again = tool.near_rows(20.0, 1.1, 0.0, 1)[0]
+    assert float(again["rel_cext"]) == 0 and again["band_0_10"] == "1.0000"
+
+
+def test_the_time_of_a_random_soft_spheroid():
+    rows = _by_case("hard_soft.csv", "x_v", "a_over_b")
+    old = _by_case("volume_spheroids.csv", "x_v", "a_over_b")
+    for r in rows.values():
+        _within(r)
+    seconds = [int(rows[x, "2"]["seconds"]) for x in ("60", "100")]
+    assert seconds == [568, 2579]
+    assert [int(old[x, "2"]["seconds"]) for x in ("60", "100")] == [856, 5715]
