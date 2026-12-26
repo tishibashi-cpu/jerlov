@@ -1,9 +1,10 @@
 """How fine a table of large soft spheroids has to be: step 1 of DECISIONS.md
-section 210, with the settings of sections 211 to 214.
+section 210, with the settings of sections 211 to 215.
 
     python tools/table_grid.py run-tmatrix|run-wave|run-mie STORE [WORKERS]
     python tools/table_grid.py compare STORE
     python tools/table_grid.py matrix           # step 2
+    python tools/table_grid.py tilts            # section 215
     python tools/table_grid.py time             # step 3, on an idle machine
 
 The runs keep one file a particle in STORE and go on from what is there; run
@@ -573,6 +574,35 @@ def hours(rows, tilts=TILTS):
     return out
 
 
+def tilt_rows(eps=2.0, n=1.05, k=0.0, x_v=60.0, tilts=(24, 31, 48),
+              out=DATA, log=print):
+    """Section 215: fewer tilts against the most, at one size."""
+    import pgoh
+    import volume_wave
+    found = {}
+    for count in tilts:
+        r = volume_wave.random_matrix(eps, x_v, complex(n, k), MU, count)
+        found[count] = np.concatenate([[r["cext"]], r["matrix"].ravel()])
+        log(count, flush=True)
+    want, rows = found[tilts[-1]], []
+    for count in tilts[:-1]:
+        err = errors(found[count], want)
+        a, b = integrals(found[count]), integrals(want)
+        off = abs(a["ratio"] - b["ratio"]) * b["shown"]
+        rows.append({
+            "x_v": f"{x_v:g}", "a_over_b": f"{eps:g}", "m": _index(n, k),
+            "tilts": count, "against": tilts[-1], "pass": "yes" if all(
+                abs(v) <= (1 if key == "ratio" else 2) * LIMITS[key]
+                for key, v in err.items()) else "no",
+            **{key: f"{v:.2e}" for key, v in err.items()},
+            **{e: f"{off[j].max():.2e}" for j, e in enumerate(ELEMENTS[1:])},
+            "ratio_at_deg":
+                f"{math.degrees(math.acos(MU[off.max(0).argmax()])):.1f}"})
+        log(rows[-1], flush=True)
+    pgoh._write(out / "table_tilts.csv", rows)
+    return rows
+
+
 def summary(rows):
     """The worst of each way: the cases that pass and the largest errors."""
     found = {}
@@ -594,6 +624,9 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["matrix"]:
         matrix_rows()
+        raise SystemExit
+    if sys.argv[1:] == ["tilts"]:
+        tilt_rows()
         raise SystemExit
     if sys.argv[1:] == ["time"]:
         found = hours(time_rows())

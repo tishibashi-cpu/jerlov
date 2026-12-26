@@ -15848,3 +15848,21 @@ summed over the 15. The estimate is given for 24 and for 48 tilts, the
 first being the lower bound. Above 168 hours at 24 tilts nothing is left to
 cut, since the shapes are the least already and two imaginary indices failed,
 and the answer is section 199's.
+
+## 215. The time of the table (step 3 of section 210), and a test of the tilts added to it
+
+**126 hours with 24 tilts, 252 with 48**, against 168 (`table_time.csv`, by
+`hours` in `tools/table_grid.py`; the machine idle). By shape 43 hours for
+a/b 0.5, 37 for 2 and 46 for 3; by real index 19 at 1.01 to 33 at 1.05; the
+imaginary index changes little, 40 to 44. So the least shapes fit with 24
+tilts, up to 31 fit, 48 do not, and no fourth shape fits with 24: one more
+costs about 42 hours, to 168 in all, with nothing left for a run lost.
+
+**So the number of tilts decides, and it was in doubt** (section 214). Added
+before asking, and written before running: a/b 2, m = 1.05, the case that
+missed at x_v = 30, at x_v = 60 with 24, 31 and 48 tilts. No T matrix by angle
+is stored there, so 24 and 31 are compared with 48, by the whole limits of
+section 210. 24 passes: the 126 hours stand. Only 31 passes: 163 hours, hardly
+a margin. Neither passes: the table as planned does not fit, unless the
+ratios are given up or averaged over a law of sizes, and that is said to the
+user as it is. One case at one size; at 100 more tilts may be needed than at 60.
