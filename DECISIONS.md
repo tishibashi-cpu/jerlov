@@ -15686,3 +15686,58 @@ it brings is mostly light scattered forward, which moves reflectance little.
 
 A minor release if it goes in, a new range of an existing function; if it does
 not, the results are a section and nothing in the package changes.
+
+## 211. The grid of the table, step 1 of section 210: the settings, before any run
+
+Begun on 2026-12-26. `tools/table_grid.py` does it; nothing in the package
+changes.
+
+**One way of section 210 is ruled out before running.** Interpolating in
+the real index at equal phase shift, 2 x (n - 1), needs the lower node at a
+larger size: n = 1.02 at x_v = 100 needs n = 1.01 at 200, and 1.04 needs
+1.03 at 133. The table ends at 100 and a size of 200 costs about eight times
+one of 100. So only equal size is tried, with the values as they are and
+divided by |m - 1|^2, the scaling of very soft particles; the better is
+taken.
+
+**Runs.** Sizes are spaced evenly in ln x.
+
+- *T matrix, x_v 18.9 to 40* (40 exp(-i / 32), i = 0 to 24). Sizes: a/b 0.5,
+  2 and 3 with m = 1.01, 1.05 and 1.05 + 0.005i at every i; for m = 1.05
+  also halfway between, 64 for each factor e, so that 32 is tested too.
+  Index and shape: every fourth i, at all nodes of section 210 (a/b 0.5,
+  0.7, 1, 1.5, 2, 3; n 1.01, 1.03, 1.05; k 0, 0.0015, 0.005) and at the tests:
+  n 1.02 and 1.04 (a/b 0.5, 1.5 and 3, k 0 and 0.005), k 0.0005 and 0.002
+  (a/b the same, n 1.01 and 1.05), a/b 0.6, 1.2 and 2.5 (n 1.01 and 1.05, k 0
+  and 0.005), and off every node at once (the two n, the two k and the three
+  a/b). The sphere is computed by the same T matrix, which is Lorenz-Mie's
+  to 1.4e-6 (section 189).
+- *The one-way wave, x_v 40.4 to 100* (100 exp(-i / 32), i = 0 to 29), C_ext
+  only, 24 tilts: the same, without the halfway sizes and without the runs
+  off every node at once.
+- *Spheres by Lorenz-Mie over the same 40.4 to 100*, all quantities, for the
+  sizes and the two indices. An addition: the sizes step by 6 percent at 16
+  for each factor e whatever the size, while the fringes in angle keep a
+  spacing in x, so x_v up to 40 does not show what happens at 100. A sphere,
+  with no average over orientations, is the hardest case, so it is reported
+  and does not decide.
+
+**What is interpolated.** C_ext and C_sca times each element of the matrix,
+by polynomials: in ln x through the four nearest nodes, in n through the
+three, in k through two or three, in ln(a/b) through the two or the four
+nearest. Either the values, or the logarithms of C_ext and of C_sca F11 with
+the ratios to F11 as they are.
+
+**What is compared.** Junge laws of slope 3.5, 4 and 4.5 over the whole range
+of the sizes run, the interpolated against the computed, by the same sum
+over the same sizes; every one must keep section 210's limits for
+interpolation: C_ext 0.5 percent, 1 - g 2.5, the backscattered fraction 5,
+the light in 140 to 180 degrees 5, the ratios 0.02. Errors at one size are
+reported. Where one axis passes alone but the runs off every node fail, the
+grid fails.
+
+**What decides.** The fewest sizes that pass; two nodes in k if they pass,
+three if not; the shape by interpolation if it passes, else section 210's way
+on, the shapes of the table only. If the real index fails, two nodes more,
+1.02 and 1.04, tested at 1.015 and 1.035, and the time of step 3 pays for
+them.
