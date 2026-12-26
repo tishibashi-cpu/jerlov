@@ -1,9 +1,10 @@
 """How fine a table of large soft spheroids has to be: step 1 of DECISIONS.md
-section 210, with the settings of sections 211 and 212.
+section 210, with the settings of sections 211 to 214.
 
     python tools/table_grid.py run-tmatrix|run-wave|run-mie STORE [WORKERS]
     python tools/table_grid.py compare STORE
     python tools/table_grid.py matrix           # step 2
+    python tools/table_grid.py time             # step 3, on an idle machine
 
 The runs keep one file a particle in STORE and go on from what is there; run
 them with OPENBLAS_NUM_THREADS=1. compare writes
@@ -530,7 +531,7 @@ def time_row(eps, n, k, x_v, tilt=math.pi / 3):
     def points(angle):
         p = volume_wave.Particle(semi, m, angle)
         p.pool.shutdown()
-        return math.prod(p.n)
+        return math.prod(p.pad)
     x, w = np.polynomial.legendre.leggauss(TILTS)
     share = sum(v * points(math.acos((c + 1) / 2)) for c, v in zip(
         x, w / 2, strict=True)) / points(tilt) if k == 0 and n == REAL[0] \
