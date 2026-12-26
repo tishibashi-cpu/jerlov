@@ -29,6 +29,7 @@ DATA = HERE.parent / "examples" / "data" / "large"
 
 SHAPES, SHAPE_TESTS = (0.5, 0.7, 1.0, 1.5, 2.0, 3.0), (0.6, 1.2, 2.5)
 REAL, REAL_TESTS = (1.01, 1.03, 1.05), (1.02, 1.04)
+REAL_5, REAL_5_TESTS = (1.01, 1.02, 1.03, 1.04, 1.05), (1.015, 1.035)  # section 213
 IMAG, IMAG_TESTS = (0.0, 0.0015, 0.005), (0.0005, 0.002)
 SOME_SHAPES = (0.5, 1.5, 3.0)
 SIZE_SHAPES = (0.5, 2.0, 3.0)
@@ -199,8 +200,10 @@ def cases(kind):
             add(SOME_SHAPES, (n,), (k,), range(4, top, 8))
             add(SOME_SHAPES, (n,), (k,), range(6, top, 8))
         add(SOME_SHAPES, REAL, IMAG, range(4, top, 8))
+        add(SOME_SHAPES, REAL_5, IMAG, range(0, top + 1, 4))
+        add(SOME_SHAPES, REAL_5_TESTS, (0.0005, 0.003), range(6, top, 8))
     ends_n, ends_k = (REAL[0], REAL[-1]), (IMAG[0], IMAG[-1])
-    add(SOME_SHAPES, REAL + REAL_TESTS, ends_k, eighth)
+    add(SOME_SHAPES, REAL_5 + REAL_5_TESTS, ends_k, eighth)
     add(SOME_SHAPES, ends_n, IMAG + IMAG_TESTS, eighth)
     if kind == "tmatrix":
         add(SHAPES + SHAPE_TESTS, ends_n, ends_k, eighth)
@@ -401,7 +404,7 @@ def grid_rows(kind, store, axis, tests, shapes=None, reals=None, imags=None,
         we = ({shapes[j]: v for j, v in weights(
             np.log(shapes), math.log(eps), pts).items()} if shapes
             else {eps: 1.0})
-        wn = ({reals[j]: v for j, v in weights(reals, n, 3).items()} if reals
+        wn = ({reals[j]: v for j, v in weights(reals, n, len(reals)).items()} if reals
               else {n: 1.0})
         wk = ({imags[j]: v for j, v in weights(imags, k, 3).items()} if imags
               else {k: 1.0})
@@ -426,10 +429,11 @@ def grid_rows(kind, store, axis, tests, shapes=None, reals=None, imags=None,
                     values, indices, strict=True)], all_w, form)
                     * _scale(n, k, sc))
         want = [get(eps, n, k, i) for i in at]
-        how = {"shape": f"{pts} nearest", "real": "3",
+        how = {"shape": f"{pts} nearest", "real": str(len(reals or ())),
                "imag": str(len(imags or ())), "all": f"{len(imags or ())} in k"
                f", {pts} nearest in shape", "indices and size":
-               f"{len(imags or ())} in k, {between} sizes"}[axis]
+               f"{len(reals or ())} in n, {len(imags or ())} in k, "
+               f"{between} sizes"}[axis]
         rows.append(_row(kind, axis, how + (way and ", " + way), form,
                          f"a/b {eps:g} {_index(n, k)}", got, want, x))
     return rows
@@ -447,6 +451,9 @@ def compare(store, out=DATA):
         ways = ("apart",) if kind == "wave" else ("", "scaled", "apart")
         rows += grid_rows(kind, store, "real", list(itertools.product(
             some, REAL_TESTS, ends_k)), reals=REAL, ways=ways)
+        if kind != "mie":
+            rows += grid_rows(kind, store, "real", list(itertools.product(
+                some, REAL_5_TESTS, ends_k)), reals=REAL_5)
         for nodes in (ends_k, IMAG):
             rows += grid_rows(kind, store, "imag", list(itertools.product(
                 some, ends_n, IMAG_TESTS)), imags=nodes, ways=ways[::2])
@@ -462,6 +469,9 @@ def compare(store, out=DATA):
                     "tmatrix", store, "indices and size",
                     [(e, *p) for e in SOME_SHAPES for p in FRESH], reals=REAL,
                     imags=nodes, between=between)
+        rows += grid_rows("tmatrix", store, "indices and size", list(
+            itertools.product(SOME_SHAPES, REAL_5_TESTS, (0.0005, 0.003))),
+            reals=REAL_5, imags=IMAG, between=16)
     pgoh._write(out / "table_grid.csv", rows)
     return sizes + rows
 

@@ -15779,3 +15779,39 @@ backscattering are within the limits in all, the ratios up to 0.038 off, a/b
 211's comparison), so this says that 8 is not enough and nothing about 16. The
 same eight pairs of index are therefore run at sizes halfway between nodes 16
 for each factor e, 40 exp(-i / 64), i = 6, 14, ... 46, with those nodes added.
+
+## 213. The grid of the table: three real indices are not enough, and five are tried
+
+Written after every run of sections 211 and 212 was compared
+(`table_sizes.csv`, `table_grid.csv`) and before the runs below.
+
+**The real index fails with three nodes.** By the one-way wave at x_v 40 to
+100 C_ext is up to 5.0 percent off with the values as they are and 6.7 with
+logarithms, against 0.5 allowed, and none of the twelve cases passes; below
+40, by the T matrix, the same interpolation passed in all twelve. The phase
+2 x (n - 1) runs over 8 radians between n = 1.01 and 1.05 at x = 100, more
+than three nodes follow. The T matrix's test of both indices and the size at
+once, at 16 sizes for each factor e, says the same more mildly: 16 of 24
+pass, and the other eight, all at n = 1.04 and 1.045 with a/b 0.5 and 1.5,
+miss by the ratios alone, 0.0206 to 0.0223 against 0.02. By section 211 that
+fails the grid as it was set.
+
+**What passed.** Sixteen sizes for each factor e in all nine cases of both
+the T matrix and the wave; eight for C_ext at 40 to 100, but not for the
+ratios below. Three imaginary nodes, 0, 0.0015 and 0.005, in all cases of
+both; two in none of both. The shape is not interpolated (section 212).
+Spheres at 40 to 100, reported and not deciding: 16 sizes keep C_ext, 1 - g and
+the light behind but miss the ratios widely, up to 0.33.
+
+**The way on, set in section 211 before any run:** nodes at 1.02 and 1.04
+too, the polynomial in n through all five, tested at 1.015 and 1.035.
+
+- *The wave*, C_ext, every eighth size of 40.4 to 100, a/b 0.5, 1.5 and 3, k 0
+  and 0.005.
+- *The T matrix*, all three interpolations at once as in section 212: nodes 16
+  for each factor e, three in k, tests halfway between the sizes, 1.015 and
+  1.035 with k 0.0005 and 0.003. Of these 1.015 was already compared with
+  three nodes, where it passed; 1.035 is new.
+
+The limits do not change. If five fail as well, no further node is tried: more
+would not fit the 168 hours, and the answer is section 199's.
