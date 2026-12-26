@@ -161,3 +161,15 @@ def test_the_time(tool):
     assert by(0) == {"0.5": 43, "2": 37, "3": 46}
     assert (by(1)["1.01"], by(1)["1.05"]) == (19, 33)
     assert sorted(by(2).values()) == [40, 42, 44]
+
+
+def test_the_tilts(tool):
+    rows = tool.read(DATA / "table_tilts.csv")
+    assert [(r["tilts"], r["pass"]) for r in rows] == [
+        ("24", "no"), ("31", "no")]
+    for key in ("cext", "one_minus_g", "back", "band_140_180"):
+        assert _worst(rows, key) < 1e-3
+    assert [round(float(r["ratio"]), 3) for r in rows] == [0.071, 0.027]
+    assert [round(float(r["ratio_at_deg"])) for r in rows] == [174, 180]
+    assert rows[0]["ratio"] == rows[0]["f12"]
+    assert rows[1]["ratio"] == rows[1]["f44"]

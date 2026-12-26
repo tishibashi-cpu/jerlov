@@ -15866,3 +15866,33 @@ section 210. 24 passes: the 126 hours stand. Only 31 passes: 163 hours, hardly
 a margin. Neither passes: the table as planned does not fit, unless the
 ratios are given up or averaged over a law of sizes, and that is said to the
 user as it is. One case at one size; at 100 more tilts may be needed than at 60.
+
+## 216. The tilts at x_v = 60, and what steps 1 to 3 of section 210 found
+
+**Neither 24 nor 31 tilts pass** (`table_tilts.csv`; a/b 2, m = 1.05, x_v =
+60, against 48). Everything but the ratios is settled by 24: C_ext, 1 - g, the
+backscattered fraction and the light in 140 to 180 degrees all move by less
+than 0.1 percent. The ratios move by up to 0.071 (F12/F11 at 174 degrees)
+with 24 and 0.027 (F44/F11 at 180) with 31, where 0.02 is allowed. By section
+215 the table as planned does not fit the 168 hours: the 48 tilts take 252,
+and 48 were not themselves tested at 60.
+
+**What is not known.** The limits of section 210 hold for a law of sizes and
+this is one size; the misses change with size and a law averages some of them,
+how much was not computed. So the ratios with 24 tilts are not shown to fail
+over a law, only not shown to hold.
+
+**What the table could be**, for the user's decision (step 4):
+
+1. *Not made*; section 199 stands and the tools keep the grid found here.
+2. *Made with 24 tilts*, 126 hours, for unpolarised light only, F11 and the
+   cross sections, the ratios left out or marked as not checked near 180
+   degrees. That drops one of section 210's conditions after seeing it
+   missed.
+3. *The ratios over a law first*, sizes between 40 and 60 with 24 tilts
+   against 48, a few hours, and then 1 or the full table.
+
+Against making it, beside section 210's reasons: only a/b 0.5, 2 and 3 would be
+accepted beyond x_v = 40; an entry of the matrix beyond 40 has not been shown to
+interpolate; and the 126 hours need a machine that stays up for over five
+days.
