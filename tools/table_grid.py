@@ -197,6 +197,8 @@ def cases(kind):
         add(SHAPE_TESTS, REAL_TESTS, IMAG_TESTS, eighth)
         for n, k in FRESH:
             add(SOME_SHAPES, (n,), (k,), range(4, top, 8))
+            add(SOME_SHAPES, (n,), (k,), range(6, top, 8))
+        add(SOME_SHAPES, REAL, IMAG, range(4, top, 8))
     ends_n, ends_k = (REAL[0], REAL[-1]), (IMAG[0], IMAG[-1])
     add(SOME_SHAPES, REAL + REAL_TESTS, ends_k, eighth)
     add(SOME_SHAPES, ends_n, IMAG + IMAG_TESTS, eighth)
@@ -383,15 +385,15 @@ def _scale(n, k, scaled):
 
 
 def grid_rows(kind, store, axis, tests, shapes=None, reals=None, imags=None,
-              ways=("apart",), points=(4,), between=False):
+              ways=("apart",), points=(4,), between=0):
     """Interpolation in shape, real and imaginary index at once at each of
     ``tests``; an axis with no nodes given is left at the test's value. ways:
     "" for the values as they are, "scaled" for all over |m - 1|^2, "apart"
-    for mix_apart. between: at sizes halfway between those of the nodes,
-    interpolated in size too."""
+    for mix_apart. between: 8 or 16, nodes for each factor e, to test at
+    sizes halfway between them, interpolated in size too."""
     get, top = Store(store, kind), RANGES[kind][1]
-    nodes = list(range(0, top + 1, 8))
-    at = range(4, top, 8) if between else nodes
+    nodes = list(range(0, top + 1, 64 // (between or 8)))
+    at = range({0: 0, 8: 4, 16: 6}[between], top + (not between), 8)
     x = np.array([size(kind, i) for i in at])
     rows = []
     for (eps, n, k), way, pts, form in itertools.product(
@@ -427,7 +429,7 @@ def grid_rows(kind, store, axis, tests, shapes=None, reals=None, imags=None,
         how = {"shape": f"{pts} nearest", "real": "3",
                "imag": str(len(imags or ())), "all": f"{len(imags or ())} in k"
                f", {pts} nearest in shape", "indices and size":
-               f"{len(imags or ())} in k"}[axis]
+               f"{len(imags or ())} in k, {between} sizes"}[axis]
         rows.append(_row(kind, axis, how + (way and ", " + way), form,
                          f"a/b {eps:g} {_index(n, k)}", got, want, x))
     return rows
@@ -455,10 +457,11 @@ def compare(store, out=DATA):
             rows += grid_rows("tmatrix", store, "all", list(itertools.product(
                 SHAPE_TESTS, REAL_TESTS, IMAG_TESTS)), shapes=SHAPES,
                 reals=REAL, imags=nodes, points=(2, 4))
-            rows += grid_rows(
-                "tmatrix", store, "indices and size",
-                [(e, *p) for e in SOME_SHAPES for p in FRESH], reals=REAL,
-                imags=nodes, between=True)
+            for between in (8, 16):
+                rows += grid_rows(
+                    "tmatrix", store, "indices and size",
+                    [(e, *p) for e in SOME_SHAPES for p in FRESH], reals=REAL,
+                    imags=nodes, between=between)
     pgoh._write(out / "table_grid.csv", rows)
     return sizes + rows
 

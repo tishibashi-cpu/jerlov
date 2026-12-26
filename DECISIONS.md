@@ -15771,3 +15771,11 @@ the ratios, up to 0.18 off at a/b = 1.2, 0.08 at 0.6 and 0.06 at 2.5.
 - The shape takes section 210's way on: beyond x_v = 40 only the shapes of
   the table. The wave runs lose their tests of shape and keep C_abs beside
   C_ext.
+
+**The first of the new tests, and one more** (added after seeing it). With
+nodes 8 for each factor e 12 of the 24 pass: C_ext, 1 - g and the
+backscattering are within the limits in all, the ratios up to 0.038 off, a/b
+0.5 failing throughout. That spacing had failed alone at a/b 0.5 (section
+211's comparison), so this says that 8 is not enough and nothing about 16. The
+same eight pairs of index are therefore run at sizes halfway between nodes 16
+for each factor e, 40 exp(-i / 64), i = 6, 14, ... 46, with those nodes added.
