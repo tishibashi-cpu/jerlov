@@ -15741,3 +15741,33 @@ three if not; the shape by interpolation if it passes, else section 210's way
 on, the shapes of the table only. If the real index fails, two nodes more,
 1.02 and 1.04, tested at 1.015 and 1.035, and the time of step 3 pays for
 them.
+
+## 212. The grid of the table: changed after the first comparison
+
+Written after the T-matrix runs of section 211 were compared and before the
+wave's and the new runs below. The limits are section 210's, unchanged.
+
+**What was seen.** Sixteen sizes for each factor e pass in all nine cases.
+Interpolation in the real index passes in all six cases without absorption
+(values divided by |m - 1|^2, logarithms) and fails in all six with it, C_ext
+6 to 12 percent off and everything else within the limits: the scaling is
+that of the light scattered, and it was put on the light absorbed too, which
+goes with the imaginary index and hardly with the real one. Interpolation
+in shape keeps C_ext, 1 - g and the backscattering with four nodes but not
+the ratios, up to 0.18 off at a/b = 1.2, 0.08 at 0.6 and 0.06 at 2.5.
+
+**Changed.**
+
+- The absorbed and the scattered light are interpolated apart: C_abs as it
+  is, C_sca F over |m - 1|^2. The laws of section 211 are compared again so.
+- Since the way was chosen on those runs, it is tested on new ones: a/b 0.5,
+  1.5 and 3, at the real indices 1.015, 1.02, 1.04 and 1.045 with the
+  imaginary 0.0005, 0.001, 0.002 and 0.003, a real and an imaginary index
+  both off the nodes, and at sizes halfway between nodes 8 for each factor e
+  (40 exp(-i / 64), i = 4, 12, ... 44), so that all three interpolations err
+  at once and with wider sizes than the 16 that passed. Of the sixteen pairs
+  eight are run: 1.015 and 1.04 with 0.0005 and 0.003, 1.02 and 1.045 with
+  0.001 and 0.002.
+- The shape takes section 210's way on: beyond x_v = 40 only the shapes of
+  the table. The wave runs lose their tests of shape and keep C_abs beside
+  C_ext.

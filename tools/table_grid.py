@@ -1,5 +1,5 @@
 """How fine a table of large soft spheroids has to be: step 1 of DECISIONS.md
-section 210, with the settings of section 211.
+section 210, with the settings of sections 211 and 212.
 
     python tools/table_grid.py run-tmatrix|run-wave|run-mie STORE [WORKERS]
     python tools/table_grid.py compare STORE
@@ -33,6 +33,9 @@ IMAG, IMAG_TESTS = (0.0, 0.0015, 0.005), (0.0005, 0.002)
 SOME_SHAPES = (0.5, 1.5, 3.0)
 SIZE_SHAPES = (0.5, 2.0, 3.0)
 SIZE_INDICES = ((1.01, 0.0), (1.05, 0.0), (1.05, 0.005))
+FRESH = tuple((n, k) for reals, imags in (((1.015, 1.04), (0.0005, 0.003)),
+                                          ((1.02, 1.045), (0.001, 0.002)))
+              for n in reals for k in imags)      # section 212
 TILTS = 24
 SLOPES = (3.5, 4.0, 4.5)
 ELEMENTS = ("f11", "f12", "f22", "f33", "f34", "f44")
@@ -131,10 +134,10 @@ def _wave_one(eps, n, k, i):
     x = size("wave", i)
     if eps == 1.0:
         import mie
-        return np.array([mie.sphere(x, complex(n, -k))["qext"]
-                         * math.pi * x * x])
-    return np.array([forward_wave.random_orientation(
-        eps, x, complex(n, k), TILTS)["cext"]])
+        r = mie.sphere(x, complex(n, -k))
+        return np.array([r["qext"], r["qext"] - r["qsca"]]) * math.pi * x * x
+    r = forward_wave.random_orientation(eps, x, complex(n, k), TILTS)
+    return np.array([r["cext"], r["cabs"]])
 
 
 def _mie_one(eps, n, k, i):
@@ -192,10 +195,13 @@ def cases(kind):
         add(SIZE_SHAPES, (1.05,), (0.0,), range(top + 1))
         add(SHAPES, REAL, IMAG, eighth)
         add(SHAPE_TESTS, REAL_TESTS, IMAG_TESTS, eighth)
+        for n, k in FRESH:
+            add(SOME_SHAPES, (n,), (k,), range(4, top, 8))
     ends_n, ends_k = (REAL[0], REAL[-1]), (IMAG[0], IMAG[-1])
     add(SOME_SHAPES, REAL + REAL_TESTS, ends_k, eighth)
     add(SOME_SHAPES, ends_n, IMAG + IMAG_TESTS, eighth)
-    add(SHAPES + SHAPE_TESTS, ends_n, ends_k, eighth)
+    if kind == "tmatrix":
+        add(SHAPES + SHAPE_TESTS, ends_n, ends_k, eighth)
     return list(out)
 
 
