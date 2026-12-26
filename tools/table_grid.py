@@ -244,19 +244,46 @@ def mix(values, w, form):
     out = np.empty(v.shape[1])
     out[0] = math.exp(w @ np.log(v[:, 0]))
     if len(out) > 1:
-        f11 = v[:, 1:1 + n]
-        out[1:1 + n] = np.exp(w @ np.log(f11))
-        for e in range(1, len(ELEMENTS)):
-            s = slice(1 + e * n, 1 + (e + 1) * n)
-            out[s] = out[1:1 + n] * (w @ (v[:, s] / f11))
+        out[1:] = _mix_matrix(v[:, 1:], w, n)
     return out
+
+
+def _mix_matrix(v, w, n):
+    out = np.empty(v.shape[1])
+    f11 = v[:, :n]
+    out[:n] = np.exp(w @ np.log(f11))
+    for e in range(1, len(ELEMENTS)):
+        s = slice(e * n, (e + 1) * n)
+        out[s] = out[:n] * (w @ (v[:, s] / f11))
+    return out
+
+
+def mix_apart(values, indices, at, w, form):
+    """As mix, with the light absorbed apart from the light scattered
+    (section 212): C_abs as it is, C_sca F over |m - 1|^2."""
+    w = np.asarray(w)
+    wave = len(values[0]) == 2                 # C_ext and C_abs only
+    v = np.array(values)
+    cabs = v[:, 1] if wave else v[:, 0] - v[:, 1:1 + len(MU)] @ W / 2
+    light = v[:, :1] - v[:, 1:] if wave else v[:, 1:]
+    light = light / np.array([[_scale(*i, True)] for i in indices])
+    if form == "plain":
+        f = w @ light
+    elif wave:
+        f = np.exp(w @ np.log(light))
+    else:
+        f = _mix_matrix(light, w, len(MU))
+    f = f * _scale(*at, True)
+    c = float(w @ cabs)
+    csca = float(f[0]) if wave else float(W @ f[:len(MU)]) / 2
+    return np.concatenate([[csca + c], [c] if wave else f])
 
 
 def integrals(v):
     """C_ext and, where there is a matrix, 1 - g, the backscattered
     fraction, the fraction in 140 to 180 degrees and the ratios."""
     out = {"cext": v[0]}
-    if len(v) > 1:
+    if len(v) > 2:
         f = v[1:].reshape(len(ELEMENTS), -1)
         s = W * f[0]
         total = s.sum()
@@ -356,15 +383,19 @@ def _scale(n, k, scaled):
 
 
 def grid_rows(kind, store, axis, tests, shapes=None, reals=None, imags=None,
-              scaled=(False,), points=(4,)):
+              ways=("apart",), points=(4,), between=False):
     """Interpolation in shape, real and imaginary index at once at each of
-    ``tests``; an axis with no nodes given is left at the test's value."""
-    get = Store(store, kind)
-    at = range(0, RANGES[kind][1] + 1, 8)
+    ``tests``; an axis with no nodes given is left at the test's value. ways:
+    "" for the values as they are, "scaled" for all over |m - 1|^2, "apart"
+    for mix_apart. between: at sizes halfway between those of the nodes,
+    interpolated in size too."""
+    get, top = Store(store, kind), RANGES[kind][1]
+    nodes = list(range(0, top + 1, 8))
+    at = range(4, top, 8) if between else nodes
     x = np.array([size(kind, i) for i in at])
     rows = []
-    for (eps, n, k), sc, pts, form in itertools.product(
-            tests, scaled, points, ("plain", "log")):
+    for (eps, n, k), way, pts, form in itertools.product(
+            tests, ways, points, ("plain", "log")):
         we = ({shapes[j]: v for j, v in weights(
             np.log(shapes), math.log(eps), pts).items()} if shapes
             else {eps: 1.0})
@@ -374,13 +405,30 @@ def grid_rows(kind, store, axis, tests, shapes=None, reals=None, imags=None,
               else {k: 1.0})
         combos = list(itertools.product(we, wn, wk))
         w = [we[a] * wn[b] * wk[c] for a, b, c in combos]
-        got = [mix([get(a, b, c, i) / _scale(b, c, sc) for a, b, c in combos],
-                   w, form) * _scale(n, k, sc) for i in at]
+        got = []
+        for i in at:
+            ws = ({nodes[j]: v for j, v in weights(nodes, i, 4).items()}
+                  if between else {i: 1.0})
+            values, indices, all_w = [], [], []
+            for j, v in ws.items():
+                # sizes are interpolated in the values over x^2
+                r = (size(kind, i) / size(kind, j)) ** 2
+                values += [get(a, b, c, j) * r for a, b, c in combos]
+                indices += [(b, c) for _, b, c in combos]
+                all_w += [v * u for u in w]
+            if way == "apart":
+                got.append(mix_apart(values, indices, (n, k), all_w, form))
+            else:
+                sc = way == "scaled"
+                got.append(mix([v / _scale(*q, sc) for v, q in zip(
+                    values, indices, strict=True)], all_w, form)
+                    * _scale(n, k, sc))
         want = [get(eps, n, k, i) for i in at]
         how = {"shape": f"{pts} nearest", "real": "3",
                "imag": str(len(imags or ())), "all": f"{len(imags or ())} in k"
-               f", {pts} nearest in shape"}[axis]
-        rows.append(_row(kind, axis, how + (", scaled" if sc else ""), form,
+               f", {pts} nearest in shape", "indices and size":
+               f"{len(imags or ())} in k"}[axis]
+        rows.append(_row(kind, axis, how + (way and ", " + way), form,
                          f"a/b {eps:g} {_index(n, k)}", got, want, x))
     return rows
 
@@ -394,19 +442,23 @@ def compare(store, out=DATA):
     rows = []
     for kind in kinds:
         some = (1.0,) if kind == "mie" else SOME_SHAPES
+        ways = ("apart",) if kind == "wave" else ("", "scaled", "apart")
         rows += grid_rows(kind, store, "real", list(itertools.product(
-            some, REAL_TESTS, ends_k)), reals=REAL, scaled=(False, True))
+            some, REAL_TESTS, ends_k)), reals=REAL, ways=ways)
         for nodes in (ends_k, IMAG):
             rows += grid_rows(kind, store, "imag", list(itertools.product(
-                some, ends_n, IMAG_TESTS)), imags=nodes)
-        if kind != "mie":
-            rows += grid_rows(kind, store, "shape", list(itertools.product(
-                SHAPE_TESTS, ends_n, ends_k)), shapes=SHAPES, points=(2, 4))
+                some, ends_n, IMAG_TESTS)), imags=nodes, ways=ways[::2])
     if "tmatrix" in kinds:
+        rows += grid_rows("tmatrix", store, "shape", list(itertools.product(
+            SHAPE_TESTS, ends_n, ends_k)), shapes=SHAPES, points=(2, 4))
         for nodes in (ends_k, IMAG):
             rows += grid_rows("tmatrix", store, "all", list(itertools.product(
                 SHAPE_TESTS, REAL_TESTS, IMAG_TESTS)), shapes=SHAPES,
-                reals=REAL, imags=nodes, scaled=(False, True), points=(2, 4))
+                reals=REAL, imags=nodes, points=(2, 4))
+            rows += grid_rows(
+                "tmatrix", store, "indices and size",
+                [(e, *p) for e in SOME_SHAPES for p in FRESH], reals=REAL,
+                imags=nodes, between=True)
     pgoh._write(out / "table_grid.csv", rows)
     return sizes + rows
 
