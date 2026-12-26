@@ -515,6 +515,63 @@ def matrix_rows(out=DATA, log=print):
     return rows
 
 
+def time_row(eps, n, k, x_v, tilt=math.pi / 3):
+    """Step 3: one orientation, timed; ``share`` is the mean number of the
+    grid's points over the 24 tilts over that of this one."""
+    import time
+
+    import pgoh
+    import volume_wave
+    t0 = time.time()
+    semi, m = pgoh.spheroid_semi(eps, x_v), complex(n, k)
+    r = volume_wave.matrix_one(semi, m, MU, tilt)
+    took = time.time() - t0
+
+    def points(angle):
+        p = volume_wave.Particle(semi, m, angle)
+        p.pool.shutdown()
+        return math.prod(p.n)
+    x, w = np.polynomial.legendre.leggauss(TILTS)
+    share = sum(v * points(math.acos((c + 1) / 2)) for c, v in zip(
+        x, w / 2, strict=True)) / points(tilt) if k == 0 and n == REAL[0] \
+        else math.nan
+    return {"x_v": f"{x_v:g}", "a_over_b": f"{eps:g}", "n": f"{n:g}",
+            "k": f"{k:g}", "products": r["products"],
+            "seconds": f"{took:.1f}", "share": f"{share:.3f}"}
+
+
+def time_rows(out=DATA, log=print):
+    import pgoh
+    path = out / "table_time.csv"
+    rows = read(path) if path.exists() else []
+    done = {tuple(r[c] for c in ("x_v", "a_over_b", "n", "k")) for r in rows}
+    for x_v, k, n, eps in itertools.product(
+            (60.0, 100.0), IMAG, REAL_5, SIZE_SHAPES):
+        if (f"{x_v:g}", f"{eps:g}", f"{n:g}", f"{k:g}") not in done:
+            rows.append(time_row(eps, n, k, x_v))
+            log(rows[-1], flush=True)
+            pgoh._write(path, rows)
+    return rows
+
+
+def hours(rows, tilts=TILTS):
+    """The whole table: {(a/b, n, k): hours}, a power law through the two
+    sizes summed over the 15 of section 214."""
+    share = {(r["a_over_b"], r["x_v"]): float(r["share"]) for r in rows
+             if r["share"] != "nan"}
+    took = {(r["a_over_b"], r["n"], r["k"], r["x_v"]):
+            float(r["seconds"]) * share[r["a_over_b"], r["x_v"]]
+            for r in rows}
+    x = 100 * np.exp(-np.arange(15) / 16)
+    out = {}
+    for (e, n, k, x_v), late in took.items():
+        if x_v == "100":
+            power = math.log(late / took[e, n, k, "60"]) / math.log(100 / 60)
+            out[e, n, k] = tilts * late * float(
+                np.sum((x / 100) ** power)) / 3600
+    return out
+
+
 def summary(rows):
     """The worst of each way: the cases that pass and the largest errors."""
     found = {}
@@ -536,6 +593,10 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["matrix"]:
         matrix_rows()
+        raise SystemExit
+    if sys.argv[1:] == ["time"]:
+        found = hours(time_rows())
+        print(f"{sum(found.values()):.0f} hours with {TILTS} tilts")
         raise SystemExit
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)

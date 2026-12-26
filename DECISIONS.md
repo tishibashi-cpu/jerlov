@@ -15815,3 +15815,36 @@ too, the polynomial in n through all five, tested at 1.015 and 1.035.
 
 The limits do not change. If five fail as well, no further node is tried: more
 would not fit the 168 hours, and the answer is section 199's.
+
+## 214. The grid of the table is settled (step 1 of section 210), and how the time is measured
+
+**Five real indices pass**, all of section 213's tests: C_ext by the wave
+at x_v 40 to 100 within 0.29 percent with logarithms and 0.46 without, where
+0.5 is allowed; by the T matrix, both indices and the size off the nodes at
+once, 12 of 12, C_ext within 0.13 percent, 1 - g 0.20, the backscattered
+fraction 0.63, the light in 140 to 180 degrees 1.84 and the ratios 0.0190,
+close to their 0.02. The size is what those ratios come from: the real
+index alone leaves 0.0013.
+
+**The grid of the table:** 16 sizes for each factor e, 15 from 41.7 to 100
+(below, the T matrix); n = 1.01, 1.02, 1.03, 1.04 and 1.05; k = 0, 0.0015
+and 0.005; only the shapes computed. Fifteen pairs of index for each shape,
+45 for the least section 210 allows, a/b 0.5, 2 and 3. Spheres need no
+table, Lorenz-Mie gives them. Not shown: that the matrix, beyond C_ext,
+interpolates between 40 and 100 as it does below; the spheres' ratios do
+not (section 213). Steps 5 and 6 of section 210 would have to test it.
+
+**Step 2 stands so** (`table_matrix.csv`): with 24 tilts five of the six
+cases pass and one, a/b 2 at m = 1.05, misses by a ratio, F44/F11 off by
+0.031 at 180 degrees. With 48 tilts, tried after seeing that, it passes,
+0.012. At one size, x_v = 30; larger particles need more tilts if anything.
+
+**Step 3, before running.** One orientation, the light at 60 degrees to the
+axis, both polarisations and the matrix at the 200 cosines of the table, at
+x_v 60 and 100, for the 45 pairs, four threads and nothing else running. The
+grid's points differ between tilts, so a time is scaled by their mean over
+the 24 tilts to that of the tilt run. A power law through the two sizes is
+summed over the 15. The estimate is given for 24 and for 48 tilts, the
+first being the lower bound. Above 168 hours at 24 tilts nothing is left to
+cut, since the shapes are the least already and two imaginary indices failed,
+and the answer is section 199's.
