@@ -256,20 +256,16 @@ class Particle:
         field[pol] += self.incident
         return field, products, rel
 
-    def far(self, field, pol=0, finer=2):
-        """C_ext by the optical theorem, C_abs, and C_sca, C_sca g, the
-        backscattered cross section and the light in each of BANDS from the
-        amplitudes in every direction. finer: the grid of directions."""
+    def amplitudes(self, field, finer=2):
+        """The volume integral in every direction, a half space at a time:
+        its axis and sign, the directions d (three arrays), the integral
+        (three components, the radial one still in), the weight of each
+        direction in an integral over the sphere, each direction being
+        shared among the axes, and where the directions are real."""
         n, step = self.n, self.step
-        cabs = self.m2.imag * step ** 3 * float(
-            sum(np.sum(self.inside * abs(field[q]) ** 2, dtype=float)
-                for q in range(3)))
         source = np.zeros([3, *n], np.complex64)
         for q in range(3):
             source[q][self.mask] = field[q] * self.inside * self.m2
-        out = np.zeros(3 + len(BANDS) - 1)
-        edges = np.radians(BANDS)
-        cext = 0.0
         for axis in range(3):
             o = [i for i in range(3) if i != axis]
             k = [forward_wave._fft_size(finer * n[i]) for i in o]
@@ -296,22 +292,103 @@ class Particle:
                 d[axis] = sign * along
                 d[o[0]] = np.broadcast_to(qa[:, None], q2.shape)
                 d[o[1]] = np.broadcast_to(qb[None, :], q2.shape)
-                f = amp[:, side]
-                radial = sum(d[i] * f[i] for i in range(3))
-                light = sum(abs(f[i] - d[i] * radial) ** 2 for i in range(3))
-                if axis == 2 and sign == 1:
-                    cext = 4 * math.pi * float(f[pol][0, 0].imag)
                 # this axis's share of the direction, smooth to the rim
                 share = along ** 3 / np.maximum(sum(v ** 4 for v in d), 1e-30)
-                w = (light * share)[away] * abs(qa[1] * qb[1])
-                mu = d[2][away]
-                out[0] += w.sum()
-                out[1] += (w * mu).sum()
-                level = abs(mu) < 1e-9
-                out[2] += w[(mu < 0) & ~level].sum() + w[level].sum() / 2
-                out[3:] += np.histogram(np.arccos(np.clip(mu, -1, 1)),
-                                        edges, weights=w)[0]
+                yield (axis, sign, d, amp[:, side],
+                       share * abs(qa[1] * qb[1]), away)
+
+    def matrix(self, fields, mu, finer=4, nphi=None):
+        """C_ext, C_abs and the scattering matrix (F11, F12, F22, F33, F34
+        and F44, the mean of F11 over the sphere times 4 pi being C_sca,
+        F34 in the package's sign) of one orientation turned about the
+        light, at the cosines mu, from the fields for both polarisations.
+        The integral is taken at each direction from the grid of directions
+        by Lagrange's polynomial through six points a side, so that the
+        strong forward light does not reach the weak backward."""
+        mu = np.asarray(mu, dtype=float)
+        if nphi is None:
+            nphi = 4 * (int(max(self.n) * self.step / 2) // 2 + 4)
+        phi = (np.arange(nphi) + 0.5) * 2 * math.pi / nphi
+        sin = np.sqrt(1 - mu * mu)[:, None]
+        cp, sp = np.cos(phi)[None, :], np.sin(phi)[None, :]
+        d = np.stack([sin * cp, sin * sp,
+                      np.broadcast_to(mu[:, None], (len(mu), nphi))])
+        main = np.argmax(abs(d), axis=0)
+        amp = np.zeros((2, 3, len(mu), nphi), complex)
+        cext = 0.0
+        for two in zip(*(self.amplitudes(f, finer) for f in fields),
+                       strict=True):
+            axis, sign = two[0][:2]
+            if axis == 2 and sign == 1:
+                cext = 2 * math.pi * float(
+                    (two[0][3][0] + two[1][3][1])[0, 0].imag)
+            here = np.nonzero((main == axis) & (d[axis] * sign > 0))
+            across = [o for o in range(3) if o != axis]
+            near = [_nodes(d[o][here], two[0][3].shape[1 + i], self.step)
+                    for i, o in enumerate(across)]
+            # phases from the particle's centre, not from the grid's corner
+            turn = [np.exp(2j * math.pi * np.fft.fftfreq(two[0][3].shape[
+                1 + i]) * (self.n[o] // 2)) for i, o in enumerate(across)]
+            for pol, (_, _, _, f, _, _) in enumerate(two):
+                f = f * turn[0][:, None] * turn[1]
+                total = 0.0
+                for ia, wa in zip(*near[0], strict=True):
+                    row = 0.0
+                    for ib, wb in zip(*near[1], strict=True):
+                        row = row + wb * f[:, ia, ib]
+                    total = total + wa * row
+                amp[pol][:, here[0], here[1]] = total
+        # the light in and out along the scattering plane and across it
+        into = (cp * amp[0] + sp * amp[1], cp * amp[1] - sp * amp[0])
+        pp, ps = (mu[:, None] * (cp * v[0] + sp * v[1]) - sin * v[2]
+                  for v in into)
+        xp, ss = (cp * v[1] - sp * v[0] for v in into)
+        i_pp, i_ps, i_xp, i_ss = (abs(v) ** 2 for v in (pp, ps, xp, ss))
+        c, x = pp * np.conj(ss), ps * np.conj(xp)
+        elements = ((i_pp + i_ps + i_xp + i_ss) / 2,
+                    (i_pp - i_ss) / 2,         # with F21, equal on average
+                    (i_pp + i_ss - i_ps - i_xp) / 2,
+                    c.real + x.real, -c.imag, c.real - x.real)
+        cabs = self.m2.imag * self.step ** 3 * float(
+            sum(np.sum(self.inside * abs(f[q]) ** 2, dtype=float)
+                for f in fields for q in range(3))) / 2
+        return {"cext": cext, "cabs": cabs, "matrix": 4 * math.pi * np.array(
+            [v.mean(axis=1) for v in elements])}
+
+    def far(self, field, pol=0, finer=2):
+        """C_ext by the optical theorem, C_abs, and C_sca, C_sca g, the
+        backscattered cross section and the light in each of BANDS from the
+        amplitudes in every direction. finer: the grid of directions."""
+        cabs = self.m2.imag * self.step ** 3 * float(
+            sum(np.sum(self.inside * abs(field[q]) ** 2, dtype=float)
+                for q in range(3)))
+        out = np.zeros(3 + len(BANDS) - 1)
+        edges = np.radians(BANDS)
+        cext = 0.0
+        for axis, sign, d, f, w, away in self.amplitudes(field, finer):
+            radial = sum(d[i] * f[i] for i in range(3))
+            light = sum(abs(f[i] - d[i] * radial) ** 2 for i in range(3))
+            if axis == 2 and sign == 1:
+                cext = 4 * math.pi * float(f[pol][0, 0].imag)
+            w = (light * w)[away]
+            mu = d[2][away]
+            out[0] += w.sum()
+            out[1] += (w * mu).sum()
+            level = abs(mu) < 1e-9
+            out[2] += w[(mu < 0) & ~level].sum() + w[level].sum() / 2
+            out[3:] += np.histogram(np.arccos(np.clip(mu, -1, 1)),
+                                    edges, weights=w)[0]
         return {"cext": cext, "cabs": cabs, "moments": out}
+
+
+def _nodes(q, n, step, points=6):
+    """The grid's points around the frequencies q and Lagrange's weights."""
+    at = q * n * step / (2 * math.pi)
+    first = np.floor(at).astype(int) - points // 2 + 1
+    t = at - first
+    w = [math.prod((t - j) / (i - j) for j in range(points) if j != i)
+         for i in range(points)]
+    return [(first + i) % n for i in range(points)], w
 
 
 def one(semi, m, tilt=0.0, pols=(0, 1), residual=RESIDUAL, log=None,
@@ -345,6 +422,35 @@ def random_orientation(eps, x_v, m, ntilt, log=None, **grid):
         if log:
             log(f"tilt {math.degrees(math.acos(ct)):.1f} {r['cext']:.6g} "
                 f"back {r['moments'][2] / r['moments'][0]:.4e}")
+    return total
+
+
+def matrix_one(semi, m, mu, tilt=0.0, residual=RESIDUAL, log=None, **grid):
+    """Particle.matrix for one orientation, with both polarisations."""
+    particle = Particle(semi, m, tilt, **grid)
+    fields, products = [], 0
+    for pol in (0, 1):
+        field, count, _ = particle.solve(pol, residual, log=log)
+        fields.append(field)
+        products += count
+    r = particle.matrix(fields, mu)
+    particle.pool.shutdown()
+    return {**r, "products": products}
+
+
+def random_matrix(eps, x_v, m, mu, ntilt, log=None, **grid):
+    """The average over orientations of matrix_one."""
+    x, w = tmatrix.gauss_legendre(ntilt)
+    semi = pgoh.spheroid_semi(eps, x_v)
+    total = {"cext": 0.0, "cabs": 0.0, "matrix": 0.0, "products": 0}
+    for ct, wk in zip((np.asarray(x) + 1) / 2, np.asarray(w) / 2,
+                      strict=True):
+        r = matrix_one(semi, m, mu, math.acos(ct), **grid)
+        for key in ("cext", "cabs", "matrix"):
+            total[key] = total[key] + wk * r[key]
+        total["products"] += r["products"]
+        if log:
+            log(f"tilt {math.degrees(math.acos(ct)):.1f} {r['cext']:.6g}")
     return total
 
 

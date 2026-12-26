@@ -3,6 +3,7 @@ section 210, with the settings of section 211.
 
     python tools/table_grid.py run-tmatrix|run-wave|run-mie STORE [WORKERS]
     python tools/table_grid.py compare STORE
+    python tools/table_grid.py matrix           # step 2
 
 The runs keep one file a particle in STORE and go on from what is there; run
 them with OPENBLAS_NUM_THREADS=1. compare writes
@@ -62,13 +63,68 @@ def angles(n=200):
 MU, W = angles()
 
 
-def _tmatrix_one(eps, n, k, i):
-    from jerlov import _tmatrix, spheroid
-    cext, csca, d, nt = spheroid._particle(eps, size("tmatrix", i),
-                                           complex(n, k))
-    f = _tmatrix.scattering_matrix_elements(
-        _tmatrix.expansion(d, csca, nt), np.degrees(np.arccos(MU)))
-    return np.concatenate([[cext], *(csca * f[e] for e in ELEMENTS)])
+def _tmatrix_many(keys):
+    """The particles of one size at once: jerlov._tmatrix's T matrices, and
+    its orientation_d and expansion with the Clebsch-Gordan coefficients,
+    which are most of the time and the same for all, computed once."""
+    from jerlov import _tmatrix as t
+    from jerlov import spheroid
+    found = []
+    for eps, n, k, i in keys:
+        x, m = size("tmatrix", i), complex(n, k)
+        nmax, _, ng = t.converge(eps, x, m, ddelt=spheroid._DDELT,
+                                 equal="volume")
+        blocks = t.t_matrix_stable(eps, x, m, nmax, ng, "volume")
+        found.append((nmax, *t.cross_sections(blocks), t._tj(blocks, nmax)))
+    nt = max(f[0] for f in found)
+    nn, ms = np.arange(nt + 1), np.arange(-nt, nt + 1)
+    sums = np.zeros((len(keys), 2, 2 * nt + 1, nt + 1, nt + 1), complex)
+    for j, f in enumerate(found):
+        for q in range(2):
+            sums[j, q] = t.pad_d({"x": f[3][q]}, f[0], nt)["x"]
+    b = np.zeros((len(keys), 2, 2 * nt + 1, nt + 1, 2 * nt + 1), complex)
+    phase = 1j ** (nn[None, :] - nn[:, None]) / np.sqrt(2 * nn + 1)
+    for n1 in range(2 * nt + 1):
+        ca = t.cg_vec(nn[:, None], ms[None, :], n1, ms[None, :], nt + 1)
+        cb = t.cg_vec(nn[None, :], ms[:, None], n1, 1, nt + 1)
+        a = phase * np.einsum("amb,jqmab->jqab", ca, sums)
+        b[..., n1] = np.einsum("mab,jqab->jqma", cb, a)
+    del sums
+    w = 2 * np.arange(2 * nt + 1) + 1.0
+    turned = np.zeros_like(b)                  # B at 2 - m
+    turned[:, :, 2:] = b[:, :, :1:-1]
+
+    def pair(u, v):                            # one particle, [m, n, n']
+        return (u * w) @ np.conj(np.swapaxes(v, -1, -2))
+
+    d = [(pair(p[0], p[0]), pair(p[1], p[1]), pair(p[0], q[0]),
+          pair(p[1], q[1]), pair(p[1], q[0]))
+         for p, q in zip(b, turned, strict=True)]
+    del b, turned
+    g = np.zeros((len(keys), 5, 2 * nt + 1), complex)
+    for s in range(2 * nt + 1):
+        h = (2 * s + 1) * math.pi * np.sqrt((2 * nn[:, None] + 1)
+                                            / (2 * nn[None, :] + 1.0))
+        h[0, :] = h[:, 0] = 0
+        odd = np.where((nn[:, None] + nn[None, :] + s) % 2 == 0, 1.0, -1.0)
+        c1, c1b = t.cg_vec(nn, 1, s, 1, nt + 1), t.cg_vec(nn, -1, s, 1, nt + 1)
+        ca, cb = (np.swapaxes(t.cg_vec(nn[:, None], sign * ms[None, :], s, mp,
+                                       nt + 1), 0, 1)
+                  for sign, mp in ((1, ms[None, :]), (-1, 2 - ms[None, :])))
+        left = (h * c1, h * odd * c1, h * c1b, h * odd * c1b, -h * c1)
+        for j, dj in enumerate(d):
+            for q, (hq, cg) in enumerate(zip(left, (ca, ca, cb, cb, cb),
+                                             strict=True)):
+                g[j, q, s] = np.sum(hq * np.einsum("mni,mni->ni", cg, dj[q]))
+    for (_, cext, csca, _), v in zip(found, g, strict=True):
+        g00, g0m0, g22, g2m2, g02 = v / csca
+        f = t.scattering_matrix_elements(
+            {"alpha1": (g00 + g0m0).real, "alpha2": (g22 + g2m2).real,
+             "alpha3": (g22 - g2m2).real, "alpha4": (g00 - g0m0).real,
+             "beta1": 2 * g02.real, "beta2": 2 * g02.imag},
+            np.degrees(np.arccos(MU)))
+        f["f34"] = -f["f34"]                # the package's sign, section 185
+        yield np.concatenate([[cext], *(csca * f[e] for e in ELEMENTS)])
 
 
 def _wave_one(eps, n, k, i):
@@ -101,14 +157,18 @@ def _name(eps, n, k, i):
 
 
 def _job(job):
-    kind, store, key = job
-    path = pathlib.Path(store) / kind / _name(*key)
-    if not path.exists():
-        value = globals()[f"_{kind}_one"](*key)
-        part = path.with_suffix(".part.npy")
+    kind, store, keys = job
+    where = pathlib.Path(store) / kind
+    keys = [k for k in keys if not (where / _name(*k)).exists()]
+    if kind == "tmatrix":
+        values = _tmatrix_many(keys) if keys else ()
+    else:
+        values = (globals()[f"_{kind}_one"](*k) for k in keys)
+    for key, value in zip(keys, values, strict=True):
+        part = where / ("part_" + _name(*key))
         np.save(part, value)
-        part.replace(path)
-    return key
+        part.replace(where / _name(*key))
+    return len(job[2])
 
 
 def cases(kind):
@@ -141,12 +201,16 @@ def cases(kind):
 
 def run(kind, store, workers=4, log=print):
     (pathlib.Path(store) / kind).mkdir(parents=True, exist_ok=True)
-    todo = sorted(cases(kind), key=lambda key: key[3])     # the large first
+    batch = {"tmatrix": 8, "wave": 1, "mie": 50}[kind]
+    keys = sorted(cases(kind), key=lambda key: key[3])     # the large first
+    todo = [[*b][k:k + batch] for _, group in itertools.groupby(
+        keys, lambda key: key[3]) for b in [list(group)]
+        for k in range(0, len(b), batch)]
+    done = 0
     with cf.ProcessPoolExecutor(workers) as pool:
-        for j, key in enumerate(pool.map(
-                _job, [(kind, str(store), key) for key in todo]), 1):
-            if j % 50 == 0 or j == len(todo):
-                log(f"{kind} {j}/{len(todo)} {key}", flush=True)
+        for n in pool.map(_job, [(kind, str(store), b) for b in todo]):
+            done += n
+            log(f"{kind} {done}/{len(keys)}", flush=True)
 
 
 # -- interpolation ------------------------------------------------------------
@@ -341,6 +405,45 @@ def compare(store, out=DATA):
     return sizes + rows
 
 
+def matrix_row(eps, n, k, x_v=30.0, tilts=TILTS):
+    """Step 2: the volume integral equation's matrix by angle against the
+    package's T matrix, at one size; the whole limits, twice LIMITS but for
+    the ratios."""
+    import time
+
+    import volume_wave
+    want = next(_tmatrix_many([(eps, n, k, 64 * math.log(40 / x_v))]))
+    t0 = time.time()
+    r = volume_wave.random_matrix(eps, x_v, complex(n, k), MU, tilts)
+    got = np.concatenate([[r["cext"]], r["matrix"].ravel()])
+    err = errors(got, want)
+    csca = float(W @ r["matrix"][0]) / 2
+    row = {"x_v": f"{x_v:g}", "a_over_b": f"{eps:g}", "m": _index(n, k),
+           "tilts": tilts, "pass": "yes" if all(
+               abs(v) <= (1 if key == "ratio" else 2) * LIMITS[key]
+               for key, v in err.items()) else "no",
+           **{key: f"{v:.2e}" for key, v in err.items()}}
+    a, b = integrals(got), integrals(want)
+    off = abs(a["ratio"] - b["ratio"]) * b["shown"]
+    for j, e in enumerate(ELEMENTS[1:]):
+        row[e] = f"{off[j].max():.2e}"
+    row["ratio_at_deg"] = f"{math.degrees(math.acos(MU[off.max(0).argmax()])):.1f}"
+    row["csca_two_ways"] = f"{csca / (r['cext'] - r['cabs']) - 1:.2e}"
+    row["products"], row["seconds"] = r["products"], f"{time.time() - t0:.0f}"
+    return row
+
+
+def matrix_rows(out=DATA, log=print):
+    import pgoh
+    rows = []
+    for k in (0.0, 0.005):
+        for eps in SIZE_SHAPES:
+            rows.append(matrix_row(eps, 1.05, k))
+            log(rows[-1], flush=True)
+            pgoh._write(out / "table_matrix.csv", rows)
+    return rows
+
+
 def summary(rows):
     """The worst of each way: the cases that pass and the largest errors."""
     found = {}
@@ -360,6 +463,9 @@ def read(path):
 
 if __name__ == "__main__":
     import sys
+    if sys.argv[1:] == ["matrix"]:
+        matrix_rows()
+        raise SystemExit
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
     what, where = sys.argv[1:3]
