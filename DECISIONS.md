@@ -15896,3 +15896,18 @@ Against making it, beside section 210's reasons: only a/b 0.5, 2 and 3 would be
 accepted beyond x_v = 40; an entry of the matrix beyond 40 has not been shown to
 interpolate; and the 126 hours need a machine that stays up for over five
 days.
+
+## 217. The table is not made (step 4 of section 210): the decision
+
+The user decided on 2026-12-26, with section 216's three choices before them,
+that the table is not made. Section 199 stands: the package's spheroids end
+where they did, larger soft particles stay in the tools, and steps 5 and 6 of
+section 210 are not done. The reasons are section 216's: with the
+polarisation it does not fit the week, only three shapes would be accepted,
+and what it adds is mostly light scattered forward.
+
+Kept for whoever looks again: the grid (section 214), the time
+(section 215), `tools/table_grid.py` and the averaged matrix in
+`tools/volume_wave.py`. Open are the ratios over a law of sizes with 24
+tilts, and the matrix's interpolation between x_v 40 and 100. Nothing in the
+package changes.
