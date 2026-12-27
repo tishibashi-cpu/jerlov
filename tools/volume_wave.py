@@ -644,7 +644,7 @@ def main(argv):
     python tools/volume_wave.py hard near X M [WIDTH]
     python tools/volume_wave.py hard soft A_OVER_B X_V TILTS
     python tools/volume_wave.py mineral sphere X M STEP
-    python tools/volume_wave.py mineral reference A_OVER_B X_V
+    python tools/volume_wave.py mineral reference A_OVER_B X_V [NMAX POINTS]
     python tools/volume_wave.py mineral spheroid A_OVER_B X_V TILTS STEP"""
     import csv
     if argv[:1] == ["steps"]:
@@ -719,7 +719,8 @@ def main(argv):
                     step=float(argv[4])))
     elif argv[:2] == ["mineral", "reference"]:
         _add(DATA / "mineral_tmatrix.csv",
-             _timed(hard_reference, float(argv[2]), float(argv[3]), MINERAL))
+             _timed(hard_reference, float(argv[2]), float(argv[3]), MINERAL,
+                    *(int(v) for v in argv[4:])))
     elif argv[:2] == ["mineral", "spheroid"]:
         eps, x_v = float(argv[2]), float(argv[3])
         with open(DATA / "mineral_tmatrix.csv") as fh:

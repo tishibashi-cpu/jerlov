@@ -15949,3 +15949,12 @@ to 180 degrees 10.
 
 The products and the time are reported. A limit missed is recorded and not
 moved. Tools and data only; nothing in the package changes.
+
+**Changed while the checks ran** (checks 1 and 3 and x_v = 20 of check 4 were
+seen, x_v = 30 was not). The package's T matrix does not converge at x_v = 30
+for this index at any of the three shapes, so the reference there is the
+tool's in double-double, at n_max 80, 70 and 80 for a/b 0.5, 2 and 3; twelve
+orders more change its C_ext and C_sca by less than 2e-7. The sphere of 1.53 +
+0.001i at x = 40, reported only, did not converge in 600 products at the step
+of 0.9375 (a residual of 1.4e-3); since the products fell with a finer step in
+check 1, 0.75 is tried as well.
