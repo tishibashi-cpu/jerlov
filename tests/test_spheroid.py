@@ -337,3 +337,29 @@ def test_the_sizes_said_to_converge():
         assert (f"   * - up to {top:g}\n     - {x:g}\n"
                 f"     - {radius:.2f} micrometres\n") in page
         assert f"{x:g}" in doc and f"{top:g}" in doc
+
+
+@source_tree
+def test_the_particles_near_the_edge():
+    s = " ".join((ROOT / "DECISIONS.md").read_text().split("## 221. ")[1]
+                 .split("\n## ")[0].split())
+    reach = _rows("reach.csv")
+    assert (f"Of {len(reach)} particles "
+            f"{sum(r['nmax'] == '' for r in reach)} do not") in s
+    rows = _rows("reach_edge.csv")
+
+    def worst(key):
+        return max(abs(float(r[key])) for r in rows)
+    keys = ("rel_cext", "rel_csca", "coef_abs")
+    good = sum(all(abs(float(r[k])) <= 1e-6 for k in keys) for r in rows)
+    assert f"Only {good} of the {len(rows)} particles" in s
+    assert f"{_e(worst('rel_cext'))} in C_ext" in s
+    assert f"{_e(worst('rel_csca'))} in C_sca" in s
+    assert f"{_e(worst('coef_abs'))} in a coefficient" in s
+    assert f"within {100 * worst('rel_f11'):.3f} percent" in s
+    assert f"within {100 * worst('rel_back'):.4f}" in s
+    # the figures of the documentation
+    assert worst("rel_cext") < 4e-6 and worst("rel_f11") < 6e-4
+    beyond = next(r for r in rows if (r["eps"], r["n"], r["k"], r["x"])
+                  == ("2", "1.53", "0", "30"))
+    assert f"({_e(float(beyond['coef_abs']))} in a coefficient)" in s

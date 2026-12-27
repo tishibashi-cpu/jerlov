@@ -16042,3 +16042,51 @@ The light near 180 degrees is high nearly everywhere, by up to 7.4 percent of
 the 10 allowed, and does not shrink as x grows; sizes beyond 100 have not been
 tried. For minerals in sea water, 1.15 to 1.2 relative to the water, section
 201 and the step of 1.25 stand.
+
+## 221. What the package says about the size of hard spheroids: the results
+
+The numbers are in `examples/data/spheroid/reach*.csv`, made by
+`tools/spheroid_package.py` and tested by `tests/test_spheroid.py`. No value
+the package returns has changed.
+
+1. **Where the package converges** (`reach.csv`). Of 1134 particles 44 do not:
+   all have a real index of 1.3 or more and a/b 0.5, 2 or 3. Up to 1.2, and at
+   a/b 0.67, 1 and 1.5 for every index, all converge up to 30. The sizes at
+   which every shape still converged:
+
+   | real index up to | size parameter | radius at 550 nm in water |
+   |---|---|---|
+   | 1.2 | 30 | 1.96 um |
+   | 1.3 | 27.5 | 1.80 um |
+   | 1.4 | 22.5 | 1.47 um |
+   | 1.53 | 20 | 1.31 um |
+
+   Between two indices of the map the size of the higher one is given. The
+   edge is not always sharp: at 1.53 without absorption a/b 2 fails at 27.5 and
+   converges at 30.
+2. **Near the edge the results are right, but not to 1e-6: the check is
+   missed** (`reach_edge.csv`). Only 3 of the 25 particles have C_ext, C_sca
+   and every expansion coefficient within 1e-6. The worst are 3.9e-6 in
+   C_ext, 3.3e-6 in C_sca and 1.4e-4 in a coefficient. The limit is not moved.
+   What it means for a user was measured besides, after the first coefficients
+   were seen: F11 at every half degree is within 0.052 percent, and the
+   backscattered fraction within 0.0044. The documentation, which gave 1e-6 as
+   the reason for the limit of soft particles, now gives figures for hard ones
+   too. The
+   particle that converges beyond a failure is among them (1.8e-5 in a
+   coefficient).
+3. **Off the grid** (`reach_random.csv`): all 200 particles drawn below the
+   sizes of the table converge, so none of them is lowered.
+
+**What changed in the package**, as section 219 set it: the descriptions of
+`size_parameter_max`, `spheroid_junge` and `spheroid_lognormal`; the page on
+light at depth; the message of the `RuntimeError`, which names the shape,
+index, size and radius; and the order, the largest size first, so that a law
+that cannot be finished stops at its first particle. One wording was added:
+the refusal beyond the limit said that spheroids "were checked to 30", which
+was not so for every index, and now says "are accepted up to 30". Every call
+that worked works, with the same values.
+
+Section 188's sentence that the package accepts only the range of section
+173's checks is corrected by this. **Not done:** making those particles
+converge, which takes more than double precision in the package (section 192).

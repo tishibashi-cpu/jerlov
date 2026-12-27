@@ -165,7 +165,9 @@ def size_parameter_max(refractive_index) -> float:
     to 1.3, 22.5 up to 1.4 and 20 up to 1.53. Beyond those sizes the shapes
     near a / b 0.5, 2 and 3 can fail, and the call then raises a
     ``RuntimeError`` that names the particle; a / b from 0.67 to 1.5
-    converged up to 30 at every index checked (section 221)."""
+    converged up to 30 at every index checked. Near those sizes the cross
+    sections hold to 4e-6 and the phase function to 0.06 percent, not to the
+    1e-6 of soft particles (section 221)."""
     m = _relative_index(refractive_index)
     _index_in_range(m)
     if (m.real <= SOFT_INDEX_MAX[0] * (1 + 1e-12)
