@@ -16161,3 +16161,67 @@ Problems 1, 2 and 6 have 42 entries and problem 3 has nine. If 1 or 5 fails the 
 recorded as they fall. **After that**, in a section of its own: the first use, the
 question of section 135, which angles of the phase function set the rrs over a
 black bottom.
+
+## 223. A solver without noise that also gives the sensitivities, in tools: the results
+
+`tools/adjoint.py`; the numbers are in `examples/data/adjoint/*.csv`, made by
+`python tools/adjoint.py checks examples/data/adjoint` in under a minute, and
+tested by `tests/test_adjoint_tool.py`. **Every check of section 222 is met.**
+
+**Changed after the first run.** With the truncated series alone, Lu with Table
+2's peaked function stood 5.0 and 5.2 of the Monte Carlo's standard errors off
+at 24 directions a range, slowly shrinking with more. The beam scattered once
+straight up is now taken from the function itself at that one angle. The
+gradient by that value stands apart from K(psi) for the same reason: it belongs
+to a single angle, where the exact K has a spike.
+
+1. **Closed forms: met.** The decay and Eu / Ed of isotropic scattering within
+   4.8e-8, the radiance against Chandrasekhar's H functions within 2.3e-8,
+   Beer's law and Gershun's law within 1e-12.
+2. **Mobley et al. (1993): met, 51 of the 51 entries.** Ed is 0.996 to 1.068
+   of Table 5's mean, Eou 0.899 to 1.060 and Lu 0.927 to 1.278, the widest
+   where the 1993 codes themselves spread most.
+3. **The package's Monte Carlo: met, 50 of the 51 entries** within three
+   standard errors. The one is Eou at an optical depth of 10 in problem 2 with
+   an albedo of 0.2, 3.4 of them, where few photons return.
+4. **Directions: 16 a range**, 32 up and 32 down. Doubling them moves Ed, Eu
+   and Eo by at most 0.045 percent and Lu by 0.17; 8 miss with Lu at 1.5.
+5. **The adjoint: met**, 57 derivatives against differences, the worst 1.6e-6
+   apart, where the derivative itself is 1.6e-7 and the differences lose
+   digits.
+6. **K(0) = 0: met**, within 1e-15 of the largest. It holds by construction.
+7. **Time.** One layer takes 2 ms, and all the derivatives of one result
+   another 0.4 ms.
+
+What it does not do is what section 222 left out: directions other than the
+mean over azimuth, waves, polarisation, sky light, Raman scattering. Water with
+no absorption at all is refused, since two of the rates are then zero.
+
+## 224. Which angles of the phase function set the rrs over a black bottom: the plan
+
+The first use of section 223's tool. Question 5 of OPEN_QUESTIONS.md found that
+bb/b does not fix the rrs of shallow water over a black bottom. Section 135
+asked whether the backward half of the phase function does, by pairs of Monte
+Carlo runs: it had the larger effect in 49 of 72 pairs where 54 were asked, and
+the rest were put down to noise. Without noise that can be settled.
+
+`tools/adjoint_phase.py`, with the waters of `tools/shallow_rrs_mc.py`: the same
+24 cells, three stations, their Fournier-Forands and the halves exchanged.
+
+1. **The tool against the stored runs**: the 270 of `monte_carlo.csv`, the 48
+   other stations of `black_bottom.csv`, the 72 of `fournier_forand.csv` and
+   the 144 of `halves.csv`, with the runs' cut below 1 degree. At least 95
+   percent within three standard errors.
+2. **Section 135's measure 1 again**, without noise: the backward effect the
+   larger in at least 54 of the 72 pairs. And its measure 2: a correlation of
+   at least 0.9 in the 8 cells.
+3. **By angle.** The change of rrs for a change of the logarithm of the
+   particles' function, by angle, from one adjoint: its parts from below 10
+   degrees, 10 to 90, 90 to 180, and the one angle of single scattering.
+   Reported, with b following the function (a held).
+4. **What the kernel is good for**: the difference of rrs between a station and
+   its Fournier-Forand, from the kernel at the mean of the two, against the
+   difference solved: within 5 percent of it or 1 percent of the rrs in every
+   one of the 72 pairs.
+5. **The cut**: what leaving out scattering below 1 degree does to the rrs,
+   reported.
