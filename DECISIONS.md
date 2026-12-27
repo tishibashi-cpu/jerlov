@@ -16090,3 +16090,74 @@ that worked works, with the same values.
 Section 188's sentence that the package accepts only the range of section
 173's checks is corrected by this. **Not done:** making those particles
 converge, which takes more than double precision in the package (section 192).
+
+## 222. A solver without noise that also gives the sensitivities, in tools: the plan
+
+Asked on 2026-12-27 for the next work, the user chose the trial of the
+discrete ordinates with an adjoint, planned since section 138. A draft of that
+time is lost; this is written anew. The scope of the package (section 138) does
+not change: this is a tool, and whether any of it enters the package is a
+later question.
+
+**What it is for.** The Monte Carlo has noise, which hides small effects: how
+the reflectance answers to a, to b, to the bottom or to the scattering at one
+angle has been found by running pairs of cases (sections 114, 134 and 135). An
+adjoint solution gives the derivative of one result by every input at once, for
+about the cost of one more solution.
+
+**The equation.** The scalar equation in plane layers, each homogeneous, under
+a flat surface, over a Lambertian bottom or without one, lit by the sun. Ed,
+Eu, Eo and the radiance looking straight down need only the mean over azimuth,
+so only that is solved. Not in it: other directions, waves, polarisation,
+an atmosphere, Raman scattering.
+
+**The method**, `tools/adjoint.py`, derived here:
+
+- Gauss-Legendre directions in each of the two ranges of the cosine that total
+  reflection separates, upward and downward. The sun's direct beam and the
+  direction straight up are two more directions, which the others do not
+  receive from as part of the quadrature: the beam feeds them, straight up only
+  receives. So there is no source term, and a layer obeys dI/dz = M I.
+- The phase function enters by its Legendre moments, truncated at the order the
+  directions can carry, the rest of the forward peak taken as going straight on
+  (the delta-M idea of Wiscombe 1977, cited from memory of the literature and
+  not read here).
+- Each layer is solved exactly in depth by the eigenvectors of M, the unknowns
+  scaled so that no exponential grows; the layers by block elimination.
+- The adjoint: the transposed system, solved once for a result J, and the
+  integral over depth of adjoint times light, which is a sum of exponentials.
+  It gives dJ by a and by every Legendre moment of the volume scattering
+  function in each layer, hence by b, and as a function K(psi) of the angle:
+  dJ is the integral of K times the change of the function over solid angle,
+  the extinction it brings included.
+
+**The checks, set now.**
+
+1. Closed forms. For isotropic scattering, albedo 0.5, 0.72 and 0.9: the
+   slowest decay and Eu / Ed deep down against the exact ones (section 40)
+   within 1e-6, and without a surface (index 1) the radiance straight up at the
+   top against Chandrasekhar's H functions within 1e-5, for the sun at 0, 30
+   and 60 degrees. Without scattering Beer's law within 1e-10. Gershun's law,
+   the loss of net irradiance against a times the integral of Eo, within 1e-9.
+2. Mobley et al. (1993), problems 1, 2, 3 and 6 by the measure of sections 140
+   and 164 with no standard error: |x - mean| <= 2 s + 0.005 mean, in at least
+   90 percent of the 51 entries. Problem 3's profile in layers of 0.5 m, the
+   water below 60 m as C0's.
+3. The package's Monte Carlo on the same problems, stored in
+   `runs_all_facets.csv` and `stratified.csv`: within three of its standard
+   errors in at least 95 percent of the entries.
+4. The number of directions: the default is the smallest of 8, 16, 24, 32 and
+   48 a range at which doubling moves Ed, Eu and Eo by less than 0.1 percent
+   and Lu by less than 0.5 in problems 1 and 2.
+5. The adjoint against central differences, in three layers over a bottom,
+   for rrs, Kd between two depths and Eu / Ed: by a and b of each layer, the
+   bottom's albedo, and a bump of the volume scattering function at 10, 60, 90
+   and 140 degrees, within 1e-5 relative.
+6. K(0) = 0: light scattered by no angle changes nothing. Within 1e-9 of the
+   largest |K|.
+7. The time of one solution and of the adjoint is reported.
+
+Problems 1, 2 and 6 have 42 entries and problem 3 has nine. If 1 or 5 fails the tool is wrong and is mended; 2, 3 and 4 are
+recorded as they fall. **After that**, in a section of its own: the first use, the
+question of section 135, which angles of the phase function set the rrs over a
+black bottom.
