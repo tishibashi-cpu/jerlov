@@ -507,12 +507,12 @@ def sphere_row(x, m, **grid):
     return _row(head, r, *lorenz_mie(x, m))
 
 
-def spheroid_row(eps, x_v, m, ntilt, exact):
+def spheroid_row(eps, x_v, m, ntilt, exact, **grid):
     """Check 3: random orientation against the T matrix."""
-    r = random_orientation(eps, x_v, m, ntilt, log=print)
+    r = random_orientation(eps, x_v, m, ntilt, log=print, **grid)
     c = exact["csca"]
     head = {"x_v": f"{x_v:g}", "a_over_b": f"{eps:g}",
-            "m": pgoh._index_text(m), "tilts": ntilt}
+            "m": pgoh._index_text(m), "tilts": ntilt, **grid}
     return _row(head, r, np.array([exact["cext"], c, c, c * exact["g"],
                                    c * exact["back"]]),
                 c * np.array(exact["bands"]))
@@ -533,6 +533,7 @@ def adda_row(row):
 
 
 HARD = 1.2 + 0.005j
+MINERAL = 1.53 + 0.008j            # in air, section 218
 
 
 def hard_reference(eps, x_v, m, nmax=0, ng=0):
@@ -642,7 +643,9 @@ def main(argv):
     python tools/volume_wave.py hard look X M step|residual
     python tools/volume_wave.py hard near X M [WIDTH]
     python tools/volume_wave.py hard soft A_OVER_B X_V TILTS
-    python tools/volume_wave.py mineral sphere X M STEP"""
+    python tools/volume_wave.py mineral sphere X M STEP
+    python tools/volume_wave.py mineral reference A_OVER_B X_V
+    python tools/volume_wave.py mineral spheroid A_OVER_B X_V TILTS STEP"""
     import csv
     if argv[:1] == ["steps"]:
         for change in CHANGES:
@@ -714,6 +717,19 @@ def main(argv):
         _add(DATA / "mineral_spheres.csv",
              _timed(sphere_row, float(argv[2]), complex(argv[3]),
                     step=float(argv[4])))
+    elif argv[:2] == ["mineral", "reference"]:
+        _add(DATA / "mineral_tmatrix.csv",
+             _timed(hard_reference, float(argv[2]), float(argv[3]), MINERAL))
+    elif argv[:2] == ["mineral", "spheroid"]:
+        eps, x_v = float(argv[2]), float(argv[3])
+        with open(DATA / "mineral_tmatrix.csv") as fh:
+            exact = next(forward_wave.read_reference(r)
+                         for r in csv.DictReader(fh)
+                         if (float(r["a_over_b"]), float(r["x_v"]))
+                         == (eps, x_v))
+        _add(DATA / "mineral_spheroids.csv",
+             _timed(spheroid_row, eps, x_v, MINERAL, int(argv[4]), exact,
+                    step=float(argv[5])))
     else:
         raise SystemExit(main.__doc__)
 
