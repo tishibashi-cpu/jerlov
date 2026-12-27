@@ -398,7 +398,8 @@ def kernel(gradient, layer, angles_deg):
     """K(psi) of a layer: the change of J is the integral of K times the
     change of the volume scattering function over solid angle."""
     b = gradient["moments"][layer]
-    return b @ legendre(b.size - 1, np.cos(np.radians(angles_deg)))
+    return np.tensordot(b, legendre(b.size - 1,
+                                    np.cos(np.radians(angles_deg))), axes=1)
 
 
 # -- the checks of section 222 ---------------------------------------------------

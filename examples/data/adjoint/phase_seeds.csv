@@ -1,0 +1,5 @@
+a,bp,depth_m,sun_deg,station,forward,backward,rrs,monte_carlo,standard_error,one_run_scatter
+0.05,0.197398,1.0,0.0,HAOCE 11,ff,ff,6.221311e-04,6.438909e-04,2.04e-05,8.16e-05
+0.2,0.6,1.0,30.0,NUC 2240,ff,ff,1.698401e-03,1.698289e-03,2.33e-05,9.31e-05
+0.2,0.789592,1.0,30.0,HAOCE 11,station,ff,1.668054e-03,1.650887e-03,2.26e-05,9.04e-05
+0.2,0.06,1.0,0.0,NUC 2240,station,station,3.374809e-04,3.375108e-04,8.25e-07,3.30e-06

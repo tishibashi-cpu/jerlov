@@ -16225,3 +16225,54 @@ the rest were put down to noise. Without noise that can be settled.
    one of the 72 pairs.
 5. **The cut**: what leaving out scattering below 1 degree does to the rrs,
    reported.
+
+## 225. Which angles of the phase function set the rrs over a black bottom: the results
+
+`tools/adjoint_phase.py`, about six seconds; the numbers are in
+`examples/data/adjoint/phase_*.csv` and tested by `tests/test_adjoint_tool.py`.
+
+1. **Against the stored runs: met, 515 of 534** within three standard errors
+   (96.4 percent, 95 asked). Three of the misses are far, 7.2, 8.0 and 10.2.
+   **Where they part, the Monte Carlo's standard error is too small**, checked
+   after they were seen: four of those runs made again with sixteen other seeds
+   (`phase_seeds.csv`) average within 1.1 standard errors of the tool. In the
+   furthest the runs scatter by 8.2e-5 where the stored run gave 2.42e-6 as its
+   error. In water that scatters little, a few photons that turn nearly
+   straight up carry much of the estimate; a run that has none is low and does
+   not show it. The errors stored in `examples/data/shallow_rrs_mc` are to be
+   read so for thin water. Nothing there is changed.
+   Question 5's misses stand: with the tool in place of the Monte Carlo the
+   model is within 10 percent in 239 of the 270 runs, not 236, and high by more
+   in 11 black-bottom cells, not 13.
+2. **Section 135's measures, without noise: both met.** The backward half has
+   the larger effect in 55 of the 72 pairs, where 54 were asked and the Monte
+   Carlo gave 49: by a hair. For AUTEC 8 and HAOCE 11 it is 42 of 48. For
+   NUC 2240 it is 13 of 24, and that is not noise as section 135 supposed: its
+   two halves differ from its Fournier-Forand's equally little, by 0.013 and
+   0.014 in the median. The correlation with the ratio at the angle of single
+   scattering is 0.988 in the 8 cells.
+3. **By angle.** The change of ln rrs for a change of the logarithm of the
+   particles' function, the median over 36 pairs each:
+
+   | bp/a | below 10 | 10 to 90 | 90 to 180 | the angle of single scattering |
+   |---|---|---|---|---|
+   | 3 | 0.000 | 0.030 | 0.227 | 0.579 |
+   | 30 | 0.007 | 0.281 | 0.551 | 0.140 |
+
+   Where scattering is low the one angle from the sun to straight up carries
+   more than the rest together in the median; where it is high the whole backward half
+   does, and the forward half beyond 10 degrees a good part. The 90 to 180
+   column leaves the one angle out. Scattering by less than 10 degrees moves
+   the rrs by 0.021 at most.
+4. **The kernel as a predictor: met in all 72.** From one solution at the mean
+   of two phase functions it gives the difference of their rrs within 0.12
+   percent of the rrs, and within 4.1 percent of the difference itself.
+5. **The cut** at 1 degree changes the rrs by 0.017 percent at most.
+
+So bb/b does not order the rrs because bb weighs all backward angles alike,
+while the light that is seen weighs them by K. What does order it is the sum
+of K times the function, which one adjoint gives. It depends on the sun, the
+depth and the water, so it is not one number of the water.
+
+**What next** is the user's to say: directions other than straight up, a sky
+and waves in the solver, or whether something of it belongs in the package.
