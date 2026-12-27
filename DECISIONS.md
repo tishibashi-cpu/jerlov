@@ -16320,3 +16320,44 @@ radiance from every direction the solver has.
 **Then, reported:** what the sky does to rrs over the black bottom in section
 225's 24 cells, and to Kd and rrs of deep water with the sun at 30 and 60
 degrees, for shares of 0, 0.3 and 1.
+
+## 227. Sky light in the solver with an adjoint: the results
+
+`tools/adjoint.py` takes `sky_share` and the shape of the sky's radiance; the
+checks are `tools/adjoint_sky.py`, about four minutes, nearly all of it Monte
+Carlo; the numbers are in `examples/data/adjoint/sky_*.csv` and tested by
+`tests/test_adjoint_tool.py`. **Every check of section 226 is met but the fifth,
+which asked for more directions.**
+
+**What was changed for check 5.** With a sky, Lu in Table 2's water of albedo
+0.2 moves on doubling the directions by 1.13 percent at 16, 0.69 at 24 and
+0.10 at 32, where 0.5 is allowed; Ed, Eu and Eo pass at 8. The cause is that of
+section 223: light scattered once straight up by the truncated series, here
+from every direction of the sky. The plan spoke of changing how the sky enters.
+Taking the function itself for each of those directions would do it, but would
+make K(psi) a row of spikes that no longer reads as a function of the angle. So
+the directions are 32 a range with a sky, and stay 16 with the sun alone. The
+files of sections 223 and 225 are as they were.
+
+1. **Without scattering: met**, within 1.5e-5.
+2. **As many suns: met**, Ed, Eu and Eo within 1.8e-5 and Lu within 6.7e-5.
+3. **The stored runs with 30 percent sky: met**, 23 of 24 within three standard
+   errors, the largest 3.3.
+4. **The package's Monte Carlo under an overcast: met**, 35 of 36, the largest 3.3
+   (Eo, where the two are 0.07 percent apart).
+5. **Directions: 32**, as above.
+6. **The derivatives: met**, within 7e-9.
+
+**What the sky does.** The rrs over the black bottom against the sun alone, the
+range over the 8 cells of each sun, by the share of the light above the surface
+that comes from a uniform sky:
+
+| share | sun at 0 | at 30 | at 60 |
+|---|---|---|---|
+| 0.3 | 1.007 to 1.047 | 1.007 to 1.028 | 0.976 to 0.992 |
+| 1 | 1.025 to 1.159 | 1.024 to 1.095 | 0.919 to 0.975 |
+
+In deep water with NUC 2240's particles an overcast makes Kd 1.035 to 1.098
+and rrs 1.009 to 1.021 of what the sun at 30 degrees gives, and 0.896 to 0.959
+and 0.977 to 0.992 at 60. Kd is taken over the first 1 / a metres.
+So an overcast acts on the Kd like a sun between the two.

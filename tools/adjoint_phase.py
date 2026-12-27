@@ -33,7 +33,7 @@ RUNS = HERE.parent / "examples" / "data" / "shallow_rrs_mc"
 STATIONS = (mc.STATION, *mc.OTHER_STATIONS)
 #: The parts of the angle, degrees.
 PARTS = ((0.0, 10.0), (10.0, 90.0), (90.0, 180.0))
-ORDER = 2 * adjoint.STREAMS
+ORDER = 2 * adjoint.SKY_STREAMS
 
 
 @functools.lru_cache(maxsize=None)

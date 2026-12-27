@@ -1,5 +1,6 @@
 """The solver with an adjoint, tools/adjoint.py, and its first use,
-tools/adjoint_phase.py: DECISIONS.md sections 222 to 225."""
+tools/adjoint_phase.py, and the sky, tools/adjoint_sky.py: DECISIONS.md
+sections 222 to 227."""
 
 from __future__ import annotations
 
@@ -256,3 +257,88 @@ def test_a_stored_pair_again(phase):
                           float(r["sun_deg"]),
                           phase.particles(r["station"], *halves, cut=False))[1]
         assert got == pytest.approx(float(r[key]), rel=1e-6)
+
+
+# -- light from the sky, sections 226 and 227 ---------------------------------------
+
+@pytest.fixture(scope="module")
+def sky(phase):
+    import adjoint_sky
+    return adjoint_sky
+
+
+def test_the_sky_without_scattering_and_as_many_suns(sky):
+    rows = sky.unscattered() + sky.many_suns()
+    stored = _rows("sky_closed.csv")
+    assert len(rows) == len(stored) == 36
+    for r, old in zip(rows, stored):
+        assert float(r["got"]) == pytest.approx(float(old["got"]), rel=1e-7)
+        assert abs(float(r["rel"])) < (6.7e-5 if r["quantity"] == "lu"
+                                       else 1.8e-5)
+
+
+def test_the_directions_with_a_sky(tool):
+    rows = _rows("sky_streams.csv")
+
+    def passes(n):
+        some = [r for r in rows if r["streams"] == str(n)]
+        assert len(some) == 2
+        return all(max(float(r[q]) for q in ("ed", "eu", "eo")) < 1e-3
+                   and float(r["lu"]) < 5e-3 for r in some)
+    assert not passes(16) and not passes(24) and passes(tool.SKY_STREAMS)
+    s = _section(227)
+    lu = {n: max(float(r["lu"]) for r in rows if r["streams"] == str(n))
+          for n in (16, 24, 32)}
+    assert (f"{100 * lu[16]:.2f} percent at 16, {100 * lu[24]:.2f} at 24 and "
+            f"{100 * lu[32]:.2f} at 32") in s
+
+
+def test_the_sky_against_the_monte_carlo():
+    s = _section(227)
+    runs, new = _rows("sky_runs.csv"), _rows("sky_overcast.csv")
+    for rows, least in ((runs, 22), (new, 0.95 * 36)):
+        z = np.abs(_column(rows, "z"))
+        near = int(np.sum(z <= 3))
+        assert near >= least
+        assert f"{near} of {len(rows)}" in s
+        assert f"the largest {z.max():.1f}" in s
+
+
+def test_the_slopes_by_the_sky(sky):
+    assert max(abs(float(r["rel"])) for r in _rows("sky_slopes.csv")) < 7e-9
+    for r in sky.slopes():
+        assert abs(float(r["rel"])) < 1e-6
+
+
+def test_a_share_mixes_the_two(tool):
+    layers, albedo = tool.three_layers()
+
+    def ed(sun, **kw):
+        return tool.Solution(layers, sun, 1.34, [0.0, 5.0], albedo,
+                             streams=16, **kw).results()["ed"]
+    assert ed(40.0, sky_share=0.3) == pytest.approx(
+        0.7 * ed(40.0) + 0.3 * ed(None), rel=1e-12)
+    with pytest.raises(ValueError, match="sky_share"):
+        ed(40.0, sky_share=1.5)
+
+
+def test_what_the_sky_does():
+    s = _section(227)
+    rows = _rows("sky_runs.csv")
+    for share, key in (("0.3", "rrs_share_0.3"), ("1", "rrs_share_1")):
+        ratio = _column(rows, key) / _column(rows, "rrs_share_0")
+        sun = _column(rows, "sun_deg")
+        text = " | ".join("{:.3f} to {:.3f}".format(
+            ratio[sun == z].min(), ratio[sun == z].max())
+            for z in (0.0, 30.0, 60.0))
+        assert f"| {share} | {text} |" in s
+    deep = _rows("sky_deep.csv")
+    by = {(r["a"], r["bp_over_a"], r["sun_deg"], r["sky_share"]): r
+          for r in deep}
+    for sun, words in (("30.0", "Kd {:.3f} to {:.3f} and rrs {:.3f} to {:.3f}"
+                        " of what the sun at 30 degrees gives"),
+                       ("60.0", "{:.3f} to {:.3f} and {:.3f} to {:.3f} at 60")):
+        kd, rrs = ([float(by[a, b, sun, "1.0"][q]) / float(by[a, b, sun, "0.0"][q])
+                    for a in ("0.05", "0.2") for b in ("3.0", "30.0")]
+                   for q in ("kd_over_a", "rrs"))
+        assert words.format(min(kd), max(kd), min(rrs), max(rrs)) in s

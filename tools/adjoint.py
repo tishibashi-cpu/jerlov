@@ -1,9 +1,10 @@
 """The light field under water without noise, and what it answers to:
-discrete ordinates with an adjoint. DECISIONS.md section 222.
+discrete ordinates with an adjoint. DECISIONS.md sections 222, 223, 226 and
+227.
 
 The scalar equation of radiative transfer in plane homogeneous layers under a
-flat surface, over a Lambertian bottom or without one, lit by the sun, for
-what needs only the mean over azimuth: Ed, Eu, Eo, Eou and the radiance
+flat surface, over a Lambertian bottom or without one, lit by the sun, by a sky
+whose radiance depends on the zenith angle, or by both, for what needs only the mean over azimuth: Ed, Eu, Eo, Eou and the radiance
 looking straight down, Lu.
 
 A solution gives those at the depths asked for. ``Solution.gradient`` gives
@@ -27,6 +28,7 @@ Everything is per unit planar irradiance just above the surface, as in
 jerlov.monte_carlo_light_field.
 
     python tools/adjoint.py checks OUT_DIR
+    python tools/adjoint_sky.py OUT_DIR          # sections 226 and 227
 
 This is a tool for the checks, not part of the package.
 """
@@ -46,6 +48,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
 STREAMS = 16            # directions in each range (section 223)
+SKY_STREAMS = 32        # and with light from the sky (section 227)
 
 
 # -- the scattering ------------------------------------------------------------
@@ -116,6 +119,20 @@ def fresnel(cos_in, n_in, n_out):
     rs = (n_in * ci - n_out * ct) / (n_in * ci + n_out * ct)
     rp = (n_out * ci - n_in * ct) / (n_out * ci + n_in * ct)
     return np.where(s2 >= 1, 1.0, (rs ** 2 + rp ** 2) / 2)
+
+
+def uniform_sky(cosine):
+    """The radiance of an overcast that is the same from everywhere."""
+    return np.ones_like(np.asarray(cosine, dtype=float))
+
+
+def sky_radiance(shape, cosine, points=400):
+    """The radiance at a cosine in air of a sky of this shape that gives a
+    planar irradiance of 1."""
+    t, w = np.polynomial.legendre.leggauss(points)
+    x = (t + 1) / 2
+    return shape(np.asarray(cosine, dtype=float)) \
+        / (math.pi * np.sum(w * x * shape(x)))
 
 
 # -- one layer -------------------------------------------------------------------
@@ -195,7 +212,10 @@ class _Grid:
         mu = np.concatenate([(hi - lo) / 2 * t + (hi + lo) / 2
                              for lo, hi in ranges])
         wt = np.concatenate([(hi - lo) / 2 * w for lo, hi in ranges])
-        mu_air = math.cos(math.radians(sun_zenith_deg))
+        self.n_water = n_water
+        # with no sun the beam is empty, and where it would be is no matter
+        mu_air = (1.0 if sun_zenith_deg is None
+                  else math.cos(math.radians(sun_zenith_deg)))
         mu_sun = math.sqrt(1 - (1 - mu_air ** 2) / n_water ** 2)
         self.n = mu.size
         self.sun, self.nadir = self.n, 2 * self.n + 1
@@ -209,6 +229,12 @@ class _Grid:
         self.back = np.r_[fresnel(mu, n_water, 1.0), 0.0]
         self.entry = (1 - float(fresnel(mu_air, 1.0, n_water))) \
             / mu_sun / (2 * math.pi)
+        # the sky: a direction in the water gets sky_entry times the radiance
+        # of the direction in air, of cosine sky_mu, it comes from
+        s2 = n_water ** 2 * (1 - mu ** 2)
+        self.sky_mu = np.sqrt(np.clip(1 - s2, 0, None))
+        self.sky_entry = np.where(s2 < 1, n_water ** 2
+                                  * (1 - fresnel(mu, n_water, 1.0)), 0.0)
         # the rows that give Ed, Eu, Eo, Eou and Lu from the directions
         down = self.mu > 0
         flux = 2 * math.pi * self.weight
@@ -235,10 +261,21 @@ def _block_solve(diag, below, above, rhs):
 class Solution:
     """The light in the layers. ``layers`` are (thickness in metres, a, a
     ``Vsf``), from the top down, the last one's thickness infinite where
-    there is no bottom. ``depths`` are where the results are wanted."""
+    there is no bottom. ``depths`` are where the results are wanted.
+    ``sky_share`` of the irradiance just above the surface comes from a sky of
+    the shape ``sky``, a function of the cosine of the zenith angle, the rest
+    from the sun; ``sun_zenith_deg`` None is an overcast, a share of 1.
+    ``streams`` None takes STREAMS, or SKY_STREAMS with light from the sky."""
 
     def __init__(self, layers, sun_zenith_deg, n_water, depths, albedo=None,
-                 streams=STREAMS):
+                 streams=None, sky_share=0.0, sky=uniform_sky):
+        if sun_zenith_deg is None:
+            sky_share = 1.0
+        if streams is None:
+            streams = SKY_STREAMS if sky_share else STREAMS
+        if not 0 <= sky_share <= 1:
+            raise ValueError("sky_share lies from 0 to 1")
+        self.sky_share, self.sky = sky_share, sky
         self.grid = grid = _Grid(streams, n_water, sun_zenith_deg)
         self.albedo = albedo
         self.depths = np.asarray(depths, dtype=float)
@@ -291,7 +328,13 @@ class Solution:
                 u = np.zeros((2 * n, 2 * n))
                 u[n:] = -part.top[n:]
                 self.above.append(u)
-        self.rhs[0][grid.sun] = grid.entry
+        self.beam = np.zeros(2 * n)
+        self.beam[grid.sun] = grid.entry
+        self.diffuse = np.zeros(2 * n)
+        self.diffuse[:grid.n] = grid.sky_entry * sky_radiance(self.sky,
+                                                              grid.sky_mu)
+        self.rhs[0] = ((1 - self.sky_share) * self.beam
+                       + self.sky_share * self.diffuse)
 
     def _at(self, depth):
         """The part and the matrix that give the light at a depth."""
@@ -323,8 +366,9 @@ class Solution:
         ``moments``: dJ/dB_l in each layer, whose sum with P_l(cos psi) is
         K(psi), dJ by the volume scattering function at psi per solid angle
         (``kernel``); ``single``: dJ by the function's value at the one angle
-        from the beam to straight up, ``grid.single``, which K leaves out; and
-        ``albedo``."""
+        from the beam to straight up, ``grid.single``, which K leaves out;
+        ``albedo``; ``sky_share``; and ``sky``: dJ by the sky's radiance in the
+        directions of ``grid.sky_mu``, each on its own."""
         size = self.grid.mu.size
         grid = self.grid
         g = [np.zeros(size) for _ in self.parts]
@@ -387,7 +431,9 @@ class Solution:
             db[own, 0] += dc
             db[own, :-1] += cut
             db[own, -1] -= dc + cut.sum()
-        out = {"a": da, "moments": db, "single": single}
+        out = {"a": da, "moments": db, "single": single,
+               "sky_share": float(adj[0] @ (self.diffuse - self.beam)),
+               "sky": self.sky_share * adj[0][:grid.n] * grid.sky_entry}
         if self.albedo is not None:
             ed = grid.rows["ed"] @ self.parts[-1].foot @ self.x[-1]
             out["albedo"] = float(adj[-1][n:].sum() * ed / math.pi)
