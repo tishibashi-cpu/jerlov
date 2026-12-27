@@ -641,7 +641,8 @@ def main(argv):
     python tools/volume_wave.py hard spheroid A_OVER_B X_V TILTS
     python tools/volume_wave.py hard look X M step|residual
     python tools/volume_wave.py hard near X M [WIDTH]
-    python tools/volume_wave.py hard soft A_OVER_B X_V TILTS"""
+    python tools/volume_wave.py hard soft A_OVER_B X_V TILTS
+    python tools/volume_wave.py mineral sphere X M STEP"""
     import csv
     if argv[:1] == ["steps"]:
         for change in CHANGES:
@@ -709,6 +710,10 @@ def main(argv):
                          == (eps, x_v))
         _add(DATA / "hard_soft.csv",
              _timed(spheroid_row, eps, x_v, 1.05, int(argv[4]), exact))
+    elif argv[:2] == ["mineral", "sphere"]:    # section 218
+        _add(DATA / "mineral_spheres.csv",
+             _timed(sphere_row, float(argv[2]), complex(argv[3]),
+                    step=float(argv[4])))
     else:
         raise SystemExit(main.__doc__)
 

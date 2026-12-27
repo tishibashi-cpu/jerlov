@@ -15911,3 +15911,41 @@ Kept for whoever looks again: the grid (section 214), the time
 `tools/volume_wave.py`. Open are the ratios over a law of sizes with 24
 tilts, and the matrix's interpolation between x_v 40 and 100. Nothing in the
 package changes.
+
+## 218. The backscattering at an index of 1.53 with a finer grid: the plan
+
+Asked on 2026-12-27 to go on to what section 201 left open: at m = 1.53 +
+0.008i `tools/volume_wave.py` converges, but at x = 40 and 60 the
+backscattered fraction is 11 percent low, 1 - g 7 percent and the light in 140
+to 180 degrees 16 and 23.
+
+**What it is worth.** 1.53 is a mineral's index in air, that of dust. In sea
+water the same mineral is near 1.15 to 1.2 relative to the water, which
+section 201 covers. So this widens what the tool can do and does not mend
+anything for the sea.
+
+**The likely cause.** The step, 1.25 / k, is 5 points a wavelength outside and
+3.3 inside at 1.53, where it is 4.2 at 1.2. The jump of the normal field at
+the surface is smoothed over a step too, an error that grows as (m^2 - 1)^2.
+All three misses have the sign of a surface that is too soft. A finer step
+acts on both causes; it does not tell them apart.
+
+**The checks, set now**, spheres against Lorenz-Mie, limits as before: C_ext
+and C_sca 1 percent, 1 - g 5, the backscattered fraction 10, the light in 140
+to 180 degrees 10.
+
+1. x = 20, 40 and 60 at steps of 1.25, 0.9375, 0.75 and 0.625. The coarsest
+   step that meets every limit at all three sizes is taken, provided that
+   the finer ones meet them too.
+2. **If none does**, or only 0.625: the results at two steps are extrapolated
+   to a step of zero, the error taken as linear or as quadratic in the step,
+   whichever is nearer at the three sizes of check 1. If that fails as well
+   the work stops here and the limit of the tool stays 1.2.
+3. The way chosen on sizes it was not chosen on: x = 30, 50, 80 and 100, all
+   within the limits. Single spheres have resonances (section 201), but the
+   absorption of 0.008 damps the sharp ones. Reported only: 1.53 + 0.001i at 40.
+4. Random orientation against the package's T matrix, a/b 0.5, 2 and 3 at
+   x_v = 20 and 30, 24 tilts: the same limits.
+
+The products and the time are reported. A limit missed is recorded and not
+moved. Tools and data only; nothing in the package changes.
