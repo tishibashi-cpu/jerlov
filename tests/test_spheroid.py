@@ -78,11 +78,11 @@ def test_check_6_beyond_the_size_range_names_the_radius():
         jerlov.spheroid_junge(550.0, **dict(hard, r_max_um=2.5))
     with pytest.raises(ValueError, match=r"radius of 2\.61\d* um"):
         jerlov.spheroid_junge(550.0, **dict(KW, r_max_um=3.0))
-    with pytest.raises(ValueError, match="checked to 30"):
+    with pytest.raises(ValueError, match="accepted up to 30"):
         jerlov.spheroid_lognormal(
             550.0, r_mode_um=0.5, sigma=0.3, aspect_ratio=2.0,
             refractive_index=1.2, medium_refractive_index=1.34)
-    with pytest.raises(ValueError, match="soft particles.*checked to 40"):
+    with pytest.raises(ValueError, match="soft particles.*accepted up to 40"):
         jerlov.spheroid_lognormal(
             550.0, r_mode_um=0.5, sigma=0.3, aspect_ratio=2.0,
             refractive_index=1.05, medium_refractive_index=1.34)
@@ -278,3 +278,62 @@ def test_check_b_as_recorded():
 def test_the_size_limit_refuses_an_index_out_of_range(m):
     with pytest.raises(ValueError):
         jerlov.size_parameter_max(m)
+
+
+# -- sections 219 and 221: hard particles that do not converge -----------------
+
+#: The largest real index and the size every shape reached.
+REACH = ((1.2, 30.0), (1.3, 27.5), (1.4, 22.5), (1.53, 20.0))
+
+
+def test_a_particle_that_does_not_converge_is_named(monkeypatch):
+    seen = []
+
+    def particle(eps, x, m):
+        seen.append(x)
+        raise RuntimeError("n_max did not converge")
+    monkeypatch.setattr(jerlov.spheroid, "_particle", particle)
+    kw = dict(KW, refractive_index=1.53 + 0.008j, aspect_ratio=3.0,
+              r_max_um=1.9)
+    with pytest.raises(RuntimeError) as err:
+        jerlov.spheroid_junge(550.0, **kw)
+    text = str(err.value)
+    # the largest first, and no other after it
+    assert len(seen) == 1 and seen[0] == pytest.approx(
+        2 * math.pi * 1.34 * 1.9 / 0.55, rel=1e-2)
+    for part in ("a/b 3,", "1.53 + 0.008i", f"{seen[0]:.4g}",
+                 "size_parameter_max"):
+        assert part in text
+
+
+def test_the_package_does_not_converge_there():
+    with pytest.raises(RuntimeError, match="did not converge"):
+        jerlov.spheroid._particle(3.0, 25.0, 1.53 + 0.008j)
+
+
+@source_tree
+def test_the_sizes_said_to_converge():
+    rows = _rows("reach.csv")
+    assert len(rows) == 6 * 7 * 3 * 9
+    failed = [r for r in rows if r["nmax"] == ""]
+    low = 0.0
+    for top, x in REACH:
+        band = [r for r in failed if low < float(r["n"]) <= top]
+        # nothing fails up to the size said, and something at the next one
+        assert all(float(r["x"]) > x for r in band)
+        assert (x == 30.0) == (not band)
+        assert x == 30.0 or min(float(r["x"]) for r in band) == x + 2.5
+        low = top
+    assert {r["eps"] for r in failed} == {"0.5", "2", "3"}
+    drawn = _rows("reach_random.csv")
+    assert len(drawn) == 200 and all(r["nmax"] for r in drawn)
+    for r in drawn:
+        assert float(r["x"]) <= next(x for top, x in REACH
+                                     if float(r["n"]) <= top)
+    page = (ROOT / "docs" / "topics" / "depth_and_light.rst").read_text()
+    doc = " ".join(jerlov.size_parameter_max.__doc__.split())
+    for top, x in REACH:
+        radius = x * 0.55 / (2 * math.pi * 1.34)
+        assert (f"   * - up to {top:g}\n     - {x:g}\n"
+                f"     - {radius:.2f} micrometres\n") in page
+        assert f"{x:g}" in doc and f"{top:g}" in doc

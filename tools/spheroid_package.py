@@ -341,14 +341,35 @@ def random_cases(n=200, seed=219):
 
 
 def _edge_row(case):
-    import tempfile
-    with tempfile.TemporaryDirectory() as tmp:
-        return check_soft(pathlib.Path(tmp) / "row.csv", [case])[0]
+    """The package's particle against double-double at the same orders. The
+    last two, F11 at every half degree and the backscattered fraction, were
+    added after the first coefficients were seen."""
+    m, eps, x = case
+    ce, cs, d, nmax = spheroid._particle(eps, x, m)
+    ng = _tmatrix.converge(eps, x, m, ddelt=spheroid._DDELT,
+                           equal="volume")[2]
+    p = tm.particle(eps, x, m, equal="volume", nmax=nmax, ng=ng, ntilde=nmax,
+                    method="stable", precision="double-double")
+    got = _tmatrix.expansion(d, cs, nmax)
+    want = tm.expansion(p["d"], p["csca"], nmax)
+    coef = max(float(np.max(np.abs(got[k] - want[k]))) for k in got)
+    th = np.linspace(0.0, 180.0, 361)
+    f, g = (_tmatrix.scattering_matrix_elements(c, th)["f11"]
+            for c in (got, want))
+    back = tm.backscatter_ratio(got) / tm.backscatter_ratio(want) - 1
+    return {"eps": f"{eps:g}", "n": f"{m.real:g}", "k": f"{m.imag:g}",
+            "x": f"{x:g}", "nmax": nmax, "ng": ng,
+            "rel_cext": f"{ce / p['cext'] - 1:.3e}",
+            "rel_csca": f"{cs / p['csca'] - 1:.3e}", "coef_abs": f"{coef:.3e}",
+            "rel_f11": f"{float(np.max(np.abs(f / g - 1))):.3e}",
+            "rel_back": f"{back:.3e}"}
 
 
 def check_edge(path_out, rows, workers=4):
     import multiprocessing
     with multiprocessing.Pool(workers) as pool:
-        out = pool.map(_edge_row, edge_cases(rows), chunksize=1)
-    _write(path_out, out)
+        out = []
+        for row in pool.imap(_edge_row, edge_cases(rows), chunksize=1):
+            out.append(row)
+            _write(path_out, out)
     return out
