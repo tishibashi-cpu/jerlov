@@ -15958,3 +15958,48 @@ orders more change its C_ext and C_sca by less than 2e-7. The sphere of 1.53 +
 0.001i at x = 40, reported only, did not converge in 600 products at the step
 of 0.9375 (a residual of 1.4e-3); since the products fell with a finer step in
 check 1, 0.75 is tried as well.
+
+## 219. What the package says about the size of hard spheroids: the plan
+
+Section 218's reference turned up a promise the package does not keep.
+`size_parameter_max` and the documentation give 30 for any index that is not
+soft. At m = 1.53 + 0.008i the T matrix does not converge at a/b 3 from x_v =
+25, at a/b 0.5 from 28 and at a/b 2 at 30. The call stops with "n_max did not
+converge", so no wrong value is returned, but it says neither which particle
+nor what to do, and may come after minutes of work, since the sizes are taken
+in rising order.
+
+**Where it comes from.** Section 188 took its range from section 173's checks
+and said that the package "accepts only that range". The file of those checks
+(`stable_grid.csv`) lacks the very cases: at 1.53 + 0.008i, a/b 0.5 at 25 and
+30, 2 at 30 and 3 from 15. They were compared only where the older method had
+converged. So "the range checked" was too wide there. Asked on 2026-12-27, the
+user wants what the package says put right.
+
+**What is measured**, by `tools/spheroid_package.py`:
+
+1. Where the package's own convergence procedure settles: a/b 0.5, 0.67, 1,
+   1.5, 2 and 3; n 1.05, 1.1, 1.15, 1.2, 1.3, 1.4 and 1.53; k 0, 0.005 and
+   0.01; x_v 10 to 30 in steps of 2.5.
+2. Whether what it returns near the edge is right: for every shape and index
+   with a failure, the largest size below the first failure, against the
+   tool's stable EBCM in double-double at the same orders, C_ext, C_sca and
+   the expansion coefficients within 1e-6 as in section 191; and the same at
+   x_v = 30 for n = 1.2, k = 0.01 at a/b 0.5, 2 and 3.
+3. From 1, the size to which every shape converged, by index. Then 200
+   particles drawn at random below those sizes (shape, index and size off the
+   grid of 1). If any fails, the size given for its index is lowered.
+
+**What changes in the package, set now.**
+
+- No call that works today is refused: the limit stays 30, since a/b 1.5 or 2
+  at 1.53 does converge beyond the size where a/b 3 fails.
+  `size_parameter_max` keeps its values, and its description says that they
+  are what is accepted, not what is sure to converge.
+- The documentation gives the sizes of 3.
+- The error names the particle, its size and radius, and says what to do. It
+  stays a `RuntimeError`.
+- The largest size is computed first, so that a law that cannot be finished
+  stops at once. The sums keep their order, and so their values.
+- If 2 finds a value beyond 1e-6, that is recorded here and told to the user
+  before anything else is changed.
