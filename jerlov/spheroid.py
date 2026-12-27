@@ -163,6 +163,16 @@ def size_parameter_max(refractive_index) -> float:
     return SIZE_PARAMETER_MAX
 
 
+def _not_converged(eps, x, r_um, m, err) -> str:
+    return (f"the T matrix of the spheroid of a/b {eps:g}, relative index "
+            f"{m.real:g} + {m.imag:g}i and size parameter {x:.4g} (radius "
+            f"{r_um:.4g} um) did not converge in double precision ({err}). "
+            "No value is returned. End the distribution at a smaller radius "
+            "or take an aspect ratio nearer 1; size_parameter_max gives the "
+            "sizes at which this is known to happen (DECISIONS.md section "
+            "221)")
+
+
 def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, shapes, inputs,
          nodes_per_e=None):
     """Gauss-Legendre in ln r over [ln_lo, ln_hi]; ``number_density(r)``
@@ -188,9 +198,19 @@ def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, shapes, inputs,
     t, w = np.polynomial.legendre.leggauss(n)
     r = np.exp((ln_hi - ln_lo) / 2 * t + (ln_hi + ln_lo) / 2)
     dn = number_density(r) * r * w * (ln_hi - ln_lo) / 2      # n(r) dr
-    weighted = [(dni if frac == 1.0 else frac * dni,
-                 _particle(eps, k * ri, m))
-                for eps, frac in shapes for ri, dni in zip(r, dn)]
+    # the largest first: a law that cannot be finished stops at once
+    done = {}
+    for i in reversed(range(n)):
+        for eps, _ in shapes:
+            if (eps, i) in done:
+                continue
+            try:
+                done[eps, i] = _particle(eps, k * r[i], m)
+            except RuntimeError as err:
+                raise RuntimeError(_not_converged(eps, k * r[i], r[i], m,
+                                                  err)) from err
+    weighted = [(dni if frac == 1.0 else frac * dni, done[eps, i])
+                for eps, frac in shapes for i, dni in enumerate(dn)]
     ntot = max(p[3] for _, p in weighted)
     dsum = None
     number = ext = sca = 0.0

@@ -16003,3 +16003,42 @@ user wants what the package says put right.
   stops at once. The sums keep their order, and so their values.
 - If 2 finds a value beyond 1e-6, that is recorded here and told to the user
   before anything else is changed.
+
+## 220. The backscattering at an index of 1.53 with a finer grid: the results
+
+The numbers are in `examples/data/large/mineral_*.csv` and tested by
+`tests/test_volume_wave_tool.py`. **At a step of 0.9375 / k every required
+check of section 218 is met: the tool reaches an index of 1.53 + 0.008i.** It
+is a tool; the package does not change by it.
+
+1. **The step.** Against Lorenz-Mie, m = 1.53 + 0.008i:
+
+   | x | step | backscattered fraction | 1 - g | light in 140 to 180 |
+   |---|---|---|---|---|
+   | 20 | 1.25 | -4.0 % | -3.6 % | 0.93 |
+   | 40 | 1.25 | -11.4 % | -7.2 % | 0.84 |
+   | 60 | 1.25 | -10.8 % | -6.8 % | 0.77 |
+   | 20 | 0.9375 | -0.5 % | -0.7 % | 1.00 |
+   | 40 | 0.9375 | -1.3 % | -0.4 % | 1.01 |
+   | 60 | 0.9375 | +0.5 % | +0.7 % | 1.06 |
+
+   0.75 and 0.625 meet every limit too, so 0.9375, the coarsest that does, is
+   taken. The products fall with it, from 136 to 92 at x = 60, while the time
+   grows from 46 to 65 s. The extrapolation of check 2 was not needed.
+2. **Sizes it was not chosen on: met.** At x = 30, 50, 80 and 100 C_ext is
+   within 0.27 percent, 1 - g within 0.91, the backscattered fraction within
+   0.68, and the light in 140 to 180 degrees 2 to 7 percent high. x = 100 took
+   84 products and 291 s.
+3. **Random orientation: met.** a/b 0.5, 2 and 3 at x_v = 20 and 30 with 24
+   tilts: C_ext within 0.55 percent, 1 - g within 1.3, the backscattered
+   fraction within 2.0, and the light in 140 to 180 degrees 3 to 7 percent
+   high, in 567 to 1714 s each.
+4. **Weak absorption is not reached.** The sphere of 1.53 + 0.001i at x = 40,
+   reported only, did not converge in 600 products at either step: the
+   residual was 1.4e-3 at 0.9375 and 1.0e-3 at 0.75, where 1e-4 is asked. No
+   file holds these two, since the tool returns nothing then.
+
+The light near 180 degrees is high nearly everywhere, by up to 7.4 percent of
+the 10 allowed, and does not shrink as x grows; sizes beyond 100 have not been
+tried. For minerals in sea water, 1.15 to 1.2 relative to the water, section
+201 and the step of 1.25 stand.

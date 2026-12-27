@@ -1,6 +1,6 @@
 """Large soft spheroids, every direction: the volume integral equation for
 the field inside, solved on a grid by FFT. DECISIONS.md sections 196,
-197, 200 and 201.
+197, 200, 201, 218 and 220.
 
 The field inside, E = E_inc + (I + grad div) g * ((m^2 - 1) E), holds the
 light reflected inside the particle that tools/forward_wave.py leaves out.
@@ -10,7 +10,8 @@ convolution takes the Green's function cut off beyond the particle's
 diameter (the idea of Vico, Greengard and Ferrando 2016), its cut averaged
 over a range of radii. The far field is the volume integral over the
 solution. The jump of the normal field at the surface is smoothed over a
-step, so the method is for indices not far from 1: checked to 1.2.
+step, so the method is for indices not far from 1: checked to 1.2, and with a
+step of 0.9375 in place of 1.25 to 1.53 + 0.008i (section 220).
 
 The equation is solved by BiCGStab. Each step first undoes the scattering as
 if the medium inside had no end, where the answer is known in closed form;
@@ -41,7 +42,8 @@ import tmatrix
 HERE = pathlib.Path(__file__).resolve().parent
 DATA = HERE.parent / "examples" / "data" / "large"
 
-STEP = 1.25            # in units of 1/k: 5 points a wavelength
+STEP = 1.25            # in units of 1/k: 5 points a wavelength;
+                       # MINERAL needs 0.9375 (section 220)
 SKIN = 2.5             # the unknowns reach this far outside the particle
 MARGIN = 16.0          # the range of radii over which g is cut off
 RESIDUAL = 1e-4
