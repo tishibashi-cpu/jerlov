@@ -15686,3 +15686,407 @@ it brings is mostly light scattered forward, which moves reflectance little.
 
 A minor release if it goes in, a new range of an existing function; if it does
 not, the results are a section and nothing in the package changes.
+
+## 211. The grid of the table, step 1 of section 210: the settings, before any run
+
+Begun on 2026-12-26. `tools/table_grid.py` does it; nothing in the package
+changes.
+
+**One way of section 210 is ruled out before running.** Interpolating in
+the real index at equal phase shift, 2 x (n - 1), needs the lower node at a
+larger size: n = 1.02 at x_v = 100 needs n = 1.01 at 200, and 1.04 needs
+1.03 at 133. The table ends at 100 and a size of 200 costs about eight times
+one of 100. So only equal size is tried, with the values as they are and
+divided by |m - 1|^2, the scaling of very soft particles; the better is
+taken.
+
+**Runs.** Sizes are spaced evenly in ln x.
+
+- *T matrix, x_v 18.9 to 40* (40 exp(-i / 32), i = 0 to 24). Sizes: a/b 0.5,
+  2 and 3 with m = 1.01, 1.05 and 1.05 + 0.005i at every i; for m = 1.05
+  also halfway between, 64 for each factor e, so that 32 is tested too.
+  Index and shape: every fourth i, at all nodes of section 210 (a/b 0.5,
+  0.7, 1, 1.5, 2, 3; n 1.01, 1.03, 1.05; k 0, 0.0015, 0.005) and at the tests:
+  n 1.02 and 1.04 (a/b 0.5, 1.5 and 3, k 0 and 0.005), k 0.0005 and 0.002
+  (a/b the same, n 1.01 and 1.05), a/b 0.6, 1.2 and 2.5 (n 1.01 and 1.05, k 0
+  and 0.005), and off every node at once (the two n, the two k and the three
+  a/b). The sphere is computed by the same T matrix, which is Lorenz-Mie's
+  to 1.4e-6 (section 189).
+- *The one-way wave, x_v 40.4 to 100* (100 exp(-i / 32), i = 0 to 29), C_ext
+  only, 24 tilts: the same, without the halfway sizes and without the runs
+  off every node at once.
+- *Spheres by Lorenz-Mie over the same 40.4 to 100*, all quantities, for the
+  sizes and the two indices. An addition: the sizes step by 6 percent at 16
+  for each factor e whatever the size, while the fringes in angle keep a
+  spacing in x, so x_v up to 40 does not show what happens at 100. A sphere,
+  with no average over orientations, is the hardest case, so it is reported
+  and does not decide.
+
+**What is interpolated.** C_ext and C_sca times each element of the matrix,
+by polynomials: in ln x through the four nearest nodes, in n through the
+three, in k through two or three, in ln(a/b) through the two or the four
+nearest. Either the values, or the logarithms of C_ext and of C_sca F11 with
+the ratios to F11 as they are.
+
+**What is compared.** Junge laws of slope 3.5, 4 and 4.5 over the whole range
+of the sizes run, the interpolated against the computed, by the same sum
+over the same sizes; every one must keep section 210's limits for
+interpolation: C_ext 0.5 percent, 1 - g 2.5, the backscattered fraction 5,
+the light in 140 to 180 degrees 5, the ratios 0.02. Errors at one size are
+reported. Where one axis passes alone but the runs off every node fail, the
+grid fails.
+
+**What decides.** The fewest sizes that pass; two nodes in k if they pass,
+three if not; the shape by interpolation if it passes, else section 210's way
+on, the shapes of the table only. If the real index fails, two nodes more,
+1.02 and 1.04, tested at 1.015 and 1.035, and the time of step 3 pays for
+them.
+
+## 212. The grid of the table: changed after the first comparison
+
+Written after the T-matrix runs of section 211 were compared and before the
+wave's and the new runs below. The limits are section 210's, unchanged.
+
+**What was seen.** Sixteen sizes for each factor e pass in all nine cases.
+Interpolation in the real index passes in all six cases without absorption
+(values divided by |m - 1|^2, logarithms) and fails in all six with it, C_ext
+6 to 12 percent off and everything else within the limits: the scaling is
+that of the light scattered, and it was put on the light absorbed too, which
+goes with the imaginary index and hardly with the real one. Interpolation
+in shape keeps C_ext, 1 - g and the backscattering with four nodes but not
+the ratios, up to 0.18 off at a/b = 1.2, 0.08 at 0.6 and 0.06 at 2.5.
+
+**Changed.**
+
+- The absorbed and the scattered light are interpolated apart: C_abs as it
+  is, C_sca F over |m - 1|^2. The laws of section 211 are compared again so.
+- Since the way was chosen on those runs, it is tested on new ones: a/b 0.5,
+  1.5 and 3, at the real indices 1.015, 1.02, 1.04 and 1.045 with the
+  imaginary 0.0005, 0.001, 0.002 and 0.003, a real and an imaginary index
+  both off the nodes, and at sizes halfway between nodes 8 for each factor e
+  (40 exp(-i / 64), i = 4, 12, ... 44), so that all three interpolations err
+  at once and with wider sizes than the 16 that passed. Of the sixteen pairs
+  eight are run: 1.015 and 1.04 with 0.0005 and 0.003, 1.02 and 1.045 with
+  0.001 and 0.002.
+- The shape takes section 210's way on: beyond x_v = 40 only the shapes of
+  the table. The wave runs lose their tests of shape and keep C_abs beside
+  C_ext.
+
+**The first of the new tests, and one more** (added after seeing it). With
+nodes 8 for each factor e 12 of the 24 pass: C_ext, 1 - g and the
+backscattering are within the limits in all, the ratios up to 0.038 off, a/b
+0.5 failing throughout. That spacing had failed alone at a/b 0.5 (section
+211's comparison), so this says that 8 is not enough and nothing about 16. The
+same eight pairs of index are therefore run at sizes halfway between nodes 16
+for each factor e, 40 exp(-i / 64), i = 6, 14, ... 46, with those nodes added.
+
+## 213. The grid of the table: three real indices are not enough, and five are tried
+
+Written after every run of sections 211 and 212 was compared
+(`table_sizes.csv`, `table_grid.csv`) and before the runs below.
+
+**The real index fails with three nodes.** By the one-way wave at x_v 40 to
+100 C_ext is up to 5.0 percent off with the values as they are and 6.7 with
+logarithms, against 0.5 allowed, and none of the twelve cases passes; below
+40, by the T matrix, the same interpolation passed in all twelve. The phase
+2 x (n - 1) runs over 8 radians between n = 1.01 and 1.05 at x = 100, more
+than three nodes follow. The T matrix's test of both indices and the size at
+once, at 16 sizes for each factor e, says the same more mildly: 16 of 24
+pass, and the other eight, all at n = 1.04 and 1.045 with a/b 0.5 and 1.5,
+miss by the ratios alone, 0.0206 to 0.0223 against 0.02. By section 211 that
+fails the grid as it was set.
+
+**What passed.** Sixteen sizes for each factor e in all nine cases of both
+the T matrix and the wave; eight for C_ext at 40 to 100, but not for the
+ratios below. Three imaginary nodes, 0, 0.0015 and 0.005, in all cases of
+both; two in none of both. The shape is not interpolated (section 212).
+Spheres at 40 to 100, reported and not deciding: 16 sizes keep C_ext, 1 - g and
+the light behind but miss the ratios widely, up to 0.33.
+
+**The way on, set in section 211 before any run:** nodes at 1.02 and 1.04
+too, the polynomial in n through all five, tested at 1.015 and 1.035.
+
+- *The wave*, C_ext, every eighth size of 40.4 to 100, a/b 0.5, 1.5 and 3, k 0
+  and 0.005.
+- *The T matrix*, all three interpolations at once as in section 212: nodes 16
+  for each factor e, three in k, tests halfway between the sizes, 1.015 and
+  1.035 with k 0.0005 and 0.003. Of these 1.015 was already compared with
+  three nodes, where it passed; 1.035 is new.
+
+The limits do not change. If five fail as well, no further node is tried: more
+would not fit the 168 hours, and the answer is section 199's.
+
+## 214. The grid of the table is settled (step 1 of section 210), and how the time is measured
+
+**Five real indices pass**, all of section 213's tests: C_ext by the wave
+at x_v 40 to 100 within 0.29 percent with logarithms and 0.46 without, where
+0.5 is allowed; by the T matrix, both indices and the size off the nodes at
+once, 12 of 12, C_ext within 0.13 percent, 1 - g 0.20, the backscattered
+fraction 0.63, the light in 140 to 180 degrees 1.84 and the ratios 0.0190,
+close to their 0.02. The size is what those ratios come from: the real
+index alone leaves 0.0013.
+
+**The grid of the table:** 16 sizes for each factor e, 15 from 41.7 to 100
+(below, the T matrix); n = 1.01, 1.02, 1.03, 1.04 and 1.05; k = 0, 0.0015
+and 0.005; only the shapes computed. Fifteen pairs of index for each shape,
+45 for the least section 210 allows, a/b 0.5, 2 and 3. Spheres need no
+table, Lorenz-Mie gives them. Not shown: that the matrix, beyond C_ext,
+interpolates between 40 and 100 as it does below; the spheres' ratios do
+not (section 213). Steps 5 and 6 of section 210 would have to test it.
+
+**Step 2 stands so** (`table_matrix.csv`): with 24 tilts five of the six
+cases pass and one, a/b 2 at m = 1.05, misses by a ratio, F44/F11 off by
+0.031 at 180 degrees. With 48 tilts, tried after seeing that, it passes,
+0.012. At one size, x_v = 30; larger particles need more tilts if anything.
+
+**Step 3, before running.** One orientation, the light at 60 degrees to the
+axis, both polarisations and the matrix at the 200 cosines of the table, at
+x_v 60 and 100, for the 45 pairs, four threads and nothing else running. The
+grid's points differ between tilts, so a time is scaled by their mean over
+the 24 tilts to that of the tilt run. A power law through the two sizes is
+summed over the 15. The estimate is given for 24 and for 48 tilts, the
+first being the lower bound. Above 168 hours at 24 tilts nothing is left to
+cut, since the shapes are the least already and two imaginary indices failed,
+and the answer is section 199's.
+
+## 215. The time of the table (step 3 of section 210), and a test of the tilts added to it
+
+**126 hours with 24 tilts, 252 with 48**, against 168 (`table_time.csv`, by
+`hours` in `tools/table_grid.py`; the machine idle). By shape 43 hours for
+a/b 0.5, 37 for 2 and 46 for 3; by real index 19 at 1.01 to 33 at 1.05; the
+imaginary index changes little, 40 to 44. So the least shapes fit with 24
+tilts, up to 31 fit, 48 do not, and no fourth shape fits with 24: one more
+costs about 42 hours, to 168 in all, with nothing left for a run lost.
+
+**So the number of tilts decides, and it was in doubt** (section 214). Added
+before asking, and written before running: a/b 2, m = 1.05, the case that
+missed at x_v = 30, at x_v = 60 with 24, 31 and 48 tilts. No T matrix by angle
+is stored there, so 24 and 31 are compared with 48, by the whole limits of
+section 210. 24 passes: the 126 hours stand. Only 31 passes: 163 hours, hardly
+a margin. Neither passes: the table as planned does not fit, unless the
+ratios are given up or averaged over a law of sizes, and that is said to the
+user as it is. One case at one size; at 100 more tilts may be needed than at 60.
+
+## 216. The tilts at x_v = 60, and what steps 1 to 3 of section 210 found
+
+**Neither 24 nor 31 tilts pass** (`table_tilts.csv`; a/b 2, m = 1.05, x_v =
+60, against 48). Everything but the ratios is settled by 24: C_ext, 1 - g, the
+backscattered fraction and the light in 140 to 180 degrees all move by less
+than 0.1 percent. The ratios move by up to 0.071 (F12/F11 at 174 degrees)
+with 24 and 0.027 (F44/F11 at 180) with 31, where 0.02 is allowed. By section
+215 the table as planned does not fit the 168 hours: the 48 tilts take 252,
+and 48 were not themselves tested at 60.
+
+**What is not known.** The limits of section 210 hold for a law of sizes and
+this is one size; the misses change with size and a law averages some of them,
+how much was not computed. So the ratios with 24 tilts are not shown to fail
+over a law, only not shown to hold.
+
+**What the table could be**, for the user's decision (step 4):
+
+1. *Not made*; section 199 stands and the tools keep the grid found here.
+2. *Made with 24 tilts*, 126 hours, for unpolarised light only, F11 and the
+   cross sections, the ratios left out or marked as not checked near 180
+   degrees. That drops one of section 210's conditions after seeing it
+   missed.
+3. *The ratios over a law first*, sizes between 40 and 60 with 24 tilts
+   against 48, a few hours, and then 1 or the full table.
+
+Against making it, beside section 210's reasons: only a/b 0.5, 2 and 3 would be
+accepted beyond x_v = 40; an entry of the matrix beyond 40 has not been shown to
+interpolate; and the 126 hours need a machine that stays up for over five
+days.
+
+## 217. The table is not made (step 4 of section 210): the decision
+
+The user decided on 2026-12-26, with section 216's three choices before them,
+that the table is not made. Section 199 stands: the package's spheroids end
+where they did, larger soft particles stay in the tools, and steps 5 and 6 of
+section 210 are not done. The reasons are section 216's: with the
+polarisation it does not fit the week, only three shapes would be accepted,
+and what it adds is mostly light scattered forward.
+
+Kept for whoever looks again: the grid (section 214), the time
+(section 215), `tools/table_grid.py` and the averaged matrix in
+`tools/volume_wave.py`. Open are the ratios over a law of sizes with 24
+tilts, and the matrix's interpolation between x_v 40 and 100. Nothing in the
+package changes.
+
+## 218. The backscattering at an index of 1.53 with a finer grid: the plan
+
+Asked on 2026-12-27 to go on to what section 201 left open: at m = 1.53 +
+0.008i `tools/volume_wave.py` converges, but at x = 40 and 60 the
+backscattered fraction is 11 percent low, 1 - g 7 percent and the light in 140
+to 180 degrees 16 and 23.
+
+**What it is worth.** 1.53 is a mineral's index in air, that of dust. In sea
+water the same mineral is near 1.15 to 1.2 relative to the water, which
+section 201 covers. So this widens what the tool can do and does not mend
+anything for the sea.
+
+**The likely cause.** The step, 1.25 / k, is 5 points a wavelength outside and
+3.3 inside at 1.53, where it is 4.2 at 1.2. The jump of the normal field at
+the surface is smoothed over a step too, an error that grows as (m^2 - 1)^2.
+All three misses have the sign of a surface that is too soft. A finer step
+acts on both causes; it does not tell them apart.
+
+**The checks, set now**, spheres against Lorenz-Mie, limits as before: C_ext
+and C_sca 1 percent, 1 - g 5, the backscattered fraction 10, the light in 140
+to 180 degrees 10.
+
+1. x = 20, 40 and 60 at steps of 1.25, 0.9375, 0.75 and 0.625. The coarsest
+   step that meets every limit at all three sizes is taken, provided that
+   the finer ones meet them too.
+2. **If none does**, or only 0.625: the results at two steps are extrapolated
+   to a step of zero, the error taken as linear or as quadratic in the step,
+   whichever is nearer at the three sizes of check 1. If that fails as well
+   the work stops here and the limit of the tool stays 1.2.
+3. The way chosen on sizes it was not chosen on: x = 30, 50, 80 and 100, all
+   within the limits. Single spheres have resonances (section 201), but the
+   absorption of 0.008 damps the sharp ones. Reported only: 1.53 + 0.001i at 40.
+4. Random orientation against the package's T matrix, a/b 0.5, 2 and 3 at
+   x_v = 20 and 30, 24 tilts: the same limits.
+
+The products and the time are reported. A limit missed is recorded and not
+moved. Tools and data only; nothing in the package changes.
+
+**Changed while the checks ran** (checks 1 and 3 and x_v = 20 of check 4 were
+seen, x_v = 30 was not). The package's T matrix does not converge at x_v = 30
+for this index at any of the three shapes, so the reference there is the
+tool's in double-double, at n_max 80, 70 and 80 for a/b 0.5, 2 and 3; twelve
+orders more change its C_ext and C_sca by less than 2e-7. The sphere of 1.53 +
+0.001i at x = 40, reported only, did not converge in 600 products at the step
+of 0.9375 (a residual of 1.4e-3); since the products fell with a finer step in
+check 1, 0.75 is tried as well.
+
+## 219. What the package says about the size of hard spheroids: the plan
+
+Section 218's reference turned up a promise the package does not keep.
+`size_parameter_max` and the documentation give 30 for any index that is not
+soft. At m = 1.53 + 0.008i the T matrix does not converge at a/b 3 from x_v =
+25, at a/b 0.5 from 28 and at a/b 2 at 30. The call stops with "n_max did not
+converge", so no wrong value is returned, but it says neither which particle
+nor what to do, and may come after minutes of work, since the sizes are taken
+in rising order.
+
+**Where it comes from.** Section 188 took its range from section 173's checks
+and said that the package "accepts only that range". The file of those checks
+(`stable_grid.csv`) lacks the very cases: at 1.53 + 0.008i, a/b 0.5 at 25 and
+30, 2 at 30 and 3 from 15. They were compared only where the older method had
+converged. So "the range checked" was too wide there. Asked on 2026-12-27, the
+user wants what the package says put right.
+
+**What is measured**, by `tools/spheroid_package.py`:
+
+1. Where the package's own convergence procedure settles: a/b 0.5, 0.67, 1,
+   1.5, 2 and 3; n 1.05, 1.1, 1.15, 1.2, 1.3, 1.4 and 1.53; k 0, 0.005 and
+   0.01; x_v 10 to 30 in steps of 2.5.
+2. Whether what it returns near the edge is right: for every shape and index
+   with a failure, the largest size below the first failure, against the
+   tool's stable EBCM in double-double at the same orders, C_ext, C_sca and
+   the expansion coefficients within 1e-6 as in section 191; and the same at
+   x_v = 30 for n = 1.2, k = 0.01 at a/b 0.5, 2 and 3.
+3. From 1, the size to which every shape converged, by index. Then 200
+   particles drawn at random below those sizes (shape, index and size off the
+   grid of 1). If any fails, the size given for its index is lowered.
+
+**What changes in the package, set now.**
+
+- No call that works today is refused: the limit stays 30, since a/b 1.5 or 2
+  at 1.53 does converge beyond the size where a/b 3 fails.
+  `size_parameter_max` keeps its values, and its description says that they
+  are what is accepted, not what is sure to converge.
+- The documentation gives the sizes of 3.
+- The error names the particle, its size and radius, and says what to do. It
+  stays a `RuntimeError`.
+- The largest size is computed first, so that a law that cannot be finished
+  stops at once. The sums keep their order, and so their values.
+- If 2 finds a value beyond 1e-6, that is recorded here and told to the user
+  before anything else is changed.
+
+## 220. The backscattering at an index of 1.53 with a finer grid: the results
+
+The numbers are in `examples/data/large/mineral_*.csv` and tested by
+`tests/test_volume_wave_tool.py`. **At a step of 0.9375 / k every required
+check of section 218 is met: the tool reaches an index of 1.53 + 0.008i.** It
+is a tool; the package does not change by it.
+
+1. **The step.** Against Lorenz-Mie, m = 1.53 + 0.008i:
+
+   | x | step | backscattered fraction | 1 - g | light in 140 to 180 |
+   |---|---|---|---|---|
+   | 20 | 1.25 | -4.0 % | -3.6 % | 0.93 |
+   | 40 | 1.25 | -11.4 % | -7.2 % | 0.84 |
+   | 60 | 1.25 | -10.8 % | -6.8 % | 0.77 |
+   | 20 | 0.9375 | -0.5 % | -0.7 % | 1.00 |
+   | 40 | 0.9375 | -1.3 % | -0.4 % | 1.01 |
+   | 60 | 0.9375 | +0.5 % | +0.7 % | 1.06 |
+
+   0.75 and 0.625 meet every limit too, so 0.9375, the coarsest that does, is
+   taken. The products fall with it, from 136 to 92 at x = 60, while the time
+   grows from 46 to 65 s. The extrapolation of check 2 was not needed.
+2. **Sizes it was not chosen on: met.** At x = 30, 50, 80 and 100 C_ext is
+   within 0.27 percent, 1 - g within 0.91, the backscattered fraction within
+   0.68, and the light in 140 to 180 degrees 2 to 7 percent high. x = 100 took
+   84 products and 291 s.
+3. **Random orientation: met.** a/b 0.5, 2 and 3 at x_v = 20 and 30 with 24
+   tilts: C_ext within 0.55 percent, 1 - g within 1.3, the backscattered
+   fraction within 2.0, and the light in 140 to 180 degrees 3 to 7 percent
+   high, in 567 to 1714 s each.
+4. **Weak absorption is not reached.** The sphere of 1.53 + 0.001i at x = 40,
+   reported only, did not converge in 600 products at either step: the
+   residual was 1.4e-3 at 0.9375 and 1.0e-3 at 0.75, where 1e-4 is asked. No
+   file holds these two, since the tool returns nothing then.
+
+The light near 180 degrees is high nearly everywhere, by up to 7.4 percent of
+the 10 allowed, and does not shrink as x grows; sizes beyond 100 have not been
+tried. For minerals in sea water, 1.15 to 1.2 relative to the water, section
+201 and the step of 1.25 stand.
+
+## 221. What the package says about the size of hard spheroids: the results
+
+The numbers are in `examples/data/spheroid/reach*.csv`, made by
+`tools/spheroid_package.py` and tested by `tests/test_spheroid.py`. No value
+the package returns has changed.
+
+1. **Where the package converges** (`reach.csv`). Of 1134 particles 44 do not:
+   all have a real index of 1.3 or more and a/b 0.5, 2 or 3. Up to 1.2, and at
+   a/b 0.67, 1 and 1.5 for every index, all converge up to 30. The sizes at
+   which every shape still converged:
+
+   | real index up to | size parameter | radius at 550 nm in water |
+   |---|---|---|
+   | 1.2 | 30 | 1.96 um |
+   | 1.3 | 27.5 | 1.80 um |
+   | 1.4 | 22.5 | 1.47 um |
+   | 1.53 | 20 | 1.31 um |
+
+   Between two indices of the map the size of the higher one is given. The
+   edge is not always sharp: at 1.53 without absorption a/b 2 fails at 27.5 and
+   converges at 30.
+2. **Near the edge the results are right, but not to 1e-6: the check is
+   missed** (`reach_edge.csv`). Only 3 of the 25 particles have C_ext, C_sca
+   and every expansion coefficient within 1e-6. The worst are 3.9e-6 in
+   C_ext, 3.3e-6 in C_sca and 1.4e-4 in a coefficient. The limit is not moved.
+   What it means for a user was measured besides, after the first coefficients
+   were seen: F11 at every half degree is within 0.052 percent, and the
+   backscattered fraction within 0.0044. The documentation, which gave 1e-6 as
+   the reason for the limit of soft particles, now gives figures for hard ones
+   too. The
+   particle that converges beyond a failure is among them (1.8e-5 in a
+   coefficient).
+3. **Off the grid** (`reach_random.csv`): all 200 particles drawn below the
+   sizes of the table converge, so none of them is lowered.
+
+**What changed in the package**, as section 219 set it: the descriptions of
+`size_parameter_max`, `spheroid_junge` and `spheroid_lognormal`; the page on
+light at depth; the message of the `RuntimeError`, which names the shape,
+index, size and radius; and the order, the largest size first, so that a law
+that cannot be finished stops at its first particle. One wording was added:
+the refusal beyond the limit said that spheroids "were checked to 30", which
+was not so for every index, and now says "are accepted up to 30". Every call
+that worked works, with the same values.
+
+Section 188's sentence that the package accepts only the range of section
+173's checks is corrected by this. **Not done:** making those particles
+converge, which takes more than double precision in the package (section 192).

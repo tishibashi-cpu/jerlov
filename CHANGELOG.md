@@ -4,6 +4,36 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.45.6 — 2026-12-27
+
+What the package says about the size of hard spheroids, and an index of 1.53
+in tools (DECISIONS.md sections 211 to 221). No shipped value changed.
+
+**Corrected.** The documentation and `size_parameter_max` gave a size
+parameter of 30 for every relative index that is not soft. With a real part
+above 1.2 some shapes stop converging before that, and `spheroid_junge` and
+`spheroid_lognormal` then end with an error. Every shape checked, a / b from
+0.5 to 3, converged up to 30 for a real part up to 1.2, 27.5 up to 1.3, 22.5
+up to 1.4 and 20 up to 1.53; the documentation now says so. Near those sizes
+the cross sections hold to 4e-6 and the phase function to 0.06 percent, not to
+1e-6. Minerals in sea water, at 1.15 to 1.2, are not affected.
+
+**Changed.**
+
+- The `RuntimeError` for a spheroid that does not converge names its shape,
+  index, size and radius, and says what to do.
+- The largest spheroids of a distribution are computed first, so that a
+  distribution that cannot be finished stops early. The results are the same.
+
+**New, in tools.** `tools/volume_wave.py` reaches a relative index of 1.53 +
+0.008i with a finer grid: spheres of size parameter 20 to 100 and spheroids in
+random orientation at 20 and 30 are within 2 percent in the backscattered
+fraction, where it was 11 percent low. At 1.53 + 0.001i it did not converge.
+
+**Decided.** The table of large soft spheroids planned in section 210 is not
+made. Its settings and its cost, 126 hours at 24 orientations and 252 at 48,
+are in sections 211 to 217.
+
 ## 1.45.5 — 2026-12-25
 
 A tutorial, three examples and a new page (DECISIONS.md sections 202 to

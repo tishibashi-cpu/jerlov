@@ -266,3 +266,110 @@ def check_soft(path_out, cases=SOFT_CASES, log=print):
         log(row)
         _write(path_out, rows)
     return rows
+
+
+# -- section 219: where the package's particles converge ------------------------
+
+REACH_EPS = (0.5, 0.67, 1.0, 1.5, 2.0, 3.0)
+REACH_N = (1.05, 1.1, 1.15, 1.2, 1.3, 1.4, 1.53)
+REACH_K = (0.0, 0.005, 0.01)
+REACH_X = (10.0, 12.5, 15.0, 17.5, 20.0, 22.5, 25.0, 27.5, 30.0)
+
+
+def _reach_row(case):
+    """Whether the package's convergence procedure settles, and its order."""
+    import time
+    eps, m, x = case
+    t0 = time.perf_counter()
+    try:
+        nmax, _, _ = _tmatrix.converge(eps, x, m, ddelt=spheroid._DDELT,
+                                       equal="volume")
+    except RuntimeError:
+        nmax = ""
+    return {"eps": f"{eps:g}", "n": f"{m.real:g}", "k": f"{m.imag:g}",
+            "x": f"{x:g}", "nmax": nmax,
+            "seconds": f"{time.perf_counter() - t0:.1f}"}
+
+
+def check_reach(path_out, cases=None, workers=4):
+    """Section 219, 1 and 3: one process a particle; set
+    OPENBLAS_NUM_THREADS=1."""
+    import multiprocessing
+    if cases is None:
+        cases = [(e, complex(n, k), x) for e in REACH_EPS for n in REACH_N
+                 for k in REACH_K for x in REACH_X]
+    with multiprocessing.Pool(workers) as pool:
+        rows = pool.map(_reach_row, cases, chunksize=1)
+    _write(path_out, rows)
+    return rows
+
+
+#: Section 221: the largest real index and the size every shape reached.
+REACH = ((1.2, 30.0), (1.3, 27.5), (1.4, 22.5), (1.53, 20.0))
+
+
+def edge_cases(rows):
+    """Section 219, 2: for every shape and index with a failure the largest
+    size below the first, and any size that converged beyond it (added after
+    the map was seen); x_v 30 at n 1.2 besides."""
+    by = {}
+    for r in rows:
+        by.setdefault((float(r["eps"]), complex(float(r["n"]), float(r["k"]))),
+                      []).append((float(r["x"]), r["nmax"] != ""))
+    cases = []
+    for (eps, m), sizes in by.items():
+        failed = [x for x, ok in sizes if not ok]
+        if failed:
+            good = [x for x, ok in sizes if ok]
+            cases.append((m, eps, max(x for x in good if x < failed[0])))
+            cases += [(m, eps, x) for x in good if x > failed[0]]
+    return cases + [(1.2 + 0.01j, eps, 30.0) for eps in (0.5, 2.0, 3.0)]
+
+
+def random_cases(n=200, seed=219):
+    """Section 219, 3: shapes, indices and sizes off the grid, the sizes from
+    half the one given for the index up to it."""
+    rng = np.random.default_rng(seed)
+    cases = []
+    for _ in range(n):
+        eps = math.exp(rng.uniform(math.log(0.5), math.log(3.0)))
+        re, im = rng.uniform(1.06, 1.53), rng.uniform(0.0, 0.01)
+        limit = next(x for top, x in REACH if re <= top)
+        cases.append((round(eps, 3), complex(round(re, 3), round(im, 4)),
+                      round(limit * rng.uniform(0.5, 1.0), 2)))
+    return cases
+
+
+def _edge_row(case):
+    """The package's particle against double-double at the same orders. The
+    last two, F11 at every half degree and the backscattered fraction, were
+    added after the first coefficients were seen."""
+    m, eps, x = case
+    ce, cs, d, nmax = spheroid._particle(eps, x, m)
+    ng = _tmatrix.converge(eps, x, m, ddelt=spheroid._DDELT,
+                           equal="volume")[2]
+    p = tm.particle(eps, x, m, equal="volume", nmax=nmax, ng=ng, ntilde=nmax,
+                    method="stable", precision="double-double")
+    got = _tmatrix.expansion(d, cs, nmax)
+    want = tm.expansion(p["d"], p["csca"], nmax)
+    coef = max(float(np.max(np.abs(got[k] - want[k]))) for k in got)
+    th = np.linspace(0.0, 180.0, 361)
+    f, g = (_tmatrix.scattering_matrix_elements(c, th)["f11"]
+            for c in (got, want))
+    back = tm.backscatter_ratio(got) / tm.backscatter_ratio(want) - 1
+    return {"eps": f"{eps:g}", "n": f"{m.real:g}", "k": f"{m.imag:g}",
+            "x": f"{x:g}", "nmax": nmax, "ng": ng,
+            "rel_cext": f"{ce / p['cext'] - 1:.3e}",
+            "rel_csca": f"{cs / p['csca'] - 1:.3e}", "coef_abs": f"{coef:.3e}",
+            "rel_f11": f"{float(np.max(np.abs(f / g - 1))):.3e}",
+            "rel_back": f"{back:.3e}"}
+
+
+def check_edge(path_out, rows, workers=4):
+    import multiprocessing
+    with multiprocessing.Pool(workers) as pool:
+        out = []
+        for row in pool.imap(_edge_row, edge_cases(rows), chunksize=1):
+            out.append(row)
+            _write(path_out, out)
+    return out

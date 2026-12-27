@@ -15,10 +15,13 @@ Auguie and Le Ru (2013), with the convergence procedure and the
 analytical orientation average of Mishchenko, Travis and Lacis (2002)
 over every order (DECISIONS.md sections 170 to 187, where it was checked
 against Mishchenko's code, his book's tables and extended precision).
-Only the range those checks covered is accepted: a / b from 0.5 to 3,
-the real part of the relative index from 1.01 to 1.53 and its imaginary
-part to 0.01, and size parameters of the sphere of equal volume up to
-30, about 2 micrometres of radius at 550 nm in water. Soft particles, a
+Accepted are a / b from 0.5 to 3, the real part of the relative index
+from 1.01 to 1.53 and its imaginary part to 0.01, and size parameters of
+the sphere of equal volume up to 30, about 2 micrometres of radius at 550
+nm in water. Not every hard particle in that range can be computed: with a
+real part above 1.2 the flattest and longest shapes stop converging before
+30, and the call then ends with an error (section 221;
+:func:`size_parameter_max` gives the sizes). Soft particles, a
 real part of at most 1.05 and an imaginary part of at most 0.005, may
 reach 40, about 2.6 micrometres (section 192): beyond that double
 precision no longer holds the results to 1e-6.
@@ -154,13 +157,33 @@ def size_parameter_max(refractive_index) -> float:
     for this relative index: 40 for soft particles (real part at most
     1.05, imaginary part at most 0.005), 30 for the rest (DECISIONS.md
     section 192). An index outside the range of section 188 is refused
-    as the spheroid functions refuse it."""
+    as the spheroid functions refuse it.
+
+    Accepted does not mean sure to converge. For a real part up to 1.2
+    every shape checked, a / b from 0.5 to 3, converged up to 30. Above it
+    all of them did only up to a size parameter of 27.5 for a real part up
+    to 1.3, 22.5 up to 1.4 and 20 up to 1.53. Beyond those sizes the shapes
+    near a / b 0.5, 2 and 3 can fail, and the call then raises a
+    ``RuntimeError`` that names the particle; a / b from 0.67 to 1.5
+    converged up to 30 at every index checked. Near those sizes the cross
+    sections hold to 4e-6 and the phase function to 0.06 percent, not to the
+    1e-6 of soft particles (section 221)."""
     m = _relative_index(refractive_index)
     _index_in_range(m)
     if (m.real <= SOFT_INDEX_MAX[0] * (1 + 1e-12)
             and m.imag <= SOFT_INDEX_MAX[1] * (1 + 1e-12)):
         return SOFT_SIZE_PARAMETER_MAX
     return SIZE_PARAMETER_MAX
+
+
+def _not_converged(eps, x, r_um, m, err) -> str:
+    return (f"the T matrix of the spheroid of a/b {eps:g}, relative index "
+            f"{m.real:g} + {m.imag:g}i and size parameter {x:.4g} (radius "
+            f"{r_um:.4g} um) did not converge in double precision ({err}). "
+            "No value is returned. End the distribution at a smaller radius "
+            "or take an aspect ratio nearer 1; size_parameter_max gives the "
+            "sizes at which this is known to happen (DECISIONS.md section "
+            "221)")
 
 
 def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, shapes, inputs,
@@ -179,7 +202,7 @@ def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, shapes, inputs,
                  else "this index")
         raise ValueError(
             f"the largest size parameter would be {x_max:.4g}; spheroids "
-            f"of {which} were checked to {x_lim:g}, a radius of "
+            f"of {which} are accepted up to {x_lim:g}, a radius of "
             f"{r_allowed:.4g} um at this wavelength and medium, so the "
             "distribution must end there (DECISIONS.md sections 188 and "
             "192)")
@@ -188,9 +211,19 @@ def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, shapes, inputs,
     t, w = np.polynomial.legendre.leggauss(n)
     r = np.exp((ln_hi - ln_lo) / 2 * t + (ln_hi + ln_lo) / 2)
     dn = number_density(r) * r * w * (ln_hi - ln_lo) / 2      # n(r) dr
-    weighted = [(dni if frac == 1.0 else frac * dni,
-                 _particle(eps, k * ri, m))
-                for eps, frac in shapes for ri, dni in zip(r, dn)]
+    # the largest first: a law that cannot be finished stops at once
+    done = {}
+    for i in reversed(range(n)):
+        for eps, _ in shapes:
+            if (eps, i) in done:
+                continue
+            try:
+                done[eps, i] = _particle(eps, k * r[i], m)
+            except RuntimeError as err:
+                raise RuntimeError(_not_converged(eps, k * r[i], r[i], m,
+                                                  err)) from err
+    weighted = [(dni if frac == 1.0 else frac * dni, done[eps, i])
+                for eps, frac in shapes for i, dni in enumerate(dn)]
     ntot = max(p[3] for _, p in weighted)
     dsum = None
     number = ext = sca = 0.0
@@ -255,7 +288,8 @@ def spheroid_junge(wavelength_nm, /, *, slope=None, r_min_um=None,
     r_min_um, r_max_um:
         The equal-volume radii in micrometres between which there are
         particles; 2 pi r_max n_medium / wavelength at most 30, or 40
-        for a refractive index with n at most 1.05 and k at most 0.005
+        for a refractive index with n at most 1.05 and k at most 0.005.
+        With n above 1.2 some shapes do not converge that far
         (:func:`size_parameter_max`).
     aspect_ratio:
         a / b, a the semi-axis normal to the axis of symmetry and b along
@@ -278,8 +312,10 @@ def spheroid_junge(wavelength_nm, /, *, slope=None, r_min_um=None,
 
     Notes
     -----
-    The range is that of the checks (DECISIONS.md sections 170 to 188);
-    beyond it the call is refused rather than computed. One particle of
+    Beyond the range (DECISIONS.md section 188) the call is refused rather
+    than computed. Within it, a hard particle (n above 1.2) that does not
+    converge raises a ``RuntimeError``; the largest particles are computed
+    first, so that this comes early (section 221). One particle of
     size parameter 30 takes some seconds, one of 40 up to about a
     minute, so a call can take minutes to an hour.
     """
@@ -333,6 +369,11 @@ def spheroid_lognormal(wavelength_nm, /, *, r_mode_um=None, sigma=None,
     Returns
     -------
     :class:`SpheroidScattering`.
+
+    Notes
+    -----
+    As for :func:`spheroid_junge`: a hard particle that does not converge
+    raises a ``RuntimeError``.
     """
     lam, m, n_med = _common(wavelength_nm, refractive_index,
                             medium_refractive_index)

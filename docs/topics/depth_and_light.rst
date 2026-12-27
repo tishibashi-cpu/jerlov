@@ -231,7 +231,7 @@ random orientation: :func:`~jerlov.spheroid_junge` and
 ratio a / b (a normal to the axis of symmetry), and return a
 :class:`~jerlov.SpheroidScattering`, which the Monte Carlo functions take
 as they take a :class:`~jerlov.MieScattering`. They are refused beyond
-the range their checks covered: a / b from 0.5 to 3, the real part of the
+this range: a / b from 0.5 to 3, the real part of the
 relative index from 1.01 to 1.53 and its imaginary part to 0.01, and
 equal-volume radii to a size parameter of 30 (about 2 micrometres at
 550 nm in water). A call takes seconds to minutes (DECISIONS.md sections
@@ -241,6 +241,36 @@ part of at most 1.05 and an imaginary part of at most 0.005, may reach a
 size parameter of 40, about 2.6 micrometres
 (:func:`~jerlov.size_parameter_max`); beyond it double precision no
 longer holds the results to 1e-6 (DECISIONS.md sections 190 to 192).
+
+Within that range not every hard particle can be computed. Up to these size
+parameters every shape checked converged, a / b from 0.5 to 3:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Real part of the relative index
+     - Size parameter
+     - Radius at 550 nm in water
+   * - up to 1.2
+     - 30
+     - 1.96 micrometres
+   * - up to 1.3
+     - 27.5
+     - 1.80 micrometres
+   * - up to 1.4
+     - 22.5
+     - 1.47 micrometres
+   * - up to 1.53
+     - 20
+     - 1.31 micrometres
+
+Beyond them the shapes near a / b 0.5, 2 and 3 can fail to converge. The call
+then ends with a ``RuntimeError`` that names the particle, and returns no
+value. Shapes from 0.67 to 1.5 converged up to 30 at every index checked.
+Near the sizes of the table the cross sections hold to 4e-6 and the phase
+function to 0.06 percent, against extended precision.
+Minerals in sea water, at 1.15 to 1.2 relative to the water, are not affected
+(DECISIONS.md section 221).
 
 `particles_to_light_field.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/particles_to_light_field.py>`_
 goes from a size distribution and a volume of particles to a, b and the

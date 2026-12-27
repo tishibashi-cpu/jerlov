@@ -1,5 +1,6 @@
 """The volume integral equation for large soft spheroids,
-tools/volume_wave.py, DECISIONS.md sections 196, 197, 200 and 201."""
+tools/volume_wave.py, DECISIONS.md sections 196, 197, 200, 201 and
+220."""
 
 from __future__ import annotations
 
@@ -283,3 +284,73 @@ def test_the_time_of_a_random_soft_spheroid():
     seconds = [int(rows[x, "2"]["seconds"]) for x in ("60", "100")]
     assert seconds == [568, 2579]
     assert [int(old[x, "2"]["seconds"]) for x in ("60", "100")] == [856, 5715]
+
+
+# -- a mineral's index, sections 218 and 220 ------------------------------------
+
+def _section_220():
+    text = (ROOT / "DECISIONS.md").read_text()
+    return " ".join(text.split("## 220. ")[1].split("\n## ")[0].split())
+
+
+def _meets(row):
+    try:
+        _within(row)
+    except AssertionError:
+        return False
+    return True
+
+
+def test_the_step_for_a_mineral():
+    s = _section_220()
+    rows = _by_case("mineral_spheres.csv", "step", "x")
+    for x in ("20", "40", "60"):
+        for step in ("1.25", "0.9375"):
+            r = rows[step, x]
+            assert (f"| {x} | {step} | {100 * float(r['rel_back']):+.1f} % | "
+                    f"{100 * float(r['rel_one_minus_g']):+.1f} % | "
+                    f"{float(r['band_140_180']):.2f} |") in s
+        for step in ("0.9375", "0.75", "0.625"):
+            _within(rows[step, x])
+    assert [_meets(rows["1.25", x]) for x in ("20", "40", "60")] == [
+        True, False, False]
+    old, new = rows["1.25", "60"], rows["0.9375", "60"]
+    assert f"from {old['products']} to {new['products']} at x = 60" in s
+    assert f"from {old['seconds']} to {new['seconds']} s" in s
+
+
+def _worst(rows, key):
+    return 100 * max(abs(float(r[key])) for r in rows)
+
+
+def test_the_mineral_at_other_sizes():
+    s = _section_220()
+    rows = _by_case("mineral_spheres.csv", "step", "x")
+    fresh = [rows["0.9375", x] for x in ("30", "50", "80", "100")]
+    for r in fresh:
+        _within(r)
+    assert f"within {_worst(fresh, 'rel_cext') + 0.005:.2f} percent" in s
+    assert _worst(fresh, "rel_one_minus_g") < 0.91
+    assert _worst(fresh, "rel_back") < 0.68
+    bands = [float(r["band_140_180"]) for r in fresh]
+    assert 1.02 < min(bands) and max(bands) < 1.0745
+    last = rows["0.9375", "100"]
+    assert f"{last['products']} products and {last['seconds']} s" in s
+
+
+def test_the_mineral_in_random_orientation():
+    s = _section_220()
+    rows = _rows("mineral_spheroids.csv")
+    assert {(r["x_v"], r["a_over_b"]) for r in rows} == {
+        (x, eps) for x in ("20", "30") for eps in ("0.5", "2", "3")}
+    for r in rows:
+        assert (r["m"], r["tilts"], r["step"]) == ("1.53+0.008i", "24",
+                                                  "0.9375")
+        _within(r)
+    assert _worst(rows, "rel_cext") < 0.55
+    assert _worst(rows, "rel_one_minus_g") < 1.3
+    assert _worst(rows, "rel_back") < 2.0
+    bands = [float(r["band_140_180"]) for r in rows]
+    assert 1.03 < min(bands) and max(bands) < 1.0745
+    seconds = [int(r["seconds"]) for r in rows]
+    assert f"in {min(seconds)} to {max(seconds)} s each" in s
