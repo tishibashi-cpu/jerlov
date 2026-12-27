@@ -16276,3 +16276,47 @@ depth and the water, so it is not one number of the water.
 
 **What next** is the user's to say: directions other than straight up, a sky
 and waves in the solver, or whether something of it belongs in the package.
+
+## 226. Sky light in the solver with an adjoint: the plan
+
+Of the ways on from section 225 the user chose on 2026-12-27 to add the light
+of the sky. The solver of `tools/adjoint.py` had the sun alone. Tools only.
+
+**What is added.** A share d of the planar irradiance just above the surface
+comes from a sky whose radiance depends on the zenith angle alone, the rest from
+the sun; d = 1 is an overcast. The shape of the sky's radiance is given by the
+caller; uniform radiance, the package's overcast, is the one tried most. Each
+direction in the water inside the cone of refraction gets n^2 t L, L the
+radiance of the direction in air it comes from and t the surface's
+transmittance. A sky that depends on azimuth gives the same Ed, Eu, Eo and Lu
+as its mean over azimuth, so nothing is lost for these.
+
+From one adjoint also comes the derivative by the share, and by the sky's
+radiance from every direction the solver has.
+
+**The checks, set now.**
+
+1. Without scattering: Ed at 0 and 5 m, a = 0.2, against the integral over the
+   sky by 2000 points, uniform and L ~ 1 + 2 cos(zenith), within 1e-3 relative.
+2. The sky as many suns: the results for the two skies against the sum of
+   solutions for the sun at 60 zenith angles weighed by the sky, in the three
+   layers of section 222, Ed, Eu, Eo and Lu at four depths within 1e-3. The
+   beam and the sky enter by different ways, so this checks both.
+3. Against stored runs: the 24 of `black_bottom.csv` with 30 percent of the
+   light below the surface from a uniform sky, at least 22 within three
+   standard errors (they are waters whose stored errors section 225 found too
+   small at times).
+4. Against the package's Monte Carlo under an overcast, new runs: a = 0.1, 0.2
+   and 0.5 with b = 0.2, 1 and 0.5, a Fournier-Forand of backscatter share
+   0.018, Ed, Eu, Eo and Lu at 1, 4 and 8 m, 1 million photons in each of 10
+   batches: at least 95 percent of the 36 within three standard errors.
+5. The default of 16 directions a range holds: doubling moves Ed, Eu and Eo by
+   less than 0.1 percent and Lu by less than 0.5 under both skies in problems
+   1 and 2's waters. If not, how the sky enters is changed, and said.
+6. The derivative by the share and by the sky's radiance in one direction
+   against differences, within 1e-5. Without a sky every stored number of
+   sections 223 and 225 stays as it is.
+
+**Then, reported:** what the sky does to rrs over the black bottom in section
+225's 24 cells, and to Kd and rrs of deep water with the sun at 30 and 60
+degrees, for shares of 0, 0.3 and 1.
