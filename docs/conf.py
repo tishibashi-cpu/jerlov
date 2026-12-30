@@ -39,7 +39,8 @@ templates_path = ["_templates"]
 html_context = {"theme_og_root": html_baseurl}
 
 html_theme = "alabaster"
-html_title = "jerlov – Inherent Optical Properties of the Jerlov Optical Water Types"
+html_title = ("jerlov – Inherent Optical Properties of the "
+              "Jerlov Optical Water Types")
 html_theme_options = {
     "description": "The Jerlov optical water types, with provenance",
     "github_user": "tishibashi-cpu",
