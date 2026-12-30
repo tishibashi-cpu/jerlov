@@ -16090,3 +16090,401 @@ that worked works, with the same values.
 Section 188's sentence that the package accepts only the range of section
 173's checks is corrected by this. **Not done:** making those particles
 converge, which takes more than double precision in the package (section 192).
+
+## 222. A solver without noise that also gives the sensitivities, in tools: the plan
+
+Asked on 2026-12-27 for the next work, the user chose the trial of the
+discrete ordinates with an adjoint, planned since section 138. A draft of that
+time is lost; this is written anew. The scope of the package (section 138) does
+not change: this is a tool, and whether any of it enters the package is a
+later question.
+
+**What it is for.** The Monte Carlo has noise, which hides small effects: how
+the reflectance answers to a, to b, to the bottom or to the scattering at one
+angle has been found by running pairs of cases (sections 114, 134 and 135). An
+adjoint solution gives the derivative of one result by every input at once, for
+about the cost of one more solution.
+
+**The equation.** The scalar equation in plane layers, each homogeneous, under
+a flat surface, over a Lambertian bottom or without one, lit by the sun. Ed,
+Eu, Eo and the radiance looking straight down need only the mean over azimuth,
+so only that is solved. Not in it: other directions, waves, polarisation,
+an atmosphere, Raman scattering.
+
+**The method**, `tools/adjoint.py`, derived here:
+
+- Gauss-Legendre directions in each of the two ranges of the cosine that total
+  reflection separates, upward and downward. The sun's direct beam and the
+  direction straight up are two more directions, which the others do not
+  receive from as part of the quadrature: the beam feeds them, straight up only
+  receives. So there is no source term, and a layer obeys dI/dz = M I.
+- The phase function enters by its Legendre moments, truncated at the order the
+  directions can carry, the rest of the forward peak taken as going straight on
+  (the delta-M idea of Wiscombe 1977, cited from memory of the literature and
+  not read here).
+- Each layer is solved exactly in depth by the eigenvectors of M, the unknowns
+  scaled so that no exponential grows; the layers by block elimination.
+- The adjoint: the transposed system, solved once for a result J, and the
+  integral over depth of adjoint times light, which is a sum of exponentials.
+  It gives dJ by a and by every Legendre moment of the volume scattering
+  function in each layer, hence by b, and as a function K(psi) of the angle:
+  dJ is the integral of K times the change of the function over solid angle,
+  the extinction it brings included.
+
+**The checks, set now.**
+
+1. Closed forms. For isotropic scattering, albedo 0.5, 0.72 and 0.9: the
+   slowest decay and Eu / Ed deep down against the exact ones (section 40)
+   within 1e-6, and without a surface (index 1) the radiance straight up at the
+   top against Chandrasekhar's H functions within 1e-5, for the sun at 0, 30
+   and 60 degrees. Without scattering Beer's law within 1e-10. Gershun's law,
+   the loss of net irradiance against a times the integral of Eo, within 1e-9.
+2. Mobley et al. (1993), problems 1, 2, 3 and 6 by the measure of sections 140
+   and 164 with no standard error: |x - mean| <= 2 s + 0.005 mean, in at least
+   90 percent of the 51 entries. Problem 3's profile in layers of 0.5 m, the
+   water below 60 m as C0's.
+3. The package's Monte Carlo on the same problems, stored in
+   `runs_all_facets.csv` and `stratified.csv`: within three of its standard
+   errors in at least 95 percent of the entries.
+4. The number of directions: the default is the smallest of 8, 16, 24, 32 and
+   48 a range at which doubling moves Ed, Eu and Eo by less than 0.1 percent
+   and Lu by less than 0.5 in problems 1 and 2.
+5. The adjoint against central differences, in three layers over a bottom,
+   for rrs, Kd between two depths and Eu / Ed: by a and b of each layer, the
+   bottom's albedo, and a bump of the volume scattering function at 10, 60, 90
+   and 140 degrees, within 1e-5 relative.
+6. K(0) = 0: light scattered by no angle changes nothing. Within 1e-9 of the
+   largest |K|.
+7. The time of one solution and of the adjoint is reported.
+
+Problems 1, 2 and 6 have 42 entries and problem 3 has nine. If 1 or 5 fails the tool is wrong and is mended; 2, 3 and 4 are
+recorded as they fall. **After that**, in a section of its own: the first use, the
+question of section 135, which angles of the phase function set the rrs over a
+black bottom.
+
+## 223. A solver without noise that also gives the sensitivities, in tools: the results
+
+`tools/adjoint.py`; the numbers are in `examples/data/adjoint/*.csv`, made by
+`python tools/adjoint.py checks examples/data/adjoint` in under a minute, and
+tested by `tests/test_adjoint_tool.py`. **Every check of section 222 is met.**
+
+**Changed after the first run.** With the truncated series alone, Lu with Table
+2's peaked function stood 5.0 and 5.2 of the Monte Carlo's standard errors off
+at 24 directions a range, slowly shrinking with more. The beam scattered once
+straight up is now taken from the function itself at that one angle. The
+gradient by that value stands apart from K(psi) for the same reason: it belongs
+to a single angle, where the exact K has a spike.
+
+1. **Closed forms: met.** The decay and Eu / Ed of isotropic scattering within
+   4.8e-8, the radiance against Chandrasekhar's H functions within 2.3e-8,
+   Beer's law and Gershun's law within 1e-12.
+2. **Mobley et al. (1993): met, 51 of the 51 entries.** Ed is 0.996 to 1.068
+   of Table 5's mean, Eou 0.899 to 1.060 and Lu 0.927 to 1.278, the widest
+   where the 1993 codes themselves spread most.
+3. **The package's Monte Carlo: met, 50 of the 51 entries** within three
+   standard errors. The one is Eou at an optical depth of 10 in problem 2 with
+   an albedo of 0.2, 3.4 of them, where few photons return.
+4. **Directions: 16 a range**, 32 up and 32 down. Doubling them moves Ed, Eu
+   and Eo by at most 0.045 percent and Lu by 0.17; 8 miss with Lu at 1.5.
+5. **The adjoint: met**, 57 derivatives against differences, the worst 1.6e-6
+   apart, where the derivative itself is 1.6e-7 and the differences lose
+   digits.
+6. **K(0) = 0: met**, within 1e-15 of the largest. It holds by construction.
+7. **Time.** One layer takes 2 ms, and all the derivatives of one result
+   another 0.4 ms.
+
+What it does not do is what section 222 left out: directions other than the
+mean over azimuth, waves, polarisation, sky light, Raman scattering. Water with
+no absorption at all is refused, since two of the rates are then zero.
+
+## 224. Which angles of the phase function set the rrs over a black bottom: the plan
+
+The first use of section 223's tool. Question 5 of OPEN_QUESTIONS.md found that
+bb/b does not fix the rrs of shallow water over a black bottom. Section 135
+asked whether the backward half of the phase function does, by pairs of Monte
+Carlo runs: it had the larger effect in 49 of 72 pairs where 54 were asked, and
+the rest were put down to noise. Without noise that can be settled.
+
+`tools/adjoint_phase.py`, with the waters of `tools/shallow_rrs_mc.py`: the same
+24 cells, three stations, their Fournier-Forands and the halves exchanged.
+
+1. **The tool against the stored runs**: the 270 of `monte_carlo.csv`, the 48
+   other stations of `black_bottom.csv`, the 72 of `fournier_forand.csv` and
+   the 144 of `halves.csv`, with the runs' cut below 1 degree. At least 95
+   percent within three standard errors.
+2. **Section 135's measure 1 again**, without noise: the backward effect the
+   larger in at least 54 of the 72 pairs. And its measure 2: a correlation of
+   at least 0.9 in the 8 cells.
+3. **By angle.** The change of rrs for a change of the logarithm of the
+   particles' function, by angle, from one adjoint: its parts from below 10
+   degrees, 10 to 90, 90 to 180, and the one angle of single scattering.
+   Reported, with b following the function (a held).
+4. **What the kernel is good for**: the difference of rrs between a station and
+   its Fournier-Forand, from the kernel at the mean of the two, against the
+   difference solved: within 5 percent of it or 1 percent of the rrs in every
+   one of the 72 pairs.
+5. **The cut**: what leaving out scattering below 1 degree does to the rrs,
+   reported.
+
+## 225. Which angles of the phase function set the rrs over a black bottom: the results
+
+`tools/adjoint_phase.py`, about six seconds; the numbers are in
+`examples/data/adjoint/phase_*.csv` and tested by `tests/test_adjoint_tool.py`.
+
+1. **Against the stored runs: met, 515 of 534** within three standard errors
+   (96.4 percent, 95 asked). Three of the misses are far, 7.2, 8.0 and 10.2.
+   **Where they part, the Monte Carlo's standard error is too small**, checked
+   after they were seen: four of those runs made again with sixteen other seeds
+   (`phase_seeds.csv`) average within 1.1 standard errors of the tool. In the
+   furthest the runs scatter by 8.2e-5 where the stored run gave 2.42e-6 as its
+   error. In water that scatters little, a few photons that turn nearly
+   straight up carry much of the estimate; a run that has none is low and does
+   not show it. The errors stored in `examples/data/shallow_rrs_mc` are to be
+   read so for thin water. Nothing there is changed.
+   Question 5's misses stand: with the tool in place of the Monte Carlo the
+   model is within 10 percent in 239 of the 270 runs, not 236, and high by more
+   in 11 black-bottom cells, not 13.
+2. **Section 135's measures, without noise: both met.** The backward half has
+   the larger effect in 55 of the 72 pairs, where 54 were asked and the Monte
+   Carlo gave 49: by a hair. For AUTEC 8 and HAOCE 11 it is 42 of 48. For
+   NUC 2240 it is 13 of 24, and that is not noise as section 135 supposed: its
+   two halves differ from its Fournier-Forand's equally little, by 0.013 and
+   0.014 in the median. The correlation with the ratio at the angle of single
+   scattering is 0.988 in the 8 cells.
+3. **By angle.** The change of ln rrs for a change of the logarithm of the
+   particles' function, the median over 36 pairs each:
+
+   | bp/a | below 10 | 10 to 90 | 90 to 180 | the angle of single scattering |
+   |---|---|---|---|---|
+   | 3 | 0.000 | 0.030 | 0.227 | 0.579 |
+   | 30 | 0.007 | 0.281 | 0.551 | 0.140 |
+
+   Where scattering is low the one angle from the sun to straight up carries
+   more than the rest together in the median; where it is high the whole backward half
+   does, and the forward half beyond 10 degrees a good part. The 90 to 180
+   column leaves the one angle out. Scattering by less than 10 degrees moves
+   the rrs by 0.021 at most.
+4. **The kernel as a predictor: met in all 72.** From one solution at the mean
+   of two phase functions it gives the difference of their rrs within 0.12
+   percent of the rrs, and within 4.1 percent of the difference itself.
+5. **The cut** at 1 degree changes the rrs by 0.017 percent at most.
+
+So bb/b does not order the rrs because bb weighs all backward angles alike,
+while the light that is seen weighs them by K. What does order it is the sum
+of K times the function, which one adjoint gives. It depends on the sun, the
+depth and the water, so it is not one number of the water.
+
+**What next** is the user's to say: directions other than straight up, a sky
+and waves in the solver, or whether something of it belongs in the package.
+
+## 226. Sky light in the solver with an adjoint: the plan
+
+Of the ways on from section 225 the user chose on 2026-12-27 to add the light
+of the sky. The solver of `tools/adjoint.py` had the sun alone. Tools only.
+
+**What is added.** A share d of the planar irradiance just above the surface
+comes from a sky whose radiance depends on the zenith angle alone, the rest from
+the sun; d = 1 is an overcast. The shape of the sky's radiance is given by the
+caller; uniform radiance, the package's overcast, is the one tried most. Each
+direction in the water inside the cone of refraction gets n^2 t L, L the
+radiance of the direction in air it comes from and t the surface's
+transmittance. A sky that depends on azimuth gives the same Ed, Eu, Eo and Lu
+as its mean over azimuth, so nothing is lost for these.
+
+From one adjoint also comes the derivative by the share, and by the sky's
+radiance from every direction the solver has.
+
+**The checks, set now.**
+
+1. Without scattering: Ed at 0 and 5 m, a = 0.2, against the integral over the
+   sky by 2000 points, uniform and L ~ 1 + 2 cos(zenith), within 1e-3 relative.
+2. The sky as many suns: the results for the two skies against the sum of
+   solutions for the sun at 60 zenith angles weighed by the sky, in the three
+   layers of section 222, Ed, Eu, Eo and Lu at four depths within 1e-3. The
+   beam and the sky enter by different ways, so this checks both.
+3. Against stored runs: the 24 of `black_bottom.csv` with 30 percent of the
+   light below the surface from a uniform sky, at least 22 within three
+   standard errors (they are waters whose stored errors section 225 found too
+   small at times).
+4. Against the package's Monte Carlo under an overcast, new runs: a = 0.1, 0.2
+   and 0.5 with b = 0.2, 1 and 0.5, a Fournier-Forand of backscatter share
+   0.018, Ed, Eu, Eo and Lu at 1, 4 and 8 m, 1 million photons in each of 10
+   batches: at least 95 percent of the 36 within three standard errors.
+5. The default of 16 directions a range holds: doubling moves Ed, Eu and Eo by
+   less than 0.1 percent and Lu by less than 0.5 under both skies in problems
+   1 and 2's waters. If not, how the sky enters is changed, and said.
+6. The derivative by the share and by the sky's radiance in one direction
+   against differences, within 1e-5. Without a sky every stored number of
+   sections 223 and 225 stays as it is.
+
+**Then, reported:** what the sky does to rrs over the black bottom in section
+225's 24 cells, and to Kd and rrs of deep water with the sun at 30 and 60
+degrees, for shares of 0, 0.3 and 1.
+
+## 227. Sky light in the solver with an adjoint: the results
+
+`tools/adjoint.py` takes `sky_share` and the shape of the sky's radiance; the
+checks are `tools/adjoint_sky.py`, about four minutes, nearly all of it Monte
+Carlo; the numbers are in `examples/data/adjoint/sky_*.csv` and tested by
+`tests/test_adjoint_tool.py`. **Every check of section 226 is met but the fifth,
+which asked for more directions.**
+
+**What was changed for check 5.** With a sky, Lu in Table 2's water of albedo
+0.2 moves on doubling the directions by 1.13 percent at 16, 0.69 at 24 and
+0.10 at 32, where 0.5 is allowed; Ed, Eu and Eo pass at 8. The cause is that of
+section 223: light scattered once straight up by the truncated series, here
+from every direction of the sky. The plan spoke of changing how the sky enters.
+Taking the function itself for each of those directions would do it, but would
+make K(psi) a row of spikes that no longer reads as a function of the angle. So
+the directions are 32 a range with a sky, and stay 16 with the sun alone. The
+files of sections 223 and 225 are as they were.
+
+1. **Without scattering: met**, within 1.5e-5.
+2. **As many suns: met**, Ed, Eu and Eo within 1.8e-5 and Lu within 6.7e-5.
+3. **The stored runs with 30 percent sky: met**, 23 of 24 within three standard
+   errors, the largest 3.3.
+4. **The package's Monte Carlo under an overcast: met**, 35 of 36, the largest 3.3
+   (Eo, where the two are 0.07 percent apart).
+5. **Directions: 32**, as above.
+6. **The derivatives: met**, within 7e-9.
+
+**What the sky does.** The rrs over the black bottom against the sun alone, the
+range over the 8 cells of each sun, by the share of the light above the surface
+that comes from a uniform sky:
+
+| share | sun at 0 | at 30 | at 60 |
+|---|---|---|---|
+| 0.3 | 1.007 to 1.047 | 1.007 to 1.028 | 0.976 to 0.992 |
+| 1 | 1.025 to 1.159 | 1.024 to 1.095 | 0.919 to 0.975 |
+
+In deep water with NUC 2240's particles an overcast makes Kd 1.035 to 1.098
+and rrs 1.009 to 1.021 of what the sun at 30 degrees gives, and 0.896 to 0.959
+and 0.977 to 0.992 at 60. Kd is taken over the first 1 / a metres.
+So an overcast acts on the Kd like a sun between the two.
+
+## 228. Directions other than straight up in the solver with an adjoint: the plan
+
+Of the ways on from section 227 the user chose on 2026-12-27 the radiance in
+other directions. `tools/adjoint.py` solves the mean over azimuth, which is
+enough for Ed, Eu, Eo and Lu straight up and for nothing else. Tools only; the
+scope of the package (section 138) does not change.
+
+**The method**, derived here:
+
+- The radiance is a sum of cos(m phi) terms, phi the azimuth from the
+  direction away from the sun, as in `monte_carlo_light_field`. Each m obeys
+  the equation of section 222 with the Legendre polynomials replaced by the
+  associated ones, normalised so that the addition theorem has weights 1 and 2;
+  so the same layers, elimination and adjoint serve every m. The bottom and the
+  sky enter m = 0 alone, the beam enters each m alike.
+- A direction asked for is one more direction of weight 0, down and up at the
+  same angle, since the surface turns the one into the other. It receives from
+  the others and feeds none, so adding it changes nothing else.
+- The beam scattered once into it is taken from the volume scattering function
+  itself at the angle between the two, not from the truncated series (section
+  223 needed that for straight up): the series leaves it out, and a separate
+  system without scattering between directions carries it, through the layers
+  and the reflection at the surface.
+- The derivatives are the sum over m of those of section 222, and by the
+  function's value at the one angle of single scattering of each direction.
+- What is given is the light that has been scattered, or comes from the sky; the
+  sun's own beam is not a radiance. Close to the beam the truncated peak is
+  wrong beyond the first scattering, so the checks leave out directions within
+  20 degrees of the beam in the water and report them apart.
+
+**The checks, set now.**
+
+1. Closed forms without a surface (index 1), water without end, at the top, for
+   the sun at 30 and 60 degrees and light leaving at 0, 40 and 70 degrees from
+   the vertical: isotropic scattering of albedo 0.5 and 0.9 against
+   Chandrasekhar's H functions, no azimuth in it; and Rayleigh's scalar
+   function 1 + cos^2, whose cos(phi) and cos(2 phi) parts have closed forms with
+   H functions of their own. Within 1e-5 relative.
+2. Within the tool: straight up as a direction asked for against Lu within
+   1e-10; with the sun overhead no change with azimuth, within 1e-10; the
+   radiance integrated over the upward half against Eu and Eou in the three
+   layers of section 222, at 0 and 5 m, within 1e-3.
+3. Reciprocity without a surface: the radiance leaving, over the beam's
+   irradiance on the horizontal, unchanged on exchanging the two directions, for
+   Table 2's peaked function of albedo 0.2 and 0.9, within 1e-6.
+4. Against the package's Monte Carlo, new runs: the three waters of section
+   226, sun at 40 degrees, at 1 and 4 m, in cells of 10 degrees of zenith by 30
+   of azimuth, 1 million photons in each of 20 batches. The tool is averaged
+   over the cell. At least 95 percent of the cells that lie wholly beyond 20
+   degrees of the beam within three standard errors.
+5. The number of directions a range: the smallest of 16, 24, 32 and 48 at which
+   doubling moves the radiance by less than 0.5 percent, in problems 1 and 2's
+   waters at 1 and 5 m, in directions every 10 degrees from 10 to 170 but 90,
+   at azimuths 0, 90 and 180, those within 20 degrees of the beam left out. If
+   none does, the best is taken and said.
+6. The adjoint against central differences in the three layers, for the
+   radiance at one upward and one downward direction over Ed, by all the inputs
+   of section 222, within 1e-5.
+7. A uniform sky as many suns, for upward directions, within 0.5 percent.
+8. Every stored file of sections 223, 225 and 227 comes out as it was. The time
+   of a solution and of a gradient is reported.
+
+If 1, 2, 3, 6 or 8 fails the tool is wrong and is mended; 4, 5 and 7 are recorded
+as they fall. **Then, reported:** the light leaving the sea towards a sensor at 40
+degrees from the vertical and 135 from the sun, against straight up, in the deep
+waters of section 227, and which angles of the phase function that ratio answers
+to.
+
+## 229. Directions other than straight up in the solver with an adjoint: the results
+
+`tools/adjoint_views.py`, on `tools/adjoint.py`; the numbers are in
+`examples/data/adjoint/views_*.csv` and tested by
+`tests/test_adjoint_views_tool.py`. All but the Monte Carlo takes about three minutes.
+**Every check of section 228 is met.**
+
+1. **Closed forms: met**, isotropic scattering within 3.7e-8 and the cos(phi) and
+   cos(2 phi) parts of Rayleigh's within 4.1e-7.
+2. **Within the tool: met.** Straight up within 1e-15 of Lu, no change with
+   azimuth under an overhead sun within 1e-13, and Eu and Eou from the radiance
+   within 3.9e-5.
+3. **Reciprocity: met**, within 1e-13.
+4. **The package's Monte Carlo: met, 595 of the 600 cells** beyond 20 degrees
+   of the beam within three standard errors, the largest 3.8; the median
+   standard error is 0.69 percent. Of the 48 cells nearer, 36 agree: all 36 that
+   lie 5 degrees or more from the beam, and none of the 12 within, where the tool
+   is 0.67 to 1.02 of the Monte Carlo. So the 20 degrees were cautious for
+   cells this wide. At a point they are not: see 5.
+5. **Directions: 16 a range**, the smallest tried, as section 223 has for Lu.
+   Doubling them moves the radiance by at most 0.21 percent beyond 20 degrees of the
+   beam, and by as much as 81 percent within. More directions mend that
+   slowly, 31 percent at 48.
+6. **The adjoint: met**, 38 derivatives within 1e-7.
+7. **The sky as many suns: met**, within 7.8e-5. With a sky the directions
+   are 32, as in section 227.
+8. **The stored files** of sections 223, 225 and 227 come out byte for byte as
+   they were, but for the seconds in `timing.csv`. A solution for one direction
+   takes 0.10 s in one layer and its derivatives 0.01, 32 parts of azimuth in
+   place of one.
+
+**Changed after the first run.** The beam's single scattering was solved for all
+directions in one matrix and 1700 of them exhausted the memory; they go in
+twelves now, since none feeds another. A layer cut by a depth takes its modes
+from the first cut rather than solving again. The first run of checks 1 to 4 and
+7 had 32 directions a range; when check 5 gave 16 by its rule, they were made
+again with 16, the Monte Carlo's numbers kept, and met the same.
+
+**What the direction does.** The light leaving the sea at 40 degrees from the
+vertical, 135 from the sun, over that straight up, in the deep waters of section
+227 with NUC 2240's particles:
+
+| bp/a | sun at 30 | at 60 |
+|---|---|---|
+| 3 | 1.073 to 1.074 | 1.102 to 1.117 |
+| 30 | 1.040 | 1.033 to 1.035 |
+
+So a sensor there sees 3 to 12 percent more than one looking straight down, a
+flat surface and black sky taken. **What that ratio answers to** is not mainly the
+angle of single scattering. A change of the logarithm of the particles' function
+moves the ratio's most through the angles from 10 to 90 degrees, by -0.065 to
+-0.008, in each of the eight; those from 90 to 180 give -0.001 to 0.041, the
+single scattering of the two directions together 0.002 to 0.016, and below 10
+degrees -0.002 to -0.001. All are small: a phase function 10 percent higher over
+10 to 90 degrees moves the ratio by 0.7 percent at most.
+
+**Not in it:** waves, polarisation, Raman scattering, and the radiance within a
+few degrees of the beam.

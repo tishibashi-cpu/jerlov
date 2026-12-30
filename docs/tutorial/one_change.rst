@@ -1,3 +1,8 @@
+.. meta::
+   :description: How the sun, sky, wind, bottom and phase function each change
+      the underwater light field, by Monte Carlo runs that differ in one
+      setting.
+
 3. One change at a time
 =======================
 

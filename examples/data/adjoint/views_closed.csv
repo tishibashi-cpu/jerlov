@@ -1,0 +1,67 @@
+check,case,got,want,rel
+isotropic,albedo 0.5 sun 30 out 0 azimuth 45,3.3034777573e-02,3.3034777409e-02,4.95e-09
+isotropic,albedo 0.5 sun 30 out 0 azimuth 135,3.3034777573e-02,3.3034777409e-02,4.95e-09
+isotropic,albedo 0.5 sun 30 out 40 azimuth 45,3.7034556723e-02,3.7034556514e-02,5.66e-09
+isotropic,albedo 0.5 sun 30 out 40 azimuth 135,3.7034556723e-02,3.7034556514e-02,5.66e-09
+rayleigh cos(1 phi),albedo 0.5 sun 30 out 40,-8.0300650166e-03,-8.0300669282e-03,-2.38e-07
+rayleigh cos(2 phi),albedo 0.5 sun 30 out 40,9.8110129981e-04,9.8110141815e-04,-1.21e-07
+isotropic,albedo 0.5 sun 30 out 70 azimuth 45,4.7087288845e-02,4.7087288403e-02,9.39e-09
+isotropic,albedo 0.5 sun 30 out 70 azimuth 135,4.7087288845e-02,4.7087288403e-02,9.39e-09
+rayleigh cos(1 phi),albedo 0.5 sun 30 out 70,-7.0462732788e-03,-7.0462744708e-03,-1.69e-07
+rayleigh cos(2 phi),albedo 0.5 sun 30 out 70,2.8212806115e-03,2.8212808196e-03,-7.38e-08
+isotropic,albedo 0.5 sun 60 out 0 azimuth 45,3.9421749774e-02,3.9421749502e-02,6.90e-09
+isotropic,albedo 0.5 sun 60 out 0 azimuth 135,3.9421749774e-02,3.9421749502e-02,6.90e-09
+isotropic,albedo 0.5 sun 60 out 40 azimuth 45,4.5796802582e-02,4.5796802233e-02,7.60e-09
+isotropic,albedo 0.5 sun 60 out 40 azimuth 135,4.5796802582e-02,4.5796802233e-02,7.60e-09
+rayleigh cos(1 phi),albedo 0.5 sun 60 out 40,-1.0316681897e-02,-1.0316684940e-02,-2.95e-07
+rayleigh cos(2 phi),albedo 0.5 sun 60 out 40,3.7843976646e-03,3.7843991452e-03,-3.91e-07
+isotropic,albedo 0.5 sun 60 out 70 azimuth 45,6.4804136874e-02,6.4804136140e-02,1.13e-08
+isotropic,albedo 0.5 sun 60 out 70 azimuth 135,6.4804136874e-02,6.4804136140e-02,1.13e-08
+rayleigh cos(1 phi),albedo 0.5 sun 60 out 70,-1.0075149989e-02,-1.0075151770e-02,-1.77e-07
+rayleigh cos(2 phi),albedo 0.5 sun 60 out 70,1.2111565736e-02,1.2111568412e-02,-2.21e-07
+isotropic,albedo 0.9 sun 30 out 0 azimuth 45,1.2661755385e-01,1.2661755181e-01,1.61e-08
+isotropic,albedo 0.9 sun 30 out 0 azimuth 135,1.2661755385e-01,1.2661755181e-01,1.61e-08
+isotropic,albedo 0.9 sun 30 out 40 azimuth 45,1.3523324854e-01,1.3523324606e-01,1.83e-08
+isotropic,albedo 0.9 sun 30 out 40 azimuth 135,1.3523324854e-01,1.3523324606e-01,1.83e-08
+rayleigh cos(1 phi),albedo 0.9 sun 30 out 40,-1.4811492384e-02,-1.4811496150e-02,-2.54e-07
+rayleigh cos(2 phi),albedo 0.9 sun 30 out 40,1.8230210819e-03,1.8230213406e-03,-1.42e-07
+isotropic,albedo 0.9 sun 30 out 70 azimuth 45,1.5109745299e-01,1.5109744839e-01,3.04e-08
+isotropic,albedo 0.9 sun 30 out 70 azimuth 135,1.5109745299e-01,1.5109744839e-01,3.04e-08
+rayleigh cos(1 phi),albedo 0.9 sun 30 out 70,-1.2943603340e-02,-1.2943605744e-02,-1.86e-07
+rayleigh cos(2 phi),albedo 0.9 sun 30 out 70,5.2243703215e-03,5.2243708167e-03,-9.48e-08
+isotropic,albedo 0.9 sun 60 out 0 azimuth 45,1.3745333391e-01,1.3745333084e-01,2.24e-08
+isotropic,albedo 0.9 sun 60 out 0 azimuth 135,1.3745333391e-01,1.3745333084e-01,2.24e-08
+isotropic,albedo 0.9 sun 60 out 40 azimuth 45,1.5212771308e-01,1.5212770933e-01,2.46e-08
+isotropic,albedo 0.9 sun 60 out 40 azimuth 135,1.5212771308e-01,1.5212770933e-01,2.46e-08
+rayleigh cos(1 phi),albedo 0.9 sun 60 out 40,-1.8975209548e-02,-1.8975215415e-02,-3.09e-07
+rayleigh cos(2 phi),albedo 0.9 sun 60 out 40,7.0164382174e-03,7.0164410496e-03,-4.04e-07
+isotropic,albedo 0.9 sun 60 out 70 azimuth 45,1.8917033703e-01,1.8917033008e-01,3.67e-08
+isotropic,albedo 0.9 sun 60 out 70 azimuth 135,1.8917033703e-01,1.8917033008e-01,3.67e-08
+rayleigh cos(1 phi),albedo 0.9 sun 60 out 70,-1.8454998553e-02,-1.8455002102e-02,-1.92e-07
+rayleigh cos(2 phi),albedo 0.9 sun 60 out 70,2.2378452852e-02,2.2378458158e-02,-2.37e-07
+straight up,0 m,2.5335493819e-02,2.5335493819e-02,2.22e-16
+straight up,5 m,3.8232047647e-02,3.8232047647e-02,0.00e+00
+over the upward half,eu 0 m,6.6659491462e-02,6.6656907487e-02,3.88e-05
+over the upward half,eu 5 m,1.1520778215e-01,1.1520736860e-01,3.59e-06
+over the upward half,eou 0 m,1.2446181635e-01,1.2446035924e-01,1.17e-05
+over the upward half,eou 5 m,2.1446783792e-01,2.1447319343e-01,-2.50e-05
+sun overhead,0 m direction 1,2.3354343308e-02,2.3354343308e-02,0.00e+00
+sun overhead,0 m direction 2,2.3354343308e-02,2.3354343308e-02,0.00e+00
+sun overhead,0 m direction 4,6.6928351437e-04,6.6928351437e-04,-4.83e-14
+sun overhead,0 m direction 5,6.6928351437e-04,6.6928351437e-04,-4.83e-14
+sun overhead,5 m direction 1,4.2249725284e-02,4.2249725284e-02,0.00e+00
+sun overhead,5 m direction 2,4.2249725284e-02,4.2249725284e-02,0.00e+00
+sun overhead,5 m direction 4,6.3305046829e-02,6.3305046829e-02,0.00e+00
+sun overhead,5 m direction 5,6.3305046829e-02,6.3305046829e-02,0.00e+00
+reciprocity,albedo 0.2 10 and 70 azimuth 0,6.4117537805e-04,6.4117537805e-04,-7.44e-14
+reciprocity,albedo 0.2 10 and 70 azimuth 60,5.8786609320e-04,5.8786609320e-04,-7.03e-14
+reciprocity,albedo 0.2 10 and 70 azimuth 180,4.9948097912e-04,4.9948097912e-04,-5.75e-14
+reciprocity,albedo 0.2 30 and 50 azimuth 0,5.6576837862e-04,5.6576837862e-04,-1.48e-14
+reciprocity,albedo 0.2 30 and 50 azimuth 60,4.7889528543e-04,4.7889528543e-04,1.33e-15
+reciprocity,albedo 0.2 30 and 50 azimuth 180,4.3229153762e-04,4.3229153762e-04,-5.00e-15
+reciprocity,albedo 0.9 10 and 70 azimuth 0,2.3712761179e-02,2.3712761179e-02,-7.23e-14
+reciprocity,albedo 0.9 10 and 70 azimuth 60,2.1915615238e-02,2.1915615238e-02,-4.05e-14
+reciprocity,albedo 0.9 10 and 70 azimuth 180,1.8239160018e-02,1.8239160018e-02,8.66e-15
+reciprocity,albedo 0.9 30 and 50 azimuth 0,2.6873652051e-02,2.6873652051e-02,-4.62e-14
+reciprocity,albedo 0.9 30 and 50 azimuth 60,2.2675378339e-02,2.2675378339e-02,-2.66e-14
+reciprocity,albedo 0.9 30 and 50 azimuth 180,1.7036028793e-02,1.7036028793e-02,-1.63e-14

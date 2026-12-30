@@ -1,3 +1,8 @@
+.. meta::
+   :description: What a radiative transfer calculation in water needs and
+      gives: absorption, scattering, the phase function, the sun, the surface
+      and the bottom.
+
 1. What goes in, what comes out
 ===============================
 

@@ -427,6 +427,17 @@ an explanation was written down before the runs (DECISIONS.md section
   (1.34.1, after a correction to the waves, DECISIONS.md section 140).
   Every difference the records named between this Monte Carlo and Lee
   et al.'s runs has now been tried.
+- Without noise (DECISIONS.md sections 224 and 225; `tools/adjoint_phase.py`,
+  a solver that also gives how the rrs answers to the phase function at each
+  angle, not the example): the backward half has the larger effect in 55 of
+  the 72 pairs. With bp/a 3 the one angle from the sun to straight up carries
+  0.58 of the change of ln rrs in the median, the other backward angles 0.23;
+  with bp/a 30 the backward angles carry 0.55, those from 10 to 90 degrees 0.28
+  and the one angle 0.14. bb weighs the backward angles alike and the light
+  does not, so what orders the rrs is a weighted integral of the phase
+  function whose weights change with the sun, the depth and the water. The
+  same solver in the 270 runs puts the model within 10 percent in 239, not
+  236, and leaves 11 of the 13 in the second group: the miss stands.
 
 **What is not known.** How much of the second group the paper's own runs
 would show: its fits were judged on all runs together, and the 1999 refit's
@@ -435,7 +446,7 @@ known for deep water only; no shallow-water form with water and particles
 apart is in this package. For the second, neither bb/b nor the mean
 cosine orders the miss, and two phase functions with the same bb/b give
 different rrs, so a form taking one of them would not by itself close
-it; what does order it is not found. Where the sun is high and
+it; what does order it is no single number of the water. Where the sun is high and
 scattering is low, the backward half of the phase function, near the
 angle of single scattering, carries most of the difference between two
 phase functions with the same bb/b; elsewhere neither half alone does.
@@ -445,7 +456,8 @@ Carlo was given is not what sets the second group apart from the model;
 nor are the angular quads or the waves. What is left is the model's own
 fit to HydroLight in those cells, which needs HydroLight's output.
 
-**Where.** DATA.md section 50; DECISIONS.md sections 113 to 115 and 134 to 139;
+**Where.** DATA.md section 50; DECISIONS.md sections 113 to 115, 134 to 139, 224
+and 225;
 `examples/shallow_water_closure.py`; `tools/shallow_rrs_mc.py` and
 `tools/lee1998_runs.py`, with their results in
 `examples/data/shallow_rrs_mc/`.

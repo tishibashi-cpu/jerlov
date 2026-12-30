@@ -1,3 +1,8 @@
+.. meta::
+   :description: Water types that change with depth, and light for
+      photosynthesis (PAR) under water, calculated with the jerlov Python
+      package.
+
 Light with depth
 ================
 

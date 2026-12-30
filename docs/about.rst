@@ -1,3 +1,7 @@
+.. meta::
+   :description: Why the jerlov Python package exists, how it is built and
+      tested, and how to report a wrong number in its Jerlov water type data.
+
 About
 =====
 

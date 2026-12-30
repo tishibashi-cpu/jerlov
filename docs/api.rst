@@ -1,3 +1,8 @@
+.. meta::
+   :description: API reference of the jerlov Python package: Jerlov water
+      types, absorption, scattering, Kd, PAR, ocean colour, Monte Carlo light
+      fields and solar heating.
+
 API reference
 =============
 

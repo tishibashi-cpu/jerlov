@@ -4,6 +4,39 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.45.7 — 2026-12-30
+
+A solver without noise for the light under water, in tools, and titles and
+descriptions for the documentation site (DECISIONS.md sections 222 to 229).
+The package's functions are unchanged. No shipped value changed.
+
+**New, in tools.** `tools/adjoint.py` solves the light in homogeneous layers
+under a flat surface by discrete ordinates, over a Lambertian bottom or none,
+and gives with one more solution how a result answers to the absorption and
+the volume scattering function at every angle in each layer, and to the bottom.
+
+- Ed, Eu, Eo and the radiance looking straight down, for the sun: within
+  4.8e-8 of closed forms, and in agreement with all 51 published values of
+  Mobley et al. (1993) for the four problems it can solve.
+- A sky whose radiance depends on the zenith angle, with or without the sun
+  (`tools/adjoint_sky.py`).
+- The radiance in any direction (`tools/adjoint_views.py`): 595 of 600 cells of
+  the package's Monte Carlo within three standard errors. Within a few degrees
+  of the sun's beam it does not hold.
+
+**Found.**
+
+- Question 5 of OPEN_QUESTIONS.md: over a black bottom, where scattering is low,
+  the one angle from the sun to straight up carries more of the reflectance's
+  answer to the phase function than all others together in the median; where
+  it is high the backward half does.
+- Some standard errors stored in `examples/data/shallow_rrs_mc` are too small in
+  water that scatters little, where a few photons carry much of the estimate.
+  The stored values are as they were.
+
+**Docs.** Every page has a description of its own for search engines, and the
+first page the title "Jerlov Optical Water Types in Python – jerlov".
+
 ## 1.45.6 — 2026-12-27
 
 What the package says about the size of hard spheroids, and an index of 1.53

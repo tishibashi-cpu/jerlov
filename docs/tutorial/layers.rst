@@ -1,3 +1,8 @@
+.. meta::
+   :description: Model the light in an ocean with a deep chlorophyll layer in
+      Python, and find what of the layer shows in the reflectance seen from
+      above.
+
 4. A layer you cannot see from above
 ====================================
 

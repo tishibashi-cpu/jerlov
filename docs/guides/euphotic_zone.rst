@@ -1,3 +1,8 @@
+.. meta::
+   :description: Calculate the euphotic zone depth, where PAR falls to 1
+      percent, for the Jerlov water types in Python, and compare it with
+      Jerlov's measurements.
+
 The euphotic zone
 =================
 

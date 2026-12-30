@@ -1,3 +1,8 @@
+.. meta::
+   :description: Calculate how an object looks through water: target and
+      veiling radiance, looking up or down, Akkaynak-Treibitz coefficients and
+      colour differences.
+
 Seeing through water
 ====================
 

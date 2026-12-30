@@ -1,11 +1,18 @@
 {#- The theme's layout, with a card for sharing (DECISIONS.md section 120):
     Open Graph and Twitter tags naming the page and docs/extra/og.png. -#}
 {% extends "!layout.html" %}
+{% block htmltitle %}
+{%- if pagename == root_doc %}
+<title>{{ first_title|e }}</title>
+{%- else %}
+{{ super() }}
+{%- endif %}
+{% endblock %}
 {% block extrahead %}
 {{ super() }}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="jerlov">
-<meta property="og:title" content="{{ title|striptags|e }} · jerlov">
+<meta property="og:title" content="{% if pagename == root_doc %}{{ first_title|e }}{% else %}{{ title|striptags|e }} · jerlov{% endif %}">
 <meta property="og:description" content="The Jerlov optical water types, with provenance: absorption, scattering and Kd from the papers that published them.">
 <meta property="og:image" content="{{ theme_og_root }}og.png">
 <meta property="og:image:width" content="1200">

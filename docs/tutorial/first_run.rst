@@ -1,3 +1,7 @@
+.. meta::
+   :description: Run a first Monte Carlo underwater light field in Python for
+      Jerlov type III water, and read its irradiance, Kd and standard errors.
+
 2. A first light field
 ======================
 

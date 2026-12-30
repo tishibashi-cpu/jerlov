@@ -1,3 +1,8 @@
+.. meta::
+   :description: Ocean colour in Python without a water type: Kd from
+      chlorophyll, absorption and backscattering from Rrs, Secchi depth, and
+      clear-sky sea surface irradiance.
+
 Ocean colour, without a water type
 ==================================
 
