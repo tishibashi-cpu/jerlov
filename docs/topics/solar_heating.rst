@@ -1,3 +1,8 @@
+.. meta::
+   :description: Solar heating of the upper ocean by Jerlov water type: the
+      two-exponential shortwave absorption of Paulson and Simpson (1977) in
+      Python.
+
 Solar heating of the upper ocean
 ================================
 

@@ -1,3 +1,8 @@
+.. meta::
+   :description: Example Python scripts for ocean optics with the jerlov
+      package: underwater light, water colour, vision, remote sensing and
+      upper ocean heating.
+
 Examples
 ========
 

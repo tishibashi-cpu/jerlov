@@ -1,3 +1,8 @@
+.. meta::
+   :description: Open questions in ocean optics where published values
+      disagree, such as pure water absorption and Jerlov's Kd, with numbers on
+      how far apart they are.
+
 Open questions
 ==============
 

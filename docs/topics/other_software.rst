@@ -1,3 +1,8 @@
+.. meta::
+   :description: Export Jerlov water types to other software: RGB absorption
+      and scattering coefficients for renderers, and input for OSOAA and
+      HydroLight.
+
 Water for other software
 ========================
 

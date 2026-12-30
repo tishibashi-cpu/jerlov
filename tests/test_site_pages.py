@@ -452,6 +452,21 @@ def test_the_site_writes_a_sitemap_with_its_pages():
         assert f"<loc>https://tishibashi-cpu.github.io/jerlov/{page}</loc>" in docs_yml
 
 
+def test_every_page_has_a_description_of_its_own():
+    # what a search engine shows below the page's title
+    pages = sorted((ROOT / "docs").rglob("*.rst"))
+    assert len(pages) >= 21
+    seen = {}
+    for page in pages:
+        head = re.match(r"\.\. meta::\n   :description: (.+?)\n\n",
+                        page.read_text(encoding="utf-8"), re.S)
+        assert head, f"{page.name} has no description"
+        text = " ".join(head[1].split())
+        assert 80 <= len(text) <= 200, (page.name, len(text))
+        assert text not in seen, (page.name, seen[text])
+        seen[text] = page.name
+
+
 def test_the_zenodo_record_links_the_site():
     record = json.loads((ROOT / ".zenodo.json").read_text())
     assert {"identifier": "https://tishibashi-cpu.github.io/jerlov/",

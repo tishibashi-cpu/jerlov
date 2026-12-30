@@ -1,3 +1,8 @@
+.. meta::
+   :description: A step-by-step tutorial on the underwater light field: from
+      absorption and scattering to irradiance and radiance by Monte Carlo in
+      Python.
+
 A light field, step by step
 ===========================
 

@@ -1,3 +1,8 @@
+.. meta::
+   :description: How the colour of sunlight changes with depth in Jerlov water
+      types: a Python guide to downwelling light and its share of blue, green
+      and red.
+
 The colour of the light at depth
 ================================
 

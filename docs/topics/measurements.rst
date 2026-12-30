@@ -1,3 +1,8 @@
+.. meta::
+   :description: Start from your own measurement: backscattering, volume
+      scattering and phase functions, material reflectances, and the nearest
+      Jerlov water type.
+
 From a measurement
 ==================
 

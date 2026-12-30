@@ -1,3 +1,8 @@
+.. meta::
+   :description: Five checks for a Monte Carlo light field in water: photon
+      noise, energy balance, another method, a measurement, and what the model
+      leaves out.
+
 5. How to doubt it
 ==================
 

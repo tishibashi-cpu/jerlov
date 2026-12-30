@@ -1,3 +1,8 @@
+.. meta::
+   :description: How a red and a blue surface change colour when seen through
+      metres of water: a Python guide to absorption, scattering and veiling
+      light.
+
 Colours through water
 =====================
 

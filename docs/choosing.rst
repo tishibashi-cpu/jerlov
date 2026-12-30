@@ -1,3 +1,8 @@
+.. meta::
+   :description: Which jerlov function to use for absorption, scattering, Kd,
+      underwater light, reflectance or ocean colour, listed by the data you
+      already have.
+
 Which function to use
 =====================
 
