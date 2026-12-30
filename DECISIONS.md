@@ -16361,3 +16361,71 @@ In deep water with NUC 2240's particles an overcast makes Kd 1.035 to 1.098
 and rrs 1.009 to 1.021 of what the sun at 30 degrees gives, and 0.896 to 0.959
 and 0.977 to 0.992 at 60. Kd is taken over the first 1 / a metres.
 So an overcast acts on the Kd like a sun between the two.
+
+## 228. Directions other than straight up in the solver with an adjoint: the plan
+
+Of the ways on from section 227 the user chose on 2026-12-27 the radiance in
+other directions. `tools/adjoint.py` solves the mean over azimuth, which is
+enough for Ed, Eu, Eo and Lu straight up and for nothing else. Tools only; the
+scope of the package (section 138) does not change.
+
+**The method**, derived here:
+
+- The radiance is a sum of cos(m phi) terms, phi the azimuth from the
+  direction away from the sun, as in `monte_carlo_light_field`. Each m obeys
+  the equation of section 222 with the Legendre polynomials replaced by the
+  associated ones, normalised so that the addition theorem has weights 1 and 2;
+  so the same layers, elimination and adjoint serve every m. The bottom and the
+  sky enter m = 0 alone, the beam enters each m alike.
+- A direction asked for is one more direction of weight 0, down and up at the
+  same angle, since the surface turns the one into the other. It receives from
+  the others and feeds none, so adding it changes nothing else.
+- The beam scattered once into it is taken from the volume scattering function
+  itself at the angle between the two, not from the truncated series (section
+  223 needed that for straight up): the series leaves it out, and a separate
+  system without scattering between directions carries it, through the layers
+  and the reflection at the surface.
+- The derivatives are the sum over m of those of section 222, and by the
+  function's value at the one angle of single scattering of each direction.
+- What is given is the light that has been scattered, or comes from the sky; the
+  sun's own beam is not a radiance. Close to the beam the truncated peak is
+  wrong beyond the first scattering, so the checks leave out directions within
+  20 degrees of the beam in the water and report them apart.
+
+**The checks, set now.**
+
+1. Closed forms without a surface (index 1), water without end, at the top, for
+   the sun at 30 and 60 degrees and light leaving at 0, 40 and 70 degrees from
+   the vertical: isotropic scattering of albedo 0.5 and 0.9 against
+   Chandrasekhar's H functions, no azimuth in it; and Rayleigh's scalar
+   function 1 + cos^2, whose cos(phi) and cos(2 phi) parts have closed forms with
+   H functions of their own. Within 1e-5 relative.
+2. Within the tool: straight up as a direction asked for against Lu within
+   1e-10; with the sun overhead no change with azimuth, within 1e-10; the
+   radiance integrated over the upward half against Eu and Eou in the three
+   layers of section 222, at 0 and 5 m, within 1e-3.
+3. Reciprocity without a surface: the radiance leaving, over the beam's
+   irradiance on the horizontal, unchanged on exchanging the two directions, for
+   Table 2's peaked function of albedo 0.2 and 0.9, within 1e-6.
+4. Against the package's Monte Carlo, new runs: the three waters of section
+   226, sun at 40 degrees, at 1 and 4 m, in cells of 10 degrees of zenith by 30
+   of azimuth, 1 million photons in each of 20 batches. The tool is averaged
+   over the cell. At least 95 percent of the cells that lie wholly beyond 20
+   degrees of the beam within three standard errors.
+5. The number of directions a range: the smallest of 16, 24, 32 and 48 at which
+   doubling moves the radiance by less than 0.5 percent, in problems 1 and 2's
+   waters at 1 and 5 m, in directions every 10 degrees from 10 to 170 but 90,
+   at azimuths 0, 90 and 180, those within 20 degrees of the beam left out. If
+   none does, the best is taken and said.
+6. The adjoint against central differences in the three layers, for the
+   radiance at one upward and one downward direction over Ed, by all the inputs
+   of section 222, within 1e-5.
+7. A uniform sky as many suns, for upward directions, within 0.5 percent.
+8. Every stored file of sections 223, 225 and 227 comes out as it was. The time
+   of a solution and of a gradient is reported.
+
+If 1, 2, 3, 6 or 8 fails the tool is wrong and is mended; 4, 5 and 7 are recorded
+as they fall. **Then, reported:** the light leaving the sea towards a sensor at 40
+degrees from the vertical and 135 from the sun, against straight up, in the deep
+waters of section 227, and which angles of the phase function that ratio answers
+to.
