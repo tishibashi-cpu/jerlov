@@ -36,11 +36,15 @@ _EXTRA_PAGES = ("dive.html", "disagree.html", "waters.html", "shallow.html",
 
 # The theme's layout with a card for sharing (DECISIONS.md section 120).
 templates_path = ["_templates"]
-html_context = {"theme_og_root": html_baseurl}
+html_context = {
+    "theme_og_root": html_baseurl,
+    "first_title": "Jerlov Optical Water Types in Python – jerlov",
+}
 
 html_theme = "alabaster"
-html_title = ("jerlov – Inherent Optical Properties of the "
-              "Jerlov Optical Water Types")
+# Follows each page's own title; the first page has one of its own, for
+# search engines (docs/_templates/layout.html).
+html_title = "jerlov"
 html_theme_options = {
     "description": "The Jerlov optical water types, with provenance",
     "github_user": "tishibashi-cpu",

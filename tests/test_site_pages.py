@@ -467,6 +467,16 @@ def test_every_page_has_a_description_of_its_own():
         seen[text] = page.name
 
 
+def test_the_first_page_has_a_title_of_its_own():
+    conf = (ROOT / "docs" / "conf.py").read_text(encoding="utf-8")
+    title = re.search(r'"first_title": "(.+)"', conf)[1]
+    assert "Jerlov Optical Water Types" in title and len(title) <= 60
+    assert '\nhtml_title = "jerlov"\n' in conf
+    layout = (ROOT / "docs" / "_templates" / "layout.html").read_text(
+        encoding="utf-8")
+    assert "<title>{{ first_title|e }}</title>" in layout
+
+
 def test_the_zenodo_record_links_the_site():
     record = json.loads((ROOT / ".zenodo.json").read_text())
     assert {"identifier": "https://tishibashi-cpu.github.io/jerlov/",
