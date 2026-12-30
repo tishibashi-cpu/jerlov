@@ -16429,3 +16429,62 @@ as they fall. **Then, reported:** the light leaving the sea towards a sensor at 
 degrees from the vertical and 135 from the sun, against straight up, in the deep
 waters of section 227, and which angles of the phase function that ratio answers
 to.
+
+## 229. Directions other than straight up in the solver with an adjoint: the results
+
+`tools/adjoint_views.py`, on `tools/adjoint.py`; the numbers are in
+`examples/data/adjoint/views_*.csv` and tested by
+`tests/test_adjoint_views_tool.py`. All but the Monte Carlo takes about three minutes.
+**Every check of section 228 is met.**
+
+1. **Closed forms: met**, isotropic scattering within 3.7e-8 and the cos(phi) and
+   cos(2 phi) parts of Rayleigh's within 4.1e-7.
+2. **Within the tool: met.** Straight up within 1e-15 of Lu, no change with
+   azimuth under an overhead sun within 1e-13, and Eu and Eou from the radiance
+   within 3.9e-5.
+3. **Reciprocity: met**, within 1e-13.
+4. **The package's Monte Carlo: met, 595 of the 600 cells** beyond 20 degrees
+   of the beam within three standard errors, the largest 3.8; the median
+   standard error is 0.69 percent. Of the 48 cells nearer, 36 agree: all 36 that
+   lie 5 degrees or more from the beam, and none of the 12 within, where the tool
+   is 0.67 to 1.02 of the Monte Carlo. So the 20 degrees were cautious for
+   cells this wide. At a point they are not: see 5.
+5. **Directions: 16 a range**, the smallest tried, as section 223 has for Lu.
+   Doubling them moves the radiance by at most 0.21 percent beyond 20 degrees of the
+   beam, and by as much as 81 percent within. More directions mend that
+   slowly, 31 percent at 48.
+6. **The adjoint: met**, 38 derivatives within 1e-7.
+7. **The sky as many suns: met**, within 7.8e-5. With a sky the directions
+   are 32, as in section 227.
+8. **The stored files** of sections 223, 225 and 227 come out byte for byte as
+   they were, but for the seconds in `timing.csv`. A solution for one direction
+   takes 0.10 s in one layer and its derivatives 0.01, 32 parts of azimuth in
+   place of one.
+
+**Changed after the first run.** The beam's single scattering was solved for all
+directions in one matrix and 1700 of them exhausted the memory; they go in
+twelves now, since none feeds another. A layer cut by a depth takes its modes
+from the first cut rather than solving again. The first run of checks 1 to 4 and
+7 had 32 directions a range; when check 5 gave 16 by its rule, they were made
+again with 16, the Monte Carlo's numbers kept, and met the same.
+
+**What the direction does.** The light leaving the sea at 40 degrees from the
+vertical, 135 from the sun, over that straight up, in the deep waters of section
+227 with NUC 2240's particles:
+
+| bp/a | sun at 30 | at 60 |
+|---|---|---|
+| 3 | 1.073 to 1.074 | 1.102 to 1.117 |
+| 30 | 1.040 | 1.033 to 1.035 |
+
+So a sensor there sees 3 to 12 percent more than one looking straight down, a
+flat surface and black sky taken. **What that ratio answers to** is not mainly the
+angle of single scattering. A change of the logarithm of the particles' function
+moves the ratio's most through the angles from 10 to 90 degrees, by -0.065 to
+-0.008, in each of the eight; those from 90 to 180 give -0.001 to 0.041, the
+single scattering of the two directions together 0.002 to 0.016, and below 10
+degrees -0.002 to -0.001. All are small: a phase function 10 percent higher over
+10 to 90 degrees moves the ratio by 0.7 percent at most.
+
+**Not in it:** waves, polarisation, Raman scattering, and the radiance within a
+few degrees of the beam.

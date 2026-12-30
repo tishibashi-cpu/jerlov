@@ -1,6 +1,6 @@
 """The light field under water without noise, and what it answers to:
-discrete ordinates with an adjoint. DECISIONS.md sections 222, 223, 226 and
-227.
+discrete ordinates with an adjoint. DECISIONS.md sections 222, 223 and 226
+to 229.
 
 The scalar equation of radiative transfer in plane homogeneous layers under a
 flat surface, over a Lambertian bottom or without one, lit by the sun, by a sky
@@ -29,6 +29,9 @@ jerlov.monte_carlo_light_field.
 
     python tools/adjoint.py checks OUT_DIR
     python tools/adjoint_sky.py OUT_DIR          # sections 226 and 227
+    python tools/adjoint_views.py OUT_DIR        # sections 228 and 229
+
+Radiance in other directions than straight up is in tools/adjoint_views.py.
 
 This is a tool for the checks, not part of the package.
 """
@@ -53,9 +56,24 @@ SKY_STREAMS = 32        # and with light from the sky (section 227)
 
 # -- the scattering ------------------------------------------------------------
 
-def legendre(lmax, x):
-    """P_0 to P_lmax at x: an array of lmax + 1 rows."""
+def legendre(lmax, x, order=0):
+    """P_0 to P_lmax at x: an array of lmax + 1 rows. With an ``order`` m, the
+    associated functions times sqrt((l - m)! / (l + m)!), those of l < m 0, so
+    that P_l(cos of the angle between two directions) is the sum over m of
+    their products times cos(m phi), counted twice for m > 0."""
     x = np.asarray(x, dtype=float)
+    if order:
+        p = np.zeros((lmax + 1,) + x.shape)
+        if order > lmax:
+            return p
+        k = np.arange(1, order + 1)
+        p[order] = (math.sqrt(np.prod((2 * k - 1) / (2 * k)))
+                    * np.clip(1 - x ** 2, 0, None) ** (order / 2))
+        for n in range(order + 1, lmax + 1):
+            p[n] = ((2 * n - 1) * x * p[n - 1]
+                    - math.sqrt((n - 1) ** 2 - order ** 2) * p[n - 2]) \
+                / math.sqrt(n ** 2 - order ** 2)
+        return p
     p = np.ones((lmax + 1,) + x.shape)
     if lmax:
         p[1] = x
@@ -142,8 +160,22 @@ class _Layer:
     the rates of the modes that fall downwards (the first half) and of those
     that fall upwards, both positive."""
 
-    def __init__(self, grid, a, vsf, thickness):
+    def __init__(self, grid, a, vsf, thickness, like=None):
+        """``like`` is a layer of the same water, whose modes are taken."""
         self.grid, self.h = grid, thickness
+        if like is None:
+            self._modes(a, vsf)
+        else:
+            self.m, self.gamma, self.v, self.inv = (like.m, like.gamma,
+                                                    like.v, like.inv)
+        self.half = half = grid.mu.size // 2
+        self.e = np.exp(-self.gamma * thickness)
+        # the modes' values: falling ones are 1 at the top, rising at the foot
+        self.top = self.v * np.r_[np.ones(half), self.e[half:]]
+        self.foot = self.v * np.r_[self.e[:half], np.ones(half)]
+
+    def _modes(self, a, vsf):
+        grid = self.grid
         size, half = grid.mu.size, grid.mu.size // 2
         if vsf.moments.size < grid.lmax + 2:
             raise ValueError(f"{grid.lmax + 2} moments are needed")
@@ -155,7 +187,9 @@ class _Layer:
         kernel[grid.sun] = 0.0
         # the beam scattered once straight up, by the function itself and not
         # by its truncated series
-        kernel[grid.nadir, grid.sun] = 2 * math.pi * vsf.at(grid.single)
+        for row, angle in grid.direct:
+            kernel[row, grid.sun] = (0.0 if angle is None
+                                     else 2 * math.pi * vsf.at(angle))
         self.m = (kernel - c * np.eye(size)) / grid.mu[:, None]
         val, vec = np.linalg.eig(self.m)
         if np.max(np.abs(np.imag(val))) > 1e-9 * np.max(np.abs(val)):
@@ -167,11 +201,6 @@ class _Layer:
             raise RuntimeError("the rates do not split; is a zero?")
         self.gamma, self.v = np.abs(val), vec
         self.inv = np.linalg.inv(vec)
-        self.e = np.exp(-self.gamma * thickness)
-        self.half = half
-        # the modes' values: falling ones are 1 at the top, rising at the foot
-        self.top = vec * np.r_[np.ones(half), self.e[half:]]
-        self.foot = vec * np.r_[self.e[:half], np.ones(half)]
 
     def sensitivity(self, w, eta):
         """The integral over the layer of adjoint times light, (i, j) for
@@ -203,16 +232,28 @@ class _Layer:
 
 
 class _Grid:
-    """The directions: downward, the sun last; upward, straight up last."""
+    """The directions: downward, the sun last; upward, straight up last.
 
-    def __init__(self, streams, n_water, sun_zenith_deg):
+    ``order`` is the m of the cos(m phi) part, 0 the mean over azimuth.
+    ``asked`` are cosines of directions of weight 0 beside the others, each
+    downward and upward (section 228); ``angles`` the two angles from the beam
+    to each, down and up, or None where the beam scattered once into it is left
+    out. With ``alone`` there are no other directions."""
+
+    def __init__(self, streams, n_water, sun_zenith_deg, order=0, asked=(),
+                 angles=None, alone=False):
         t, w = np.polynomial.legendre.leggauss(streams)
         mu_c = math.sqrt(max(1 - 1 / n_water ** 2, 0.0))
         ranges = [(0.0, mu_c), (mu_c, 1.0)] if mu_c > 1e-9 else [(0.0, 1.0)]
         mu = np.concatenate([(hi - lo) / 2 * t + (hi + lo) / 2
                              for lo, hi in ranges])
         wt = np.concatenate([(hi - lo) / 2 * w for lo, hi in ranges])
-        self.n_water = n_water
+        if alone:
+            mu = wt = np.zeros(0)
+        own = mu.size
+        asked = np.asarray(asked, dtype=float)
+        mu, wt = np.r_[mu, asked], np.r_[wt, np.zeros(asked.size)]
+        self.n_water, self.order = n_water, order
         # with no sun the beam is empty, and where it would be is no matter
         mu_air = (1.0 if sun_zenith_deg is None
                   else math.cos(math.radians(sun_zenith_deg)))
@@ -224,7 +265,13 @@ class _Grid:
         #: the angle from the beam to straight up
         self.single = math.pi - math.acos(mu_sun)
         self.lmax = 2 * streams - 1
-        self.p = legendre(self.lmax, self.mu)
+        #: the directions the beam's single scattering enters by the function
+        #: itself, and at what angle; None where it is left out
+        self.direct = [(self.nadir, None if order or alone else self.single)]
+        for i in range(asked.size):
+            down, up = (None, None) if angles is None else angles[i]
+            self.direct += [(own + i, down), (self.n + 1 + own + i, up)]
+        self.p = legendre(self.lmax, self.mu, order)
         self.norm = (2 * np.arange(self.lmax + 1) + 1) / 2
         self.back = np.r_[fresnel(mu, n_water, 1.0), 0.0]
         self.entry = (1 - float(fresnel(mu_air, 1.0, n_water))) \
@@ -241,6 +288,9 @@ class _Grid:
         self.rows = {"ed": flux * self.mu * down, "eu": -flux * self.mu * ~down,
                      "eo": flux, "eou": flux * ~down,
                      "lu": np.eye(self.mu.size)[self.nadir]}
+        for i in range(asked.size):
+            self.rows["down", i] = np.eye(self.mu.size)[own + i]
+            self.rows["up", i] = np.eye(self.mu.size)[self.n + 1 + own + i]
 
 
 # -- the layers together ---------------------------------------------------------
@@ -265,10 +315,11 @@ class Solution:
     ``sky_share`` of the irradiance just above the surface comes from a sky of
     the shape ``sky``, a function of the cosine of the zenith angle, the rest
     from the sun; ``sun_zenith_deg`` None is an overcast, a share of 1.
-    ``streams`` None takes STREAMS, or SKY_STREAMS with light from the sky."""
+    ``streams`` None takes STREAMS, or SKY_STREAMS with light from the sky.
+    ``more`` goes to ``_Grid``; tools/adjoint_views.py uses it."""
 
     def __init__(self, layers, sun_zenith_deg, n_water, depths, albedo=None,
-                 streams=None, sky_share=0.0, sky=uniform_sky):
+                 streams=None, sky_share=0.0, sky=uniform_sky, **more):
         if sun_zenith_deg is None:
             sky_share = 1.0
         if streams is None:
@@ -276,7 +327,7 @@ class Solution:
         if not 0 <= sky_share <= 1:
             raise ValueError("sky_share lies from 0 to 1")
         self.sky_share, self.sky = sky_share, sky
-        self.grid = grid = _Grid(streams, n_water, sun_zenith_deg)
+        self.grid = grid = _Grid(streams, n_water, sun_zenith_deg, **more)
         self.albedo = albedo
         self.depths = np.asarray(depths, dtype=float)
         tops = np.r_[0.0, np.cumsum([h for h, _, _ in layers])]
@@ -287,13 +338,14 @@ class Solution:
         self.owner = np.searchsorted(tops, cuts[:-1], side="right") - 1
         self.cuts = cuts
         self.layers = layers
-        made = {}
+        made, waters = {}, {}
         self.parts = []
         for k, own in enumerate(self.owner):
             key = (own, cuts[k + 1] - cuts[k])
             if key not in made:
                 _, a, vsf = layers[own]
-                made[key] = _Layer(grid, a, vsf, key[1])
+                made[key] = _Layer(grid, a, vsf, key[1], waters.get(own))
+                waters[own] = made[key]
             self.parts.append(made[key])
         self._system()
         self.x = _block_solve(self.diag, self.below, self.above, self.rhs)
@@ -331,8 +383,9 @@ class Solution:
         self.beam = np.zeros(2 * n)
         self.beam[grid.sun] = grid.entry
         self.diffuse = np.zeros(2 * n)
-        self.diffuse[:grid.n] = grid.sky_entry * sky_radiance(self.sky,
-                                                              grid.sky_mu)
+        if not grid.order:                      # the sky has no azimuth
+            self.diffuse[:grid.n] = grid.sky_entry * sky_radiance(
+                self.sky, grid.sky_mu)
         self.rhs[0] = ((1 - self.sky_share) * self.beam
                        + self.sky_share * self.diffuse)
 
@@ -366,7 +419,8 @@ class Solution:
         ``moments``: dJ/dB_l in each layer, whose sum with P_l(cos psi) is
         K(psi), dJ by the volume scattering function at psi per solid angle
         (``kernel``); ``single``: dJ by the function's value at the one angle
-        from the beam to straight up, ``grid.single``, which K leaves out;
+        from the beam to straight up, ``grid.single``, which K leaves out
+        (``singles`` for each of ``grid.direct``, a row for each layer);
         ``albedo``; ``sky_share``; and ``sky``: dJ by the sky's radiance in the
         directions of ``grid.sky_mu``, each on its own."""
         size = self.grid.mu.size
@@ -394,7 +448,7 @@ class Solution:
         grid, n = self.grid, self.grid.n + 1
         m = len(self.layers)
         da, db = np.zeros(m), np.zeros((m, grid.lmax + 2))
-        single = np.zeros(m)
+        singles = np.zeros((m, len(grid.direct)))
         for k, (own, part) in enumerate(zip(self.owner, self.parts)):
             # M changed in this part alone, what enters it held: its falling
             # modes change at the foot, its rising ones at the top; eta is what
@@ -423,15 +477,18 @@ class Solution:
             t = s / grid.mu[:, None]
             dc = -float(np.trace(t))
             t[grid.sun] = 0.0
-            single[own] += 2 * math.pi * float(t[grid.nadir, grid.sun])
-            t[grid.nadir, grid.sun] = 0.0
+            for i, (row, angle) in enumerate(grid.direct):
+                if angle is not None:
+                    singles[own, i] += 2 * math.pi * float(t[row, grid.sun])
+                t[row, grid.sun] = 0.0
             cut = np.einsum("li,ij,lj->l", grid.p, t * grid.weight, grid.p) \
                 * grid.norm
             da[own] += dc
             db[own, 0] += dc
             db[own, :-1] += cut
             db[own, -1] -= dc + cut.sum()
-        out = {"a": da, "moments": db, "single": single,
+        out = {"a": da, "moments": db, "single": singles[:, 0],
+               "singles": singles,
                "sky_share": float(adj[0] @ (self.diffuse - self.beam)),
                "sky": self.sky_share * adj[0][:grid.n] * grid.sky_entry}
         if self.albedo is not None:

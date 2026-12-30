@@ -170,11 +170,9 @@ def _overcast(task):
     return np.array([r.ed, r.eu, r.e0, r.lu])
 
 
-def overcast_runs(workers=4):
-    """Check 4: each batch is two of the function's, half as large."""
-    tasks = [(w, k) for w in WATERS for k in range(BATCHES)]
-    with cf.ProcessPoolExecutor(workers) as pool:
-        runs = list(pool.map(_overcast, tasks))
+def functions():
+    """Pure water's function and the particles', of b = 1, as the runs have
+    them."""
     ff = jerlov.mobley2002_fournier_forand(SHARE)
     psi = np.r_[np.geomspace(1e-5, 1.0, 4000), np.linspace(1.0, 180.0, 4001)[1:]]
     p = np.asarray(ff.phase_function(psi), dtype=float)
@@ -185,6 +183,15 @@ def overcast_runs(workers=4):
                                          salinity_psu=35.0), dtype=float)
     pure = adjoint.Vsf(np.radians(psi), v, phase.ORDER)
     pure = (1 / pure.moments[0]) * pure
+    return pure, own
+
+
+def overcast_runs(workers=4):
+    """Check 4: each batch is two of the function's, half as large."""
+    tasks = [(w, k) for w in WATERS for k in range(BATCHES)]
+    with cf.ProcessPoolExecutor(workers) as pool:
+        runs = list(pool.map(_overcast, tasks))
+    pure, own = functions()
     rows = []
     for i, (a, b) in enumerate(WATERS):
         some = np.array(runs[i * BATCHES:(i + 1) * BATCHES])
