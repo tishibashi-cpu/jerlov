@@ -62,7 +62,10 @@ def test_the_tutorial_is_all_tested_and_in_order():
     assert "tutorial/index" in (DOCS / "index.rst").read_text()
     for number, page in enumerate(CHAPTERS, 1):
         text = (DOCS / page).read_text()
-        assert text.startswith(f"{number}. "), page
+        # the chapter's title follows the description for search engines
+        meta, title, _ = text.split("\n\n", 2)
+        assert meta.startswith(".. meta::\n"), page
+        assert title.startswith(f"{number}. "), page
         assert "\nExercises\n" in text and "\nAnswers\n" in text, page
         # A prompt after other text on its line is not run by doctest.
         assert not re.search(r"\S.*>>> ", text), page
