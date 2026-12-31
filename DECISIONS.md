@@ -16672,3 +16672,47 @@ if it is left out; the part of a and of b in Kd and in rrs; what another station
 beside them; and in the matched set, by type and wavelength with at least 20, the standard deviation of ln
 Kd as measured beside that from the same campaigns' a and b, and their correlation. The types were given by
 the measured Kd, which narrows its spread within a type, so the two need not agree, and no measure is set.
+
+## 233. What an uncertain a and b do to Kd and rrs: the results
+
+`tools/adjoint_error.py`; the numbers are in `examples/data/adjoint/error_*.csv` and tested by
+`tests/test_adjoint_error_tool.py`. The sampling takes ten minutes, the rest under one.
+**The algebra is right; the first order holds for Kd and, in a and b themselves, not well enough
+for rrs. In their logarithms it holds for both.** Two of the four checks of section 232 are met.
+
+1. **The algebra: met**, within 1e-10 wholly correlated and exactly with none.
+2. **Against sampling: met for Kd, not for rrs.** Kd is within 0.8 percent up to a relative
+   deviation of 30 percent. For rrs, the worst of the three correlations: off by 1.2 percent at 5 percent,
+   4.0 percent at 10 where 3 was asked, 17.1 percent at 20 where 10 was, and 46.3 percent at 30, always too
+   small. rrs goes about as b / a, and 1 / a is curved.
+3. **Against the campaigns: not met**, within 20 percent in 26 of 34 for Kd and 25 of 34 for rrs where 28
+   were asked. In the 16 cells where neither deviation passes 45 percent of its mean it holds for Kd in all,
+   0.84 to 1.10 of the campaigns' own. It fails most in type III, whose campaigns spread by more than half the
+   mean with a long tail upwards, by up to 1.9 times for Kd and 2.3 for rrs, too large.
+4. **Refusals: met.**
+
+**Added after that was seen, and so not a measure:** the same covariance taken of the logarithms of a and b,
+about their geometric means. Then it is within 20 percent in all 34 cells for both, 0.86 to 1.02 for Kd and
+0.90 to 1.03 for rrs. `spread` does it as it stands: give it the geometric means and, for each deviation, the mean times
+that of the logarithm. That is the way to use it where a or b spreads by more than about a tenth.
+
+**What the campaigns say.** This is the spread among waters given one type, not the error of one measurement.
+
+- **a and b go together.** Their correlation is positive in 31 of the 34 cells, the median 0.41, from -0.61 to
+  0.78. Left out, the deviation of Kd comes out 0.78 to 1.85, the median 0.90 of what it is, and of rrs 0.95 to 1.55, the
+  median 1.24: in Kd a and b add, in rrs they work against each other. Section 26 was right not to assume one.
+- **What each brings**, the median deviation of the logarithm from a alone and from b alone:
+
+  | | Kd from a | Kd from b | rrs from a | rrs from b |
+  |---|---|---|---|---|
+  | to 555 nm | 0.22 | 0.06 | 0.26 | 0.29 |
+  | from 630 nm | 0.05 | 0.03 | 0.05 | 0.36 |
+
+  In the red the water's own absorption hardly varies, and what is left in rrs is b.
+- **The phase function is the larger unknown for rrs.** HAOCE 11's in place of NUC 2240's, a and b the same, moves ln Kd by
+  -0.07 to -0.01 and ln rrs by -0.07 to 0.06; AUTEC 8's by 0.01 to 0.14 and 0.64 to 1.18, more than the spread of a
+  and b. For Kd it is the smaller.
+- **Against the Kd measured in the same campaigns**, 12 cells: Kd solved from each campaign's a and b has a median of 0.91 to 1.05 of
+  the measured, but spreads 1.7 to 3.0 times as much, and follows it with a correlation from 0.05 to 0.83, the median 0.37. The type was given
+  by the measured Kd, which narrows that; and what differs between two measurements of one water, in depth, time or instrument, is in a
+  and b. The data do not say how much each does. So the spread of a type's a and b is not to be read as that of its Kd.

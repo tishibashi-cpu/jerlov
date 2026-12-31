@@ -31,6 +31,7 @@ jerlov.monte_carlo_light_field.
     python tools/adjoint_sky.py OUT_DIR          # sections 226 and 227
     python tools/adjoint_views.py OUT_DIR        # sections 228 and 229
     python tools/adjoint_waves.py OUT_DIR        # sections 230 and 231
+    python tools/adjoint_error.py OUT_DIR        # sections 232 and 233
 
 Radiance in other directions than straight up is in tools/adjoint_views.py,
 and a surface with waves in tools/adjoint_waves.py.
