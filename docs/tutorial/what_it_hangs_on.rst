@@ -8,8 +8,8 @@
 
 Chapter 3 changed one setting at a time and asked whether the change could be
 seen above the noise. Sometimes it could not. The package has a second method,
-without photons and so without noise. It gives less, no radiance by direction
-and no polarisation, but what it gives is exact enough to ask a sharper
+without photons and so without noise. It gives less, no polarisation
+and nothing close to the sun's beam, but what it gives is exact enough to ask a sharper
 question: how much does the answer change when an input changes a little?
 
 The same water, without noise
