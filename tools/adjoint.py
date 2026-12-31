@@ -1,6 +1,6 @@
 """The light field under water without noise, and what it answers to:
 discrete ordinates with an adjoint. DECISIONS.md sections 222, 223 and 226
-to 229.
+to 231.
 
 The scalar equation of radiative transfer in plane homogeneous layers under a
 flat surface, over a Lambertian bottom or without one, lit by the sun, by a sky
@@ -30,8 +30,10 @@ jerlov.monte_carlo_light_field.
     python tools/adjoint.py checks OUT_DIR
     python tools/adjoint_sky.py OUT_DIR          # sections 226 and 227
     python tools/adjoint_views.py OUT_DIR        # sections 228 and 229
+    python tools/adjoint_waves.py OUT_DIR        # sections 230 and 231
 
-Radiance in other directions than straight up is in tools/adjoint_views.py.
+Radiance in other directions than straight up is in tools/adjoint_views.py,
+and a surface with waves in tools/adjoint_waves.py.
 
 This is a tool for the checks, not part of the package.
 """
@@ -114,8 +116,8 @@ class Vsf:
         self.moments = sum(f * m[:size] for f, _, _, m in self.parts)
 
     def at(self, angle_rad):
-        return float(sum(f * np.interp(angle_rad, x, y)
-                         for f, x, y, _ in self.parts))
+        value = sum(f * np.interp(angle_rad, x, y) for f, x, y, _ in self.parts)
+        return value if np.ndim(value) else float(value)
 
     def __mul__(self, factor):
         return Vsf(None, None, _parts=[(factor * f, x, y, m)
@@ -184,12 +186,16 @@ class _Layer:
         c = a + cut[0]
         kernel = np.einsum("l,li,lj->ij", grid.norm * cut[:-1], grid.p,
                            grid.p) * grid.weight
-        kernel[grid.sun] = 0.0
+        kernel[grid.beams] = 0.0
         # the beam scattered once straight up, by the function itself and not
         # by its truncated series
-        for row, angle in grid.direct:
-            kernel[row, grid.sun] = (0.0 if angle is None
-                                     else 2 * math.pi * vsf.at(angle))
+        for row, angle, weight in grid.direct:
+            if angle is None:
+                kernel[row, grid.beams] = 0.0
+            else:
+                value = vsf.at(angle)
+                kernel[row, grid.beams] = 2 * math.pi * (
+                    value if weight is None else value @ weight)
         self.m = (kernel - c * np.eye(size)) / grid.mu[:, None]
         val, vec = np.linalg.eig(self.m)
         if np.max(np.abs(np.imag(val))) > 1e-9 * np.max(np.abs(val)):
@@ -238,10 +244,18 @@ class _Grid:
     ``asked`` are cosines of directions of weight 0 beside the others, each
     downward and upward (section 228); ``angles`` the two angles from the beam
     to each, down and up, or None where the beam scattered once into it is left
-    out. With ``alone`` there are no other directions."""
+    out. With ``alone`` there are no other directions.
+
+    ``waves``, a ``adjoint_waves.Waves``, makes the sun's beam several, in the
+    places of ``beams``, with as many idle directions after straight up; an
+    entry of ``angles`` is then a list of (up, angles, weights), the last (of
+    each angle, for each beam) a mean over where the beam's light goes.
+    ``many`` says that other orders of the same will follow, ``stand_ins`` that
+    the last of ``asked`` are ``Waves.stand_ins``."""
 
     def __init__(self, streams, n_water, sun_zenith_deg, order=0, asked=(),
-                 angles=None, alone=False):
+                 angles=None, alone=False, waves=None, many=False,
+                 stand_ins=False):
         t, w = np.polynomial.legendre.leggauss(streams)
         mu_c = math.sqrt(max(1 - 1 / n_water ** 2, 0.0))
         ranges = [(0.0, mu_c), (mu_c, 1.0)] if mu_c > 1e-9 else [(0.0, 1.0)]
@@ -257,25 +271,47 @@ class _Grid:
         # with no sun the beam is empty, and where it would be is no matter
         mu_air = (1.0 if sun_zenith_deg is None
                   else math.cos(math.radians(sun_zenith_deg)))
+        self.mu_air = mu_air
         mu_sun = math.sqrt(1 - (1 - mu_air ** 2) / n_water ** 2)
-        self.n = mu.size
-        self.sun, self.nadir = self.n, 2 * self.n + 1
-        self.mu = np.r_[mu, mu_sun, -mu, -1.0]
-        self.weight = np.r_[wt, 1.0, wt, 0.0]
-        #: the angle from the beam to straight up
-        self.single = math.pi - math.acos(mu_sun)
+        self.n, self.own, self.asked = mu.size, own, asked
+        self.waves, self.streams, self.many = waves, streams, many
+        self.stand_ins = stand_ins
+        if waves is None:
+            beam, self.entry = mu_sun, (
+                1 - float(fresnel(mu_air, 1.0, n_water))) \
+                / mu_sun / (2 * math.pi)
+            #: the angle from the beam to straight up
+            self.single = math.pi - math.acos(mu_sun)
+        else:
+            beam, self.entry = waves.beams(mu_air, n_water, order)
+            self.single = math.pi - np.arccos(beam)
+        count = np.size(beam)
+        #: the directions on each side
+        self.side = self.n + count
+        self.sun, self.nadir = self.n, self.side + self.n
+        self.beams = slice(self.n, self.side)
+        self.mu = np.r_[mu, beam, -mu, -np.ones(count)]
+        self.weight = np.r_[wt, np.ones(count), wt, np.zeros(count)]
         self.lmax = 2 * streams - 1
         #: the directions the beam's single scattering enters by the function
         #: itself, and at what angle; None where it is left out
-        self.direct = [(self.nadir, None if order or alone else self.single)]
+        each = None if waves is None else np.eye(count)
+        self.direct = [(self.nadir, None if order or alone else self.single,
+                        each)]
         for i in range(asked.size):
-            down, up = (None, None) if angles is None else angles[i]
-            self.direct += [(own + i, down), (self.n + 1 + own + i, up)]
+            rows = (own + i, self.side + own + i)
+            if angles is None or angles[i] is None:
+                self.direct += [(row, None, None) for row in rows]
+            elif waves is None:
+                self.direct += [(row, angle, None)
+                                for row, angle in zip(rows, angles[i])]
+            else:
+                self.direct += [(row, *angles[i][1:])
+                                if up == angles[i][0] else (row, None, None)
+                                for up, row in enumerate(rows)]
         self.p = legendre(self.lmax, self.mu, order)
         self.norm = (2 * np.arange(self.lmax + 1) + 1) / 2
-        self.back = np.r_[fresnel(mu, n_water, 1.0), 0.0]
-        self.entry = (1 - float(fresnel(mu_air, 1.0, n_water))) \
-            / mu_sun / (2 * math.pi)
+        self.back = np.r_[fresnel(mu, n_water, 1.0), np.zeros(count)]
         # the sky: a direction in the water gets sky_entry times the radiance
         # of the direction in air, of cosine sky_mu, it comes from
         s2 = n_water ** 2 * (1 - mu ** 2)
@@ -290,7 +326,7 @@ class _Grid:
                      "lu": np.eye(self.mu.size)[self.nadir]}
         for i in range(asked.size):
             self.rows["down", i] = np.eye(self.mu.size)[own + i]
-            self.rows["up", i] = np.eye(self.mu.size)[self.n + 1 + own + i]
+            self.rows["up", i] = np.eye(self.mu.size)[self.side + own + i]
 
 
 # -- the layers together ---------------------------------------------------------
@@ -328,6 +364,8 @@ class Solution:
             raise ValueError("sky_share lies from 0 to 1")
         self.sky_share, self.sky = sky_share, sky
         self.grid = grid = _Grid(streams, n_water, sun_zenith_deg, **more)
+        self.sun_mu = (None if sun_zenith_deg is None
+                       else math.cos(math.radians(sun_zenith_deg)))
         self.albedo = albedo
         self.depths = np.asarray(depths, dtype=float)
         tops = np.r_[0.0, np.cumsum([h for h, _, _ in layers])]
@@ -355,10 +393,12 @@ class Solution:
         the part from above (downward directions at its top) and from below
         (upward directions at its foot)."""
         grid, parts = self.grid, self.parts
-        n = grid.n + 1
+        n = grid.side
         # at the surface: down - back * up = the sun
-        surface = np.hstack([np.eye(n), -np.diag(grid.back)])
-        surface[grid.sun, grid.nadir] = 0.0
+        waves = None if grid.waves is None else grid.waves.at(
+            grid, self.sun_mu, self.sky)
+        self.back = np.diag(grid.back) if waves is None else waves[0]
+        surface = np.hstack([np.eye(n), -self.back])
         self.diag, self.below, self.above, self.rhs = [], [], [], []
         for k, part in enumerate(parts):
             d = np.empty((2 * n, 2 * n))
@@ -381,9 +421,11 @@ class Solution:
                 u[n:] = -part.top[n:]
                 self.above.append(u)
         self.beam = np.zeros(2 * n)
-        self.beam[grid.sun] = grid.entry
+        self.beam[grid.beams] = grid.entry
         self.diffuse = np.zeros(2 * n)
-        if not grid.order:                      # the sky has no azimuth
+        if waves is not None:
+            self.beam[:grid.n], self.diffuse[:grid.n] = waves[1:]
+        elif not grid.order:                    # the sky has no azimuth
             self.diffuse[:grid.n] = grid.sky_entry * sky_radiance(
                 self.sky, grid.sky_mu)
         self.rhs[0] = ((1 - self.sky_share) * self.beam
@@ -422,7 +464,9 @@ class Solution:
         from the beam to straight up, ``grid.single``, which K leaves out
         (``singles`` for each of ``grid.direct``, a row for each layer);
         ``albedo``; ``sky_share``; and ``sky``: dJ by the sky's radiance in the
-        directions of ``grid.sky_mu``, each on its own."""
+        directions of ``grid.sky_mu``, each on its own (not with waves).
+        ``at`` has for each of ``grid.direct`` its angles and dJ by the
+        function's value at them, (layers, angles); ``by_vsf`` uses it."""
         size = self.grid.mu.size
         grid = self.grid
         g = [np.zeros(size) for _ in self.parts]
@@ -445,10 +489,11 @@ class Solution:
     def _contract(self, adj, direct):
         """The adjoint light at each cut from the multipliers, then the
         integrals over the parts."""
-        grid, n = self.grid, self.grid.n + 1
+        grid, n = self.grid, self.grid.side
         m = len(self.layers)
         da, db = np.zeros(m), np.zeros((m, grid.lmax + 2))
-        singles = np.zeros((m, len(grid.direct)))
+        at = [None if angle is None else np.zeros((m, np.size(angle)))
+              for _, angle, _ in grid.direct]
         for k, (own, part) in enumerate(zip(self.owner, self.parts)):
             # M changed in this part alone, what enters it held: its falling
             # modes change at the foot, its rising ones at the top; eta is what
@@ -469,32 +514,48 @@ class Solution:
                 top[n:] -= adj[k - 1][n:]
             else:
                 top[:n] += adj[0][:n]
-                top[n:] -= grid.back * adj[0][:n]
+                top[n:] -= (grid.back * adj[0][:n] if grid.waves is None
+                            else self.back.T @ adj[0][:n])
             top -= direct[k]
             eta[:n] = -(foot @ part.v[:, :n])
             eta[n:] = (top @ part.v[:, n:])
             s = part.sensitivity(self.x[k], eta)
             t = s / grid.mu[:, None]
             dc = -float(np.trace(t))
-            t[grid.sun] = 0.0
-            for i, (row, angle) in enumerate(grid.direct):
+            t[grid.beams] = 0.0
+            for i, (row, angle, weight) in enumerate(grid.direct):
                 if angle is not None:
-                    singles[own, i] += 2 * math.pi * float(t[row, grid.sun])
-                t[row, grid.sun] = 0.0
+                    by = t[row, grid.beams]
+                    at[i][own] += 2 * math.pi * (by if weight is None
+                                                 else weight @ by)
+                t[row, grid.beams] = 0.0
             cut = np.einsum("li,ij,lj->l", grid.p, t * grid.weight, grid.p) \
                 * grid.norm
             da[own] += dc
             db[own, 0] += dc
             db[own, :-1] += cut
             db[own, -1] -= dc + cut.sum()
-        out = {"a": da, "moments": db, "single": singles[:, 0],
-               "singles": singles,
+        out = {"a": da, "moments": db,
                "sky_share": float(adj[0] @ (self.diffuse - self.beam)),
-               "sky": self.sky_share * adj[0][:grid.n] * grid.sky_entry}
+               "at": [(angle, by) for (_, angle, _), by
+                      in zip(grid.direct, at) if angle is not None]}
+        if grid.waves is None:
+            singles = np.array([np.zeros(m) if by is None else by[:, 0]
+                                for by in at]).T
+            out.update(single=singles[:, 0], singles=singles,
+                       sky=self.sky_share * adj[0][:grid.n] * grid.sky_entry)
         if self.albedo is not None:
             ed = grid.rows["ed"] @ self.parts[-1].foot @ self.x[-1]
             out["albedo"] = float(adj[-1][n:].sum() * ed / math.pi)
         return out
+
+
+def by_vsf(gradient, layer, change):
+    """dJ by adding ``change``, a Vsf, to a layer's function."""
+    m = gradient["moments"][layer]
+    return float(m @ change.moments[:m.size]
+                 + sum(np.sum(by[layer] * change.at(angle))
+                       for angle, by in gradient["at"]))
 
 
 def kernel(gradient, layer, angles_deg):
@@ -697,9 +758,10 @@ def three_layers(change=None):
     return layers, 0.3 + (by if what == "albedo" else 0.0)
 
 
-def _three(change=None, streams=STREAMS):
+def _three(change=None, streams=STREAMS, waves=None):
     layers, albedo = three_layers(change)
-    return Solution(layers, 40.0, 1.34, [0.0, 0.5, 2.0, 5.0], albedo, streams)
+    return Solution(layers, 40.0, 1.34, [0.0, 0.5, 2.0, 5.0], albedo, streams,
+                    waves=waves)
 
 
 def _three_results(r):
@@ -715,7 +777,7 @@ def _three_results(r):
                                     "ed": -unit[3] * u[3] / e[3] ** 2}))
 
 
-def by_change(solution, gradient, layers, what, where):
+def by_change(gradient, layers, what, where):
     """The derivative by one of ``three_layers``' changes."""
     if what == "albedo":
         return gradient["albedo"]
@@ -726,9 +788,7 @@ def by_change(solution, gradient, layers, what, where):
         vsf = (1 / vsf.moments[0]) * vsf
     else:
         vsf = bump(what)
-    m = gradient["moments"][where]
-    return float(m @ vsf.moments[:m.size] + gradient["single"][where]
-                 * vsf.at(solution.grid.single))
+    return by_vsf(gradient, where, vsf)
 
 
 def check_adjoint(path, streams=16):
@@ -746,7 +806,7 @@ def check_adjoint(path, streams=16):
         for j, (name, grad) in enumerate(grads):
             diff = (8 * (at[1][j] - at[-1][j]) - (at[2][j] - at[-2][j])) \
                 / (12 * h)
-            got = by_change(s, grad, three_layers()[0], what, where)
+            got = by_change(grad, three_layers()[0], what, where)
             rows.append({"result": name, "input": what,
                          "layer": "" if where is None else where + 1,
                          "adjoint": f"{got:.10e}", "difference":

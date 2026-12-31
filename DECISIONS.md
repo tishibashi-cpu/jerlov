@@ -16556,3 +16556,73 @@ If 1, 2, 7 or 8 fails the tool is wrong and is mended; the others are recorded a
 they fall. **Then, reported:** what wind of 2, 5, 10 and 15 m/s does to Kd, to rrs, and
 to section 229's ratio of the light towards a sensor, taken just below the
 surface, in the deep waters of section 227 with the sun at 30 and 60 degrees.
+
+## 231. Waves in the solver with an adjoint: the results
+
+`tools/adjoint_waves.py`; `Waves` is the surface, given to the solvers of
+`tools/adjoint.py` and `tools/adjoint_views.py`. The numbers are in
+`examples/data/adjoint/waves_*.csv` and tested by
+`tests/test_adjoint_waves_tool.py`. All but the Monte Carlo takes a few minutes.
+**Every check of section 230 is met but one entry of the first**, and that is the
+check's own.
+
+1. **The surface alone.** The sun's light let in within 5e-5, a uniform radiance
+   from below within 5.5e-5. Of the nine single directions eight are within the
+   0.5 percent; from a cosine of 0.730, by the edge of total reflection, wind 2
+   m/s, the light sent down is 0.66 percent of what arrives too much. The matrix is not
+   at fault: with the flux sent down summed over 200 directions in place of the
+   solver's 32, all nine are within 0.2 percent. Light confined to one direction is
+   more than sixteen a range can sum, and does not occur in water; the light that does
+   is smooth, as the uniform case is and as check 6 shows. Nothing was changed for it.
+2. **Nearly flat: met**, Ed, Eu, Eo and Lu within 3.1e-6 and the radiance within 2.2e-5.
+3. **Problem 5: met**, all nine entries by Table 5's measure, and all nine within
+   1.8 standard errors of the package's Monte Carlo.
+4. **The package's Monte Carlo: met.** Of Ed, Eu, Eo and Lu 40 of the 40 are within
+   three standard errors, the largest 2.5. Of the cells beyond 20 degrees of the
+   beam 798 of the 806, the largest 4.2. Of the 58 nearer, 39 of the 42 that lie 5
+   degrees or more from it agree, and none of the 16 within, where it is 0.97 to 1.17 of
+   the Monte Carlo.
+5. **Question 5's runs: met**, 12 of the 13, the other 4.1. That run is again one whose
+   stored error is too small (section 225): sixteen more with other seeds
+   (`waves_seeds.csv`) scatter by 1.3e-05 where the stored run gave 5.0e-06, and the
+   tool is from their average within 1.2 of their standard error. Lee et al.'s model is
+   within 10 percent of it in 0 of the 13, so without noise too the waves do not close
+   question 5's second group.
+6. **Directions: 16 a range, 32 with a sky, as before.** Doubling moves Ed, Eu and Eo by
+   at most 0.012 percent and Lu by 0.028. With more it stays near 0.01, which is the sum over
+   the slopes and not the directions.
+7. **The adjoint: met**, 95 derivatives within 2.7e-6, the worst where the derivative is
+   6.3e-8 and the differences lose digits; the rest within 2.7e-7.
+8. **Without waves** every stored file comes out byte for byte as it was, but for the
+   times; of the two with new Monte Carlo runs the solver's column was made again,
+   not the runs. With waves the matrices of a wind take 0.8 s to make, and
+   a solution then 7 ms in three layers.
+
+**Changed after the first run**, before any of these figures:
+
+- The light was divided by the mean share of the facets that face it, and not by the
+  chance that a facet does. The sun at 80 degrees over problem 5's waves let in 12
+  percent too little. The Monte Carlo draws again a facet that is turned away, which is
+  that chance.
+- The radiance looking up, whose light the waves turn down after one scattering, took
+  that scattering from the truncated series, and stood 2.4 percent from the flat surface's
+  at a variance of 1e-6. It now comes from directions beside the solver's own, which take it
+  from the function, as section 228 does for the flat surface.
+
+**What the waves do**, against a flat surface, in the deep waters of section 227, the
+range over the four waters; the last of each three is the radiance just below the surface
+towards section 229's sensor over that straight up:
+
+| wind, m/s | Kd, sun at 30 | rrs | sensor / nadir | Kd, sun at 60 | rrs | sensor / nadir |
+|---|---|---|---|---|---|---|
+| 2 | 1.000 to 1.001 | 1.000 | 1.000 | 1.001 to 1.005 | 1.001 to 1.004 | 0.997 to 0.999 |
+| 5 | 1.000 to 1.002 | 0.999 to 1.000 | 1.000 | 1.003 to 1.012 | 1.002 to 1.008 | 0.995 to 0.999 |
+| 10 | 1.000 to 1.003 | 0.999 | 1.000 to 1.001 | 1.006 to 1.023 | 1.003 to 1.014 | 0.991 to 0.998 |
+| 15 | 1.001 to 1.005 | 0.999 | 0.999 to 1.001 | 1.009 to 1.034 | 1.005 to 1.021 | 0.988 to 0.997 |
+
+So with the sun at 30 degrees the waves change these by half a percent at most, and at 60
+by up to 3.4 percent, in Kd over the first 1 / a metres. A Monte Carlo could not have shown
+most of that: its standard error on Lu above is about 1 percent.
+
+**Not in it:** the wind's direction, whitecaps and foam, the waves' shape from one facet to
+the next, and what is left out of section 229.
