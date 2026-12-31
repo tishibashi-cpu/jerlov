@@ -4,7 +4,7 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
-## 1.47.0 — 2026-12-31
+## 1.47.0 — 2027-01-01
 
 The light field without noise gives the radiance by direction (DECISIONS.md sections 240 and
 241). No shipped value changed, and no result of an existing function but one line of
