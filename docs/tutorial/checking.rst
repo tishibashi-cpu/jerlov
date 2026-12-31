@@ -3,7 +3,7 @@
       noise, energy balance, another method, a measurement, and what the model
       leaves out.
 
-5. How to doubt it
+6. How to doubt it
 ==================
 
 A code that runs without an error has shown only that it runs. This chapter
@@ -67,7 +67,29 @@ a.
 Does another method agree?
 --------------------------
 
-Lee et al. (2013) give Kd from a, bb and the sun by a formula fitted to runs
+The package has a second method, the one of chapter 5, which follows no
+photons:
+
+>>> g = jerlov.discrete_ordinates_light_field(
+...     [jerlov.WaterLayer(
+...         top_m=0.0, a=a, b=b, pure_water_b=bw,
+...         phase_function=settings["phase_function"],
+...         station_salinity_psu=None, polarisation=None)],
+...     wl, salinity_psu=35.0, cut_deg=1.0, refractive_index=1.34,
+...     sun_zenith_deg=30.0, sky_share=0.0, depth_m=math.inf,
+...     bottom_albedo=None, depths_m=[1.0, 5.0, 10.0], directions=32,
+...     wind="flat", surface_facets=None)
+>>> f = run(photons=16_000)
+>>> print(f"Kd {f.kd[1]:.4f} +- {f.kd_se[1]:.4f}   and {g.kd[1]:.4f}")
+Kd 0.1117 +- 0.0003   and 0.1114
+>>> print(f"rrs {f.rrs:.4f} +- {f.rrs_se:.4f}   and {g.rrs:.4f}")
+rrs 0.0069 +- 0.0002   and 0.0069
+
+They agree within about a standard error. That checks the method and not the
+water: both were given the same a, b and phase function, and if those are wrong
+both answers are.
+
+A formula made by others is a check from further away. Lee et al. (2013) give Kd from a, bb and the sun by a formula fitted to runs
 of HydroLight, a different code by a different method. It is the mean from
 the surface to where 10 percent of the light is left, so compare the same
 depths:

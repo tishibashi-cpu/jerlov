@@ -16887,3 +16887,52 @@ tested, with closed forms and refusals, by `tests/test_discrete_ordinates.py`. *
 
 **What it leaves out** is said in each result: an atmosphere, polarisation, Raman scattering and fluorescence, water that varies within a layer, and the radiance by direction. The derivative by
 the phase function at each angle, and a sky brighter in one part, stay in tools.
+
+## 238. A chapter and an example for the light field without noise (1.46.1): the plan
+
+Asked on 2026-12-31. `discrete_ordinates_light_field` has its reference and a passage in the topic page; its derivatives and
+uncertainties are new to the package, and nothing leads a reader to them. A trial run before this plan gave the choices below.
+
+**The chapter**, `docs/tutorial/what_it_hangs_on.rst`, "5. What the answer hangs on", before "How to doubt it", which becomes the sixth, so that
+the last chapter stays the one on checking. Chapter 3 changed one setting at a time and could not see small changes for the noise. This one has none:
+the run of chapter 2 by the other method and what its error is; the derivatives, and what they mean as percent for a percent; the same found by
+changing a, as a check the reader can make; what a tenth in a and a fifth in b do to Kd and rrs, for three correlations; and what no derivative
+here tells, the phase function. Two exercises with answers. The chapter on checking gains the second method where it asks for one.
+
+**The example**, `examples/which_error_matters.py`, for those who measure a and b, or choose the instrument, and want Kd or rrs from them. The
+reader named at the top, numbered parts, the assumptions at the end, NumPy only:
+
+1. What one percent of a, of the particles' b and of pure water's does to Kd over 0 to 10 m and to rrs, at five wavelengths, type III.
+2. A budget: errors the reader puts in, here 0.005 per metre and 5 percent in a and 10 percent in b, for correlations of -0.5, 0 and 0.5; which of
+   the two to measure better, as the share of the variance each has.
+3. From how deep: the weight of each 5 m of a uniform sea in rrs, by the derivatives of layers, against exp(-2 Kd z), the rule of
+   `chlorophyll_profile.py` and of chapter 4.
+4. What the budget leaves out: another bbp / bp in place of the one chosen, beside it.
+5. Whether the first order holds: the water solved again at one and two deviations.
+
+**Checks.** (1) Every printed number of the chapter is tested as the others are, and the page passes with NumPy 1.24.0 and the newest. (2) The derivatives of rrs by a, b and pure
+water's b, each times its coefficient, sum to nothing in deep water: made of ratios alone, rrs cannot change when all three grow alike. The
+example prints that sum and a test holds it below 1e-6 of rrs. (3) What the example says of a sign, an order or a size is tested against what it computed.
+(4) A minute at most on one thread. A patch release, 1.46.1; the default author.
+
+## 239. A chapter and an example for the light field without noise (1.46.1): what was done
+
+`docs/tutorial/what_it_hangs_on.rst`, the fifth chapter of six, and `examples/which_error_matters.py`, the thirty-seventh example, tested by
+`tests/test_docs.py` and `tests/test_which_error_example.py`. **The four checks of section 238 are met**: the chapter's numbers on NumPy 1.24.0 and 2.4.6; the three derivatives of rrs
+summing to nothing within 1e-6; what the example says tested against what it found; and three seconds for the example.
+
+**What they show**, for type III with the sun at 30 degrees and a backscattered share of 0.018:
+
+- Kd follows a, 0.88 to 0.96 percent for one percent from 412 to 650 nm, and the particles' b by 0.06 to 0.15. rrs falls with a as it rises with all of b together, which
+  is exact in deep water: it tells the ratio of b to a and not how much there is of either.
+- With errors of 7.8 percent in a and 10 in b, a has 95 percent of the variance of Kd and half of that of rrs. The correlation of the two counts for as much as either:
+  rrs is known to 13.6 percent at -0.5 and 7.9 at 0.5.
+- The upper 5 m hold 61 percent of what rrs answers to and the upper 10 m 86; the rule exp(-2 Kd z), used in the tutorial and in
+  `chlorophyll_profile.py`, gives 66 and 88.
+- A backscattered share of 0.03 in place of 0.018 moves rrs by 52 percent, 3.8 times the largest of those budgets.
+- The first order, in logarithms, holds within 0.7 percent for changes of two deviations.
+
+The chapter on checking compares the Monte Carlo with the second method now: Kd 0.1117 with a standard error of 0.0003 against 0.1114.
+
+**Corrected while writing**, against the output: that scattering adds "a tenth" of what absorption does to Kd (a twentieth, per 0.01 per metre), and a sentence that gave a cause for the rule's
+being a little high, which nothing here tests; it is left out.

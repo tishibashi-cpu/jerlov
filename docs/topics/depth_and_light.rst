@@ -224,6 +224,10 @@ a tenth, taken in their logarithms:
 >>> print(f"Kd {u.deviation[0]:.3f}, rrs {u.deviation[1]:.3f}")
 Kd 0.095, rrs 0.100
 
+:doc:`../tutorial/what_it_hangs_on` goes through this from the start, and
+`which_error_matters.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/which_error_matters.py>`_
+asks which of a and b to measure better.
+
 The Monte Carlo stays the one to use for polarisation, Raman light, the radiance
 by direction and water that absorbs nothing, and the two are the check of each
 other: over 40 waters drawn at random they agree within three standard

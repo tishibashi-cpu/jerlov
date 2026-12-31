@@ -1,6 +1,6 @@
 # Examples
 
-Thirty-six scripts. Each runs against the installed package and needs nothing beyond
+Thirty-seven scripts. Each runs against the installed package and needs nothing beyond
 NumPy, except `fq_at_45_degrees.py`, which reads your own copy of Morel et
 al.'s f/Q archive given as `--archive PATH` and without it only says so;
 `closure_with_jerlov_kd.py` and `shallow_water_closure.py` also read results kept beside them in
@@ -34,6 +34,7 @@ python examples/polarised_light.py
 python examples/chlorophyll_profile.py
 python examples/particles_to_light_field.py
 python examples/raman_red_light.py
+python examples/which_error_matters.py
 python examples/rendering_export.py
 python examples/rgb_versus_spectral.py
 python examples/water_lookup_tables.py
@@ -83,6 +84,7 @@ copy of the package silently wins over the working tree. In a clone, run
 | have chlorophyll by depth, or chlorophyll from a satellite | `chlorophyll_profile.py` |
 | have a size distribution of particles, from a counter or a microscope | `particles_to_light_field.py` |
 | look at, photograph or measure red light below 20 m | `raman_red_light.py` |
+| measure a and b, or choose the instrument, and want Kd or the reflectance | `which_error_matters.py` |
 | render water, in film, games or simulation | `rendering_export.py` |
 | make images of water in RGB, and wonder what it costs the colours | `rgb_versus_spectral.py` |
 | draw water every frame from a precomputed table, in a game or simulator | `water_lookup_tables.py` |
@@ -395,6 +397,17 @@ clear water. The second overtakes the first at 37 m at 600 nm and at 27 m at
 metre. Below, the red fades as the green that makes it, 0.054 per metre at
 650 nm where water absorbs 0.341. Near the surface Raman light is 27 percent
 as much as the sun's in what comes straight up.
+
+**`which_error_matters.py`** — what one percent of a and of b does to Kd
+and to rrs, by `discrete_ordinates_light_field`, the light field without
+noise, in Jerlov III. At 500 nm one percent more a raises Kd by 0.88 percent
+and lowers rrs by 1.02; one percent more of the particles' b raises them by
+0.15 and 0.78. With a known to 7.8 percent and b to 10, independent errors, a
+has 95 percent of the variance of Kd and 51 of that of rrs; and rrs is known to
+13.6 percent or to 7.9 as the two errors go against each other or together. The
+upper 10 m hold 86 percent of what rrs answers to. Another backscatter ratio
+(0.03 for 0.018) moves rrs by 52 percent, more than all of that (DECISIONS.md
+sections 238 and 239).
 
 **`rendering_export.py`** — Jerlov III and 1C as a renderer in RGB takes
 them: one extinction, absorption and scattering coefficient per channel
