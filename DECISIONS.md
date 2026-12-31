@@ -16626,3 +16626,49 @@ most of that: its standard error on Lu above is about 1 percent.
 
 **Not in it:** the wind's direction, whitecaps and foam, the waves' shape from one facet to
 the next, and what is left out of section 229.
+
+## 232. What an uncertain a and b do to Kd and rrs: the plan
+
+Section 26 carried the uncertainty of a caller's a and b and did not propagate it,
+"propagation needs the correlation between a and b, which only the caller knows".
+The solver of sections 222 to 231 gives the derivatives that were missing too. The user
+chose this next on 2026-12-31. Tools only.
+
+**What is made**, `tools/adjoint_error.py`: from a solution, the results wanted, the
+standard deviations of a and of the particles' b in each layer and of the bottom's albedo,
+and **their correlations, which have no default**, the standard deviation of each result
+and of their logarithms, their correlation, and each input's part. First order: the
+covariance is J C J^T, J the derivatives. The shape of the phase function is held.
+
+**What it is tried on.** `examples/data/blue_end/` has a and b of each campaign behind
+Williamson & Hollins's averages, so the correlation of a with b among the waters of a type
+can be taken from them and not guessed; and `matched.csv` has Kd measured in the same campaign.
+Seen before this plan: how many campaigns have both at each wavelength, and their columns. No
+correlation and no result was looked at. This spread is of waters given one type, the error of the
+instruments in it; it is not the uncertainty of one measurement, and the documents say so.
+
+Conditions, one choice each and stated: the sun at 30 degrees and no sky, a flat surface, deep
+water, pure water's scattering from `pure_water_scattering` at a salinity of 35, NUC 2240's
+particles, Kd over the upper 10 m as the campaigns have it, rrs just below the surface.
+
+**The checks, set now.**
+
+1. The algebra: with a and b wholly correlated the standard deviation is that of the
+   derivative along the two together, against differences within 1e-5; with none, the parts add in
+   squares within 1e-12; in the three layers of section 222.
+2. Against sampling: 10 000 draws of a and b, Gaussian with correlations of -0.5, 0 and
+   0.8, each solved, type III's mean water at 488 nm. The first order within 3 percent of the
+   drawn standard deviation of Kd and of rrs for relative deviations of 5 and 10 percent, and within 10
+   at 20. At 30 it is reported.
+3. Against the campaigns themselves: for each type and wavelength with at least 20 campaigns
+   that have both a and b positive and b above pure water's, the first order with their own covariance
+   against the standard deviation over the campaigns of ln Kd and of ln rrs, each solved with
+   its own a and b. Within 20 percent in at least 80 percent of the cells, Kd and rrs apart.
+   If not, it is said where the first order does not hold.
+4. Correlation missing, of the wrong size, not symmetric or not possible: refused.
+
+**Reported:** the correlation of a with b by type and wavelength; how far off the result is
+if it is left out; the part of a and of b in Kd and in rrs; what another station's phase function does
+beside them; and in the matched set, by type and wavelength with at least 20, the standard deviation of ln
+Kd as measured beside that from the same campaigns' a and b, and their correlation. The types were given by
+the measured Kd, which narrows its spread within a type, so the two need not agree, and no measure is set.
