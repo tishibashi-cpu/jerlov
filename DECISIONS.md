@@ -16488,3 +16488,71 @@ degrees -0.002 to -0.001. All are small: a phase function 10 percent higher over
 
 **Not in it:** waves, polarisation, Raman scattering, and the radiance within a
 few degrees of the beam.
+
+## 230. Waves in the solver with an adjoint: the plan
+
+Of the ways on from section 229 the user chose on 2026-12-31 a wavy surface.
+`tools/adjoint.py` and `tools/adjoint_views.py` have a flat one. The surface is
+that of the package's Monte Carlo (sections 139 to 143): facets with Cox and
+Munk's isotropic Gaussian slopes, each weighed by the share of the light it
+intercepts, those turned away in shadow, `"one"` facet a crossing or `"all"`.
+So the two can be compared without a difference of model. Tools only.
+
+**The method**, derived here:
+
+- For one slope, light from one direction goes to one other, and the solid
+  angles are in a known ratio. So the radiance leaving the surface in a direction
+  is an integral over the slopes of the radiance arriving from where each facet
+  takes it from, and that is interpolated between the solver's directions by
+  polynomials. This gives a matrix for each m of cos(m phi), whatever the width
+  of the slopes. It takes the place of Fresnel's reflectances on the diagonal.
+- `"all"`: light that a facet leaves on its way to the surface again, below it or in
+  the air above, is a field of its own, on the same directions below and on
+  sixteen in the air; the repeated meetings are the inverse of a matrix. Light
+  that a facet refracts from the air upwards into the water is left out; section
+  141 found none.
+- The sun's beam leaves the surface spread over a few degrees. It becomes eight
+  beams, the Gauss quadrature of its distribution over the cosine, each feeding
+  the others as the one beam did. The first scattering straight up, and in a
+  direction asked for, stays that of the function itself, for the latter averaged
+  over where the beam's light goes.
+- Light scattered once upwards and reflected by the waves into a downward
+  direction asked for is taken with the rest, by the series.
+- The adjoint is as before, with the matrix transposed. The derivative by the
+  wind is not made.
+
+**The checks, set now.**
+
+1. The surface alone: of a uniform radiance from below, and of light from each of
+   three single directions of the solver, the flux sent back down by the
+   matrix against an integral over the slopes made forwards, `"one"`, wind 2, 5
+   and 15 m/s, within 0.5 percent of the light arriving; and the light of the
+   sun let in, `"one"`, at 30, 60 and 80 degrees, against the same within 1e-3.
+2. Slopes of variance 1e-6 against the flat surface: Ed, Eu, Eo and Lu, and the
+   radiance in the two directions of section 228's sixth check, in the three
+   layers at 0.5, 2 and 5 m, within 1e-3.
+3. Problem 5 of Mobley et al. (1993), `"all"`: the nine entries by section 222's
+   measure, all of them; and within three standard errors of the package's stored
+   Monte Carlo in at least eight.
+4. The package's Monte Carlo, new runs, `"all"`: the three waters of section 226 with
+   the sun at 40 degrees and wind 5 m/s, and the second of them with the sun at 70
+   and wind 10 m/s and under an overcast with wind 10. Ed, Eu, Eo and Lu at 1 and
+   4 m: at least 95 percent of the 40 within three standard errors. In the four
+   with a sun the radiance in the cells of section 228 beyond 20 degrees of the
+   flat surface's beam: at least 95 percent.
+5. The thirteen stored runs of question 5 with waves, `"all"`: at least 12 within
+   three standard errors.
+6. The directions: doubling 16 (32 with a sky) moves Ed, Eu and Eo by less than
+   0.1 percent and Lu by less than 0.5 in problems 1 and 2's waters with wind 5
+   m/s, at 1, 5 and 10 m. If not, the smallest of 24, 32 and 48 that does, and it is
+   said.
+7. The adjoint against differences in the three layers, by all the inputs of
+   section 222 for its three results and for the two directions of section 228,
+   within 1e-5.
+8. Without waves every stored file of sections 223 to 229 is byte for byte as it
+   was, but for times. The time with waves is reported.
+
+If 1, 2, 7 or 8 fails the tool is wrong and is mended; the others are recorded as
+they fall. **Then, reported:** what wind of 2, 5, 10 and 15 m/s does to Kd, to rrs, and
+to section 229's ratio of the light towards a sensor, taken just below the
+surface, in the deep waters of section 227 with the sun at 30 and 60 degrees.
