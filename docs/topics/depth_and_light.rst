@@ -242,6 +242,9 @@ reflectance towards such a sensor, are quantities that ``sensitivity`` and
 ``uncertainty`` take. The sun's own beam is not in the radiance, and close to it
 the method does not hold: a direction within 180 / ``directions`` degrees of it,
 and further with waves, is refused.
+`slanted_sensor.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/slanted_sensor.py>`_
+says by how much a tilted sensor and one that looks straight down differ, and
+which way to turn it so that the phase function hardly matters.
 
 :doc:`../tutorial/what_it_hangs_on` goes through this from the start, and
 `which_error_matters.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/which_error_matters.py>`_

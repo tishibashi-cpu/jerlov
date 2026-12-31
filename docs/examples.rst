@@ -6,7 +6,7 @@
 Examples
 ========
 
-Thirty-seven scripts, each for one kind of reader. Each runs against the
+Thirty-eight scripts, each for one kind of reader. Each runs against the
 installed package, needs nothing beyond NumPy, and prints what it
 computes; ``closure_with_jerlov_kd.py`` and ``shallow_water_closure.py``
 also read results kept beside them, and so does part 3 of ``phase_function_choice.py``. CI runs every one of them, so an example that has stopped working is
@@ -73,7 +73,7 @@ examples below it print the numbers.
        `measured_scattering.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/measured_scattering.py>`_,
        `phase_function_choice.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/phase_function_choice.py>`_
 
-All thirty-seven
+All thirty-eight
 ----------------
 
 
@@ -137,6 +137,8 @@ All thirty-seven
      - `raman_red_light.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/raman_red_light.py>`_
    * - measure a and b, or choose the instrument, and want Kd or the reflectance
      - `which_error_matters.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/which_error_matters.py>`_
+   * - measure reflectance with a tilted radiometer, and compare it with a view straight down
+     - `slanted_sensor.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/slanted_sensor.py>`_
    * - render water, in film, games or simulation
      - `rendering_export.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/rendering_export.py>`_
    * - make images of water in RGB, and wonder what it costs the colours

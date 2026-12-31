@@ -1,6 +1,6 @@
 # Examples
 
-Thirty-seven scripts. Each runs against the installed package and needs nothing beyond
+Thirty-eight scripts. Each runs against the installed package and needs nothing beyond
 NumPy, except `fq_at_45_degrees.py`, which reads your own copy of Morel et
 al.'s f/Q archive given as `--archive PATH` and without it only says so;
 `closure_with_jerlov_kd.py` and `shallow_water_closure.py` also read results kept beside them in
@@ -35,6 +35,7 @@ python examples/chlorophyll_profile.py
 python examples/particles_to_light_field.py
 python examples/raman_red_light.py
 python examples/which_error_matters.py
+python examples/slanted_sensor.py
 python examples/rendering_export.py
 python examples/rgb_versus_spectral.py
 python examples/water_lookup_tables.py
@@ -85,6 +86,7 @@ copy of the package silently wins over the working tree. In a clone, run
 | have a size distribution of particles, from a counter or a microscope | `particles_to_light_field.py` |
 | look at, photograph or measure red light below 20 m | `raman_red_light.py` |
 | measure a and b, or choose the instrument, and want Kd or the reflectance | `which_error_matters.py` |
+| measure reflectance with a tilted radiometer, and compare it with a view straight down | `slanted_sensor.py` |
 | render water, in film, games or simulation | `rendering_export.py` |
 | make images of water in RGB, and wonder what it costs the colours | `rgb_versus_spectral.py` |
 | draw water every frame from a precomputed table, in a game or simulator | `water_lookup_tables.py` |
@@ -408,6 +410,18 @@ has 95 percent of the variance of Kd and 51 of that of rrs; and rrs is known to
 upper 10 m hold 86 percent of what rrs answers to. Another backscatter ratio
 (0.03 for 0.018) moves rrs by 52 percent, more than all of that (DECISIONS.md
 sections 238 and 239).
+
+**`slanted_sensor.py`** — the reflectance towards a radiometer tilted by 40
+degrees over that straight down, by the radiance in any direction from
+`discrete_ordinates_light_field`, in Jerlov III at 500 nm. With the sun at 30
+degrees the water is 3.9 percent brighter at 90 degrees from the sun and 6.8 at
+135. The water changes this little and the particles' phase function much: with
+Petzold's three measured ones the view at 90 gives from -12.1 to +1.6
+percent. At the heading where the sun's light turns by the same angle to the
+sensor as to go straight up, cos(heading) = -tan(v / 2) / tan(s), 129 degrees
+here, the four functions agree within 0.5 percent, under the sun alone. Lee et
+al.'s (2011) coefficients for six slanted views agree within 1.3 percent
+(DECISIONS.md sections 242 and 243).
 
 **`rendering_export.py`** — Jerlov III and 1C as a renderer in RGB takes
 them: one extinction, absorption and scattering coefficient per channel

@@ -17042,3 +17042,22 @@ sensor over that straight down, just above a flat surface, the reflected sky tak
 
 **Checks.** (1) What the example says of a sign, an order or a size is tested against what it computed, and the figures `examples/README.md` quotes too. (2) A tilt of zero gives 1 within 1e-9. (3) One of the ratios by the package's Monte Carlo or by 64
 directions: 64 directions, within 0.1 percent. (4) The six of Lee et al. within 5 percent, reported as they fall. (5) A minute at most on one thread. A patch release, 1.47.1; the default author.
+
+## 243. An example for a sensor that does not look straight down (1.47.1): what was done
+
+`examples/slanted_sensor.py`, the thirty-eighth example, tested by `tests/test_slanted_sensor_example.py`. **The five checks of section 242 are met**: what it says tested against what it found; a tilt of zero
+giving 1; 64 directions within 0.1 percent; the six views of Lee et al. (2011) within 1.3 percent, where 5 was asked; and about 40 seconds. The waters are four and the wavelengths three, fewer than planned, for the time.
+
+**What it shows**, at a tilt of 40 degrees with the sun at 30, type III at 500 nm, a backscattered share of 0.018:
+
+- The water is 3.9 percent brighter than straight down at a heading of 90 degrees from the sun and 6.8 at 135; with the sun at 60, 7.4 and 9.7.
+- From type IB to 5C and from 412 to 650 nm the view at 135 changes by 0.8 percent and the one at 90 by 4.5. Wind of 5 m/s changes either by 0.2 at most.
+- With Petzold's three measured functions the view at 90 gives from -12.1 to +1.6 percent.
+
+**Found on the way, and not in the plan: a heading at which the phase function hardly matters.** Most of this light is scattered once. The angle it turned by is 158 degrees for the view straight down, 144 for the one at 90 and 160 for
+the one at 135. The first draft of the example advised 135 for that. That holds for the sun at 30 and not at 60, where Petzold's functions differ more at 135 than at 90. What holds is the heading at which the two angles are equal; with s and v
+the angles in the water from the vertical of the sun's light and of the light seen, cos(heading) = -tan(v / 2) / tan(s), from cos s = cos s cos v - sin s sin v cos(heading). It is 129 degrees for the sun at 30, 114 at 45, 108 at 60 and 104 at 75,
+and there is none with the sun less than 19 from the vertical. There the four functions differ by 0.5 percent at most, where they differ by up to 16 at 90 and 15 at 135. With 30 percent of the light from the sky and the sun at 30 it is 1.7 and 12.7 at 90.
+Whether anyone has said this before was not looked for, and nothing here says it is new.
+
+**Not in it:** the sky and the sun reflected at the surface, waves where the light leaves, polarisation, Raman scattering, the boat's shadow.
