@@ -319,11 +319,13 @@ The Monte Carlo functions below are introduced step by step in
      - :func:`~jerlov.monte_carlo_layered_light_field`, with a
        :class:`~jerlov.WaterLayer` for each layer
      -
-   * - The same quantities without noise, but for the radiance by direction,
-       with their derivatives by every a and b and what uncertain ones do to
-       them; not for polarisation, Raman light or water that absorbs nothing
+   * - The same quantities without noise, with their derivatives by every a
+       and b and what uncertain ones do to them; not for polarisation, Raman
+       light, water that absorbs nothing or the radiance close to the sun's
+       beam
      - :func:`~jerlov.discrete_ordinates_light_field`, with a list of
-       :class:`~jerlov.WaterLayer`
+       :class:`~jerlov.WaterLayer`; the radiance in a direction from its
+       result's :meth:`~jerlov.DiscreteOrdinatesLightField.radiance`
      -
    * - The light field with the Raman light shifted into the wavelength from a
        shorter one, with the Raman coefficient you choose

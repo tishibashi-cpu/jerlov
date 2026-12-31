@@ -535,6 +535,15 @@ def _angles(name, value, high):
     return x
 
 
+def _limit(inputs, sun, flat):
+    """How near the beam this method goes, degrees: the finest angle that the
+    polynomials of so many directions carry, and what waves spread the beam by
+    (DECISIONS.md section 240)."""
+    surface = _surface(inputs, inputs["directions"], _SLOPES)
+    spread = 0.0 if surface is None else surface.sun(sun).spread(flat)
+    return 180 / inputs["directions"] + 2 * math.degrees(spread)
+
+
 def _towards(inputs, zenith_deg, azimuth_deg):
     """The directions, broadcast together, and their angles from the beam;
     those that the method cannot do are refused."""
@@ -553,12 +562,8 @@ def _towards(inputs, zenith_deg, azimuth_deg):
     beam = np.degrees(np.arccos(np.clip(
         np.cos(z) * flat + np.sin(z) * math.sqrt(1 - flat ** 2)
         * np.cos(np.radians(azimuth)), -1, 1)))
-    directions = inputs["directions"]
-    limit, waves = 180 / directions, ""
-    surface = _surface(inputs, directions, _SLOPES)
-    if surface is not None:
-        limit += 2 * math.degrees(surface.sun(sun).spread(flat))
-        waves = " and these waves"
+    directions, limit = inputs["directions"], _limit(inputs, sun, flat)
+    waves = "" if inputs["wind"] == "flat" else " and these waves"
     if np.any(beam < limit):
         k = np.unravel_index(np.argmin(beam), beam.shape)
         raise ValueError(

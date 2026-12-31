@@ -53,7 +53,7 @@ TOGETHER = 12
 #: When the sum over the orders of azimuth ends, and with waves, whose sums
 #: over the slopes are not so fine; and the first order for which the waves
 #: turn nothing down.
-ENOUGH, ENOUGH_WAVES, SMOOTH = 1e-8, 1e-6, 36
+ENOUGH, ENOUGH_WAVES, SMOOTH = 1e-8, 1e-7, 36
 #: Orders of azimuth of the sun's light that enters by a second facet.
 FINE = 240
 #: Cells of the cosine that light from the facets is sorted into.

@@ -155,8 +155,7 @@ def test_the_result_is_a_value(field):
     d = json.loads(json.dumps(field.as_dict(), allow_nan=False))
     assert d["ed"] == field.ed.tolist() and d["inputs"]["directions"] == 16
     text = " ".join(field.left_out)
-    for word in ("atmosphere", "waves", "polarisation", "Raman",
-                 "by direction"):
+    for word in ("atmosphere", "waves", "polarisation", "Raman"):
         assert word in text
     s = field.sensitivity("rrs")
     assert field.sensitivity("rrs") == s

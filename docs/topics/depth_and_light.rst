@@ -224,12 +224,31 @@ a tenth, taken in their logarithms:
 >>> print(f"Kd {u.deviation[0]:.3f}, rrs {u.deviation[1]:.3f}")
 Kd 0.095, rrs 0.100
 
+Since 1.47.0 the result gives the radiance in other directions too
+(DECISIONS.md sections 240 and 241). A direction is that of the light, as in the
+Monte Carlo: a zenith angle above 90 goes up, and azimuth 0 is away from the sun.
+A sensor above the water that looks down at 40 degrees from the vertical, 135
+degrees round from the sun's azimuth, sees light that travelled at 28.7 degrees from the
+vertical below a flat surface:
+
+>>> import math
+>>> below = math.degrees(math.asin(math.sin(math.radians(40.0)) / 1.34))
+>>> seen = field.radiance(180.0 - below, 135.0)
+>>> print(f"{seen.radiance[0] / field.lu[0]:.3f} of that straight up")
+1.073 of that straight up
+
+``("radiance", 0, zenith, azimuth)``, and ``"radiance_over_ed"`` for the
+reflectance towards such a sensor, are quantities that ``sensitivity`` and
+``uncertainty`` take. The sun's own beam is not in the radiance, and close to it
+the method does not hold: a direction within 180 / ``directions`` degrees of it,
+and further with waves, is refused.
+
 :doc:`../tutorial/what_it_hangs_on` goes through this from the start, and
 `which_error_matters.py <https://github.com/tishibashi-cpu/jerlov/blob/main/examples/which_error_matters.py>`_
 asks which of a and b to measure better.
 
 The Monte Carlo stays the one to use for polarisation, Raman light, the radiance
-by direction and water that absorbs nothing, and the two are the check of each
+close to the sun's beam and water that absorbs nothing, and the two are the check of each
 other: over 40 waters drawn at random they agree within three standard
 errors in 95 percent of the values (DECISIONS.md section 237).
 

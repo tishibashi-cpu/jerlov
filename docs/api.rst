@@ -212,6 +212,9 @@ Light field without noise
 .. autoclass:: DiscreteOrdinatesLightField
    :members:
 
+.. autoclass:: DiscreteOrdinatesRadiance
+   :members:
+
 .. autoclass:: LightFieldSensitivity
    :members:
 
