@@ -17025,3 +17025,20 @@ check is met. With waves the first and the third are missed**, the first because
 
 **What the radiance leaves out:** the sun's own beam, that is, light that has not been scattered since the surface first let it in, with waves too. The Monte Carlo's `radiance` leaves out the same, so the two are one quantity.
 Not in it: the light above the surface, polarisation, Raman scattering, a sky brighter in one part, and the derivative by the phase function at each angle.
+
+## 242. An example for a sensor that does not look straight down (1.47.1): the plan
+
+Asked on 2027-01-01. `DiscreteOrdinatesLightField.radiance` (section 241) has a reference and a passage in the topic page and no example. A trial run before this plan gave the choices below.
+
+**The example**, `examples/slanted_sensor.py`, for those who measure the reflectance of water from a boat or a tower with a radiometer tilted away from the vertical, to keep clear of the sun's glint and of their own
+shadow, and compare it with a model or a product that looks straight down. The reader named at the top, numbered parts, the assumptions at the end, NumPy only. What is computed is the reflectance towards the
+sensor over that straight down, just above a flat surface, the reflected sky taken off:
+
+1. By the tilt and by the sensor's heading from the sun, at 500 nm in type III with the sun at 30 degrees.
+2. At a tilt of 40 degrees and headings of 90 and 135 degrees, the usual ones, by the height of the sun.
+3. The same in five Jerlov types and at five wavelengths, and what the derivatives say one percent of a or b does to it.
+4. What else moves it: the particles' phase function, Fournier-Forand's at two more backscattered shares and three of Petzold's measured ones; wind; light from the sky.
+5. Against Lee et al. (2011), whose coefficients `lee2011_rrs` carries for six slanted views, from HydroLight: each over their view straight down with the sun overhead.
+
+**Checks.** (1) What the example says of a sign, an order or a size is tested against what it computed, and the figures `examples/README.md` quotes too. (2) A tilt of zero gives 1 within 1e-9. (3) One of the ratios by the package's Monte Carlo or by 64
+directions: 64 directions, within 0.1 percent. (4) The six of Lee et al. within 5 percent, reported as they fall. (5) A minute at most on one thread. A patch release, 1.47.1; the default author.
