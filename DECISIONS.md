@@ -16716,3 +16716,39 @@ that of the logarithm. That is the way to use it where a or b spreads by more th
   the measured, but spreads 1.7 to 3.0 times as much, and follows it with a correlation from 0.05 to 0.83, the median 0.37. The type was given
   by the measured Kd, which narrows that; and what differs between two measurements of one water, in depth, time or instrument, is in a
   and b. The data do not say how much each does. So the spread of a type's a and b is not to be read as that of its Kd.
+
+## 234. Should the package take the solver with an adjoint? The plan of the decision
+
+Asked on 2026-12-31 to settle whether the solver of sections 222 to 233 goes into the package. Nothing here
+changes the package; what is measured is for the user, who decides.
+
+**What stands in the way.** Section 12 left solving the equation out, section 38 refused a solver "for
+answering with a default" the choices a water type does not fix, and section 138 let in one method, the Monte Carlo,
+because each of those choices is a required argument. The same would hold here. What section 138 did not
+have to ask is this: a Monte Carlo states its own error, and a solver with a fixed number of directions does not.
+
+**The ways to do it.** (A) Leave it in tools. (B) The core: Ed, Eu, Eo, Lu, Kd and rrs in layers, under the sun, a
+uniform sky or both, a flat surface or waves, with the derivatives and what an uncertain a and b do. (C) B and the radiance
+by direction. (D) A package of its own beside this one.
+
+**What entering takes, set now**, on inputs drawn over what `monte_carlo_light_field` accepts and not on the waters
+the tools were made with: 600 cases, a from 0.005 to 5 per metre and b from 0.002 to 20 (both even in the
+logarithm), Fournier-Forands with a backscattered share from 0.002 to 0.2 and the Petzold stations of question 5, the sun
+from 0 to 85 degrees or an overcast, deep or over a bottom at 0.5 to 50 m of albedo 0 to 1, flat or with wind from 1 to 15
+m/s, at three depths down to an optical depth of 10.
+
+1. **It does not break**: no case fails or gives a value that is not finite and positive; the loss of net irradiance is a times the
+   integral of Eo within 1e-6.
+2. **It is accurate as it comes** (16 directions a range, 32 with a sky): Ed, Eu and Eo within 0.5 percent and Lu within 1
+   of the solution with 64, in 95 percent of the cases each; none off by more than 5.
+3. **It can state its error**: twice the change on doubling the directions, plus 0.05 percent, is at least the
+   distance from 64 directions in 95 percent of the values.
+4. **It agrees with what the package has**: 40 of the cases run by `monte_carlo_light_field`, at least 95 percent of Ed, Eu, Eo and
+   Lu within three standard errors.
+5. **It is worth having**: a solution, its error and one gradient in under 0.5 s, and the time the Monte Carlo takes for the
+   same accuracy in Lu, reported.
+6. **It holds where the package runs**: NumPy alone, and the same within 1e-8 on the oldest NumPy the package takes.
+7. **It is of a size that can be kept**: the lines and public names each way adds, reported.
+
+If B misses 1, 4 or 6 the answer is A. If it misses 2 or 3 it can go in only with the number of directions chosen by the solver
+from its own error, which would be planned and checked apart. C is B's conditions for the radiance too, and is judged after B.
