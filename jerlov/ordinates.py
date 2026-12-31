@@ -1,12 +1,13 @@
 """A light field under water without noise, and what it answers to, by
-discrete ordinates with an adjoint. DECISIONS.md sections 222 to 237.
+discrete ordinates with an adjoint. DECISIONS.md sections 222 to 241.
 
 The second of the package's two ways to compute a light field; the first is
 the Monte Carlo of :mod:`jerlov.monte_carlo`, whose names and
 :class:`WaterLayer` it takes. It solves the scalar equation for the mean over
 azimuth, which is all that Ed, Eu, Eo, the radiance looking straight down, Kd
-and rrs need, and gives with one more solution the derivatives of any of them
-by every coefficient. The method is in :mod:`jerlov._ordinates`.
+and rrs need, and for the radiance in other directions when asked (sections 240
+and 241); and gives with one more solution the derivatives of any of them by
+every coefficient. The method is in :mod:`jerlov._ordinates`.
 
 Every choice that sets the result is a required argument; nothing is
 defaulted (DECISIONS.md sections 138 and 236).
@@ -30,32 +31,38 @@ from .water import MissingQuantityError
 
 #: Slopes a side of the waves' facets, and with half the directions half.
 _SLOPES = 320
-_AZIMUTH = ("the radiance by direction: only the mean over azimuth is "
-            "solved, and of the radiance only that looking straight down is "
-            "given")
+#: Nearer the horizontal than this, degrees, no radiance is given.
+_LEVEL_DEG = 0.1
+_UNSCATTERED = ("the sun's own beam: light that has not been scattered since "
+                "the surface let it in is not in the radiance")
 
 _AT_DEPTH = ("ed", "eu", "e0", "lu", "mean_cosine", "eu_over_ed",
              "e0_over_ed")
+_TOWARDS = ("radiance", "radiance_over_ed")
 
 
 def _quantity(quantity, depths):
-    """(name, index), the index None for rrs."""
+    """(name, index, direction), the index None for rrs and the direction, a
+    zenith angle and an azimuth, for a radiance alone."""
     if quantity == "rrs":
-        return "rrs", None
+        return "rrs", None, None
     names = _AT_DEPTH + ("kd",)
-    if (not isinstance(quantity, tuple) or len(quantity) != 2
-            or quantity[0] not in names):
+    if (not isinstance(quantity, tuple) or not quantity
+            or len(quantity) != (4 if quantity[0] in _TOWARDS else 2)
+            or quantity[0] not in names + _TOWARDS):
         raise ValueError(
-            "a quantity is 'rrs' or a pair of one of "
+            "a quantity is 'rrs'; or a pair of one of "
             f"{', '.join(names)} and the index of the depth (for kd, of the "
-            f"interval between depths), not {quantity!r}")
-    name, index = quantity
+            f"interval between depths); or one of {', '.join(_TOWARDS)} with "
+            "the index of the depth, a zenith angle and an azimuth, not "
+            f"{quantity!r}")
+    name, index, *direction = quantity
     index = _count("the index of a quantity", index, 0)
     size = len(depths) - (name == "kd")
     if index >= size:
         raise ValueError(f"{name} has {size} value(s) here; there is no "
                          f"index {index}")
-    return name, index
+    return name, index, tuple(direction) or None
 
 
 def _with_slopes(found, z, name, index):
@@ -107,7 +114,7 @@ class LightFieldSensitivity:
     to.
     """
 
-    quantity: str | tuple[str, int]
+    quantity: str | tuple
     value: float
     by_a: np.ndarray
     by_particle_b: np.ndarray
@@ -156,6 +163,49 @@ class LightFieldUncertainty:
 
 @_data.compared_by_value
 @dataclass(frozen=True, eq=False)
+class DiscreteOrdinatesRadiance:
+    """What :meth:`DiscreteOrdinatesLightField.radiance` returns.
+
+    ``radiance``, per steradian and per unit planar irradiance just above the
+    surface, has a row for each of ``depths_m`` and then the shape of
+    ``zenith_deg`` and ``azimuth_deg``. A direction is that of travel: a
+    zenith angle below 90 is light going down, above it light going up, and
+    azimuth 0 is away from the sun. ``from_beam_deg`` is the angle in the
+    water from the beam that a flat surface would let in, None under an
+    overcast.
+
+    ``radiance_error`` is the change from a solution with half the directions
+    and, with waves, half the slopes, as every ``*_error`` of
+    :class:`DiscreteOrdinatesLightField`. The sun's own beam is not in the
+    radiance: light that has not been scattered since the surface let it in,
+    flat or with waves, as in :func:`monte_carlo_light_field`.
+    """
+
+    depths_m: np.ndarray
+    zenith_deg: np.ndarray
+    azimuth_deg: np.ndarray
+    from_beam_deg: np.ndarray | None
+    radiance: np.ndarray
+    radiance_error: np.ndarray
+    inputs: dict
+    left_out: tuple
+
+    def as_dict(self) -> dict[str, Any]:
+        """The values, their errors, the inputs and what was left out, as
+        plain lists and numbers."""
+        out: dict[str, Any] = {}
+        for f in dataclasses.fields(self):
+            value = getattr(self, f.name)
+            out[f.name] = (value.tolist() if isinstance(value, np.ndarray)
+                           else value)
+        out.update(inputs=dict(self.inputs), left_out=list(self.left_out),
+                   method="discrete ordinates, DECISIONS.md sections 240 "
+                          "and 241")
+        return out
+
+
+@_data.compared_by_value
+@dataclass(frozen=True, eq=False)
 class DiscreteOrdinatesLightField:
     """What :func:`discrete_ordinates_light_field` returns.
 
@@ -169,6 +219,8 @@ class DiscreteOrdinatesLightField:
     with half the directions and, with waves, half the slopes a side. It says
     how far the method has converged. It is not a standard error, and says
     nothing of the uncertainty of a and b, for which see :meth:`uncertainty`.
+
+    The radiance in any other direction is asked of :meth:`radiance`.
     """
 
     depths_m: np.ndarray
@@ -209,38 +261,98 @@ class DiscreteOrdinatesLightField:
                           "and 237")
         return out
 
+    def radiance(self, zenith_deg, azimuth_deg, /
+                 ) -> DiscreteOrdinatesRadiance:
+        """The radiance at ``depths_m`` in directions other than straight up
+        (DECISIONS.md sections 240 and 241, since 1.47.0).
+
+        The directions are those of travel, in degrees, two numbers or arrays
+        that broadcast together: ``zenith_deg`` from 0, straight down, to 180,
+        straight up; ``azimuth_deg`` 0 away from the sun and 180 towards it,
+        the two sides alike. So a sensor that looks down at 40 degrees from
+        the vertical with the sun behind it sees the light of zenith 140 and
+        azimuth 180.
+
+        Refused with a ValueError: a direction within 0.1 degree of the
+        horizontal, and one within 180 / ``directions`` degrees of the sun's
+        beam in the water, 11.25 for 16 and 2.8 for 64, where this method does
+        not hold; with waves, which spread the beam, within twice the root
+        mean square of that spread more. To come closer take more directions
+        or :func:`monte_carlo_layered_light_field`.
+        """
+        zenith, azimuth, beam = _towards(self.inputs, zenith_deg, azimuth_deg)
+        given = self.layers, self.depths_m, self.inputs
+        count = self.inputs["directions"]
+        water, particles = _shapes(self.layers, self.inputs, count)
+        value, other = (_solve(
+            *given, n, slopes, water, particles, _engine.Radiance,
+            cosine=np.cos(np.radians(zenith.ravel())),
+            azimuth=np.radians(azimuth.ravel())).value[1:]
+            for n, slopes in ((count, _SLOPES), (count // 2, _SLOPES // 2)))
+        shape = (self.depths_m.size, *zenith.shape)
+        return DiscreteOrdinatesRadiance(
+            depths_m=self.depths_m, zenith_deg=_frozen_f(zenith),
+            azimuth_deg=_frozen_f(azimuth),
+            from_beam_deg=None if beam is None else _frozen_f(beam),
+            radiance=_frozen_f(value.reshape(shape)),
+            radiance_error=_frozen_f(np.abs(value - other).reshape(shape)),
+            inputs=self.inputs,
+            left_out=self.left_out if beam is None
+            else (*self.left_out, _UNSCATTERED))
+
     def _slopes(self, quantities):
         """The solution again, and for each quantity its value and
         derivatives (layers by a, particles' b and pure water's b)."""
-        water, particles, solution = _solved(self.layers, self.depths_m,
-                                             self.inputs,
-                                             self.inputs["directions"])
+        wanted = [_quantity(q, self.depths_m) for q in quantities]
+        given = (self.layers, self.depths_m, self.inputs,
+                 self.inputs["directions"], _SLOPES)
+        water, particles = _shapes(self.layers, self.inputs,
+                                   self.inputs["directions"])
+        solution = _solve(*given, water, particles)
         found, z = solution.results(), solution.depths
         out = []
-        for quantity in quantities:
-            name, index = _quantity(quantity, self.depths_m)
-            value, slopes = _with_slopes(found, z, name, index)
-            g = solution.gradient(slopes)
+        for name, index, direction in wanted:
+            if direction is None:
+                value, slopes = _with_slopes(found, z, name, index)
+                g = solution.gradient(slopes)
+            else:
+                zenith, azimuth, _ = _towards(self.inputs, *direction)
+                if zenith.ndim:
+                    raise ValueError("a quantity has one direction")
+                seen = _solve(*given, water, particles, _engine.Radiance,
+                              cosine=np.cos(np.radians(zenith.ravel())),
+                              azimuth=np.radians(azimuth.ravel()), keep=True)
+                here = np.eye(z.size)[index + 1]
+                value, over = float(seen.value[index + 1, 0]), 1.0
+                slopes = {}
+                if name == "radiance_over_ed":
+                    over = found["ed"][index + 1]
+                    value = value / over
+                    slopes = {"ed": -here * value / over}
+                g = seen.gradient(slopes, here[:, None] / over)
             count = range(len(self.layers))
             out.append((float(value), dict(
                 a=g["a"],
-                particle_b=np.array([solution.by_shape(g, k, particles[k])
+                particle_b=np.array([_engine.by_shape(g, k, particles[k])
                                      for k in count]),
-                pure_water_b=np.array([solution.by_shape(g, k, water)
+                pure_water_b=np.array([_engine.by_shape(g, k, water)
                                        for k in count]),
                 bottom_albedo=g.get("albedo"),
                 sky_share=(None if self.inputs["sun_zenith_deg"] is None
                            else g["sky_share"]))))
         return out
 
-    def sensitivity(self, quantity: str | tuple[str, int], /
+    def sensitivity(self, quantity: str | tuple, /
                     ) -> LightFieldSensitivity:
         """The derivatives of one quantity by every coefficient.
 
         ``quantity`` is ``"rrs"``, or a pair of a name and an index: ``("ed",
         0)`` is Ed at the first of ``depths_m``, and so for ``eu``, ``e0``,
         ``lu``, ``mean_cosine``, ``eu_over_ed`` and ``e0_over_ed``; ``("kd",
-        0)`` is Kd between the first two.
+        0)`` is Kd between the first two; and ``("radiance", 0, 140.0,
+        135.0)`` the radiance at the first depth towards a zenith angle and an
+        azimuth, as :meth:`radiance` takes them, ``"radiance_over_ed"`` that
+        over Ed at the same depth (both since 1.47.0).
         """
         ((value, by),) = self._slopes([quantity])
         return LightFieldSensitivity(
@@ -380,25 +492,27 @@ def _shapes(layers, inputs, directions):
     return water, [made[k] for k in kind]
 
 
-def _solve(layers, depths, inputs, directions, slopes, water, particles):
+def _surface(inputs, directions, slopes):
+    if inputs["wind"] == "flat":
+        return None
+    _, variance = _checked_surface(inputs["wind"], inputs["surface_facets"])
+    return _engine.waves(variance, inputs["surface_facets"],
+                         inputs["refractive_index"], directions, slopes)
+
+
+def _solve(layers, depths, inputs, directions, slopes, water, particles,
+           what=_engine.Solution, **more):
     sun = inputs["sun_zenith_deg"]
-    surface = None
-    if inputs["wind"] != "flat":
-        _, variance = _checked_surface(inputs["wind"],
-                                       inputs["surface_facets"])
-        surface = _engine.waves(variance, inputs["surface_facets"],
-                                inputs["refractive_index"], directions,
-                                slopes)
     tops = np.array([x.top_m for x in layers] + [inputs["depth_m"]])
     stack = [(float(h), x.a, _engine.Scattering(
         (x.pure_water_b, water), (x.b - x.pure_water_b, p)))
         for h, x, p in zip(np.diff(tops), layers, particles)]
     try:
-        return _engine.Solution(
+        return what(
             stack, None if sun is None else math.cos(math.radians(sun)),
             inputs["sky_share"], inputs["refractive_index"],
             np.concatenate([[0.0], depths]), inputs["bottom_albedo"],
-            directions, surface)
+            directions, _surface(inputs, directions, slopes), **more)
     except (RuntimeError, np.linalg.LinAlgError) as error:
         raise RuntimeError(
             f"the method did not hold for this water ({error}); try another "
@@ -406,10 +520,54 @@ def _solve(layers, depths, inputs, directions, slopes, water, particles):
         ) from None
 
 
-def _solved(layers, depths, inputs, directions):
-    water, particles = _shapes(layers, inputs, directions)
-    return water, particles, _solve(layers, depths, inputs, directions,
-                                    _SLOPES, water, particles)
+def _angles(name, value, high):
+    if value is None:
+        raise MissingQuantityError(f"{name} is required; there is no default")
+    x = np.asarray(value)
+    if x.dtype.kind not in "iuf":
+        raise TypeError(f"{name} must be a number or an array of numbers, "
+                        f"not {value!r}")
+    x = x.astype(float)
+    if x.size == 0 or not np.all(np.isfinite(x)):
+        raise ValueError(f"{name} must be finite, at least one")
+    if np.any(np.abs(x - high / 2) > high / 2):
+        raise ValueError(f"{name} must be from 0 to {high:g} degrees")
+    return x
+
+
+def _towards(inputs, zenith_deg, azimuth_deg):
+    """The directions, broadcast together, and their angles from the beam;
+    those that the method cannot do are refused."""
+    zenith, azimuth = np.broadcast_arrays(
+        _angles("zenith_deg", zenith_deg, 180.0),
+        _angles("azimuth_deg", azimuth_deg, 360.0))
+    if np.any(np.abs(zenith - 90) < _LEVEL_DEG):
+        raise ValueError("no radiance is given within "
+                         f"{_LEVEL_DEG:g} degree of the horizontal, a zenith "
+                         "angle of 90")
+    if inputs["sun_zenith_deg"] is None:
+        return zenith, azimuth, None
+    sun = math.cos(math.radians(inputs["sun_zenith_deg"]))
+    flat = _engine.into_water(sun, inputs["refractive_index"])
+    z = np.radians(zenith)
+    beam = np.degrees(np.arccos(np.clip(
+        np.cos(z) * flat + np.sin(z) * math.sqrt(1 - flat ** 2)
+        * np.cos(np.radians(azimuth)), -1, 1)))
+    directions = inputs["directions"]
+    limit, waves = 180 / directions, ""
+    surface = _surface(inputs, directions, _SLOPES)
+    if surface is not None:
+        limit += 2 * math.degrees(surface.sun(sun).spread(flat))
+        waves = " and these waves"
+    if np.any(beam < limit):
+        k = np.unravel_index(np.argmin(beam), beam.shape)
+        raise ValueError(
+            f"the direction of zenith {zenith[k]:g} and azimuth "
+            f"{azimuth[k]:g} is {beam[k]:.1f} degrees from the sun's beam in "
+            f"the water; with {directions} directions{waves} this method "
+            f"holds from {limit:.1f} on. Take more directions, up to 64, or "
+            "monte_carlo_layered_light_field")
+    return zenith, azimuth, beam
 
 
 def discrete_ordinates_light_field(layers, wavelength_nm, /, *,
@@ -425,15 +583,16 @@ def discrete_ordinates_light_field(layers, wavelength_nm, /, *,
 
     It gives Ed, Eu, Eo and the radiance looking straight down at
     ``depths_m``, Kd between them, the mean cosine, Eu / Ed, Eo / Ed and rrs
-    just below the surface, each with the error of the method; the derivatives
-    of any of them by every coefficient
+    just below the surface, each with the error of the method; the radiance in
+    other directions (:meth:`DiscreteOrdinatesLightField.radiance`); the
+    derivatives of any of them by every coefficient
     (:meth:`DiscreteOrdinatesLightField.sensitivity`); and what uncertain a
     and b do to them (:meth:`DiscreteOrdinatesLightField.uncertainty`).
 
     :func:`monte_carlo_layered_light_field` answers the same question by
     another method. Take that one for polarisation, for Raman scattering, for
-    the radiance by direction or for water that absorbs nothing, and take it
-    beside this one to check either. This one has no noise and takes
+    the radiance close to the sun's beam or for water that absorbs nothing, and
+    take it beside this one to check either. This one has no noise and takes
     hundredths of a second (with waves about a second more the first time a
     wind is used), so small differences between two waters show.
 
@@ -543,9 +702,11 @@ def discrete_ordinates_light_field(layers, wavelength_nm, /, *,
         sun_zenith_deg=sun_zenith_deg, sky_share=sky_share, depth_m=depth_m,
         bottom_albedo=bottom_albedo, directions=directions, wind=wind,
         surface_facets=surface_facets)
-    water, particles, fine = _solved(layers, depths, inputs, directions)
-    coarse = _solve(layers, depths, inputs, directions // 2, _SLOPES // 2,
-                    water, particles)
+    water, particles = _shapes(layers, inputs, directions)
+    fine, coarse = (_solve(layers, depths, inputs, n, slopes, water,
+                           particles)
+                    for n, slopes in ((directions, _SLOPES),
+                                      (directions // 2, _SLOPES // 2)))
     value, other = (_derived(s.results(), depths) for s in (fine, coarse))
     fields: dict[str, Any] = {}
     for name, v in value.items():
@@ -556,10 +717,10 @@ def discrete_ordinates_light_field(layers, wavelength_nm, /, *,
                                    else _frozen_f(error))
     kind, kinds = _kinds_of(layers, cut_deg)
     inputs["layers"] = _layers_inputs(layers, kind, kinds)
-    left_out = _left_out(slope_variance, surface_facets, None, layered=True)
     return DiscreteOrdinatesLightField(
         depths_m=_frozen_f(depths), layers=layers, inputs=inputs,
-        left_out=(*left_out, _AZIMUTH), **fields)
+        left_out=_left_out(slope_variance, surface_facets, None,
+                           layered=True), **fields)
 
 
 def _bottom(depth_m, bottom_albedo):
