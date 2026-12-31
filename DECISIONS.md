@@ -16936,3 +16936,58 @@ The chapter on checking compares the Monte Carlo with the second method now: Kd 
 
 **Corrected while writing**, against the output: that scattering adds "a tenth" of what absorption does to Kd (a twentieth, per 0.01 per metre), and a sentence that gave a cause for the rule's
 being a little high, which nothing here tests; it is left out.
+
+## 240. The radiance by direction in the package: the plan (1.47.0)
+
+On 2026-12-31 the user asked for section 235's C: the radiance by direction goes from tools into the package. It widens what section 236 let in and
+changes none of its terms: no choice is defaulted, each value has its error, and what the method cannot give is refused.
+
+### Near the beam
+
+Section 235 left open how to refuse the directions close to the sun's beam, where the truncated peak is wrong beyond the first scattering. Looked at before this plan,
+with `tools/adjoint_views.py`: 48 of section 234's cases with a sun, a flat surface in each, three depths, three directions at each angle from the beam, against 64 directions a range. The
+largest distance in 95 percent of the cases, in percent:
+
+| angle from the beam | 1 | 2 | 3 | 5 | 7 | 10 | 15 | 20 | 30 |
+|---|---|---|---|---|---|---|---|---|---|
+| 16 a range | 116 | 24 | 1.7 | 6.0 | 1.6 | 2.2 | 1.3 | 1.1 | 0.4 |
+| 32 a range | 20 | 3.5 | 3.1 | 1.1 | 0.3 | 0.4 | 0.2 | 0.1 | 0.2 |
+
+The scale of it is the finest angle that the polynomials of so many directions carry, so the limit is taken from that and not fixed: **a direction within 180 / directions degrees of the
+beam is refused**, 11.25 for 16, 5.6 for 32 and 2.8 for 64. Whoever needs to go closer takes more directions, or the Monte Carlo. Waves spread the
+beam; the angle is then from the flat surface's beam, less twice the root mean square of the angle between that and the light the waves let in. Under an overcast there is no beam and no limit.
+Refused, with the angle and the limit in the message, and not returned as nan: the caller chose the direction.
+
+### The interface
+
+`discrete_ordinates_light_field` takes nothing new, since a new required argument would break what 1.46 promised. The radiance is asked of its result:
+
+    field.radiance(zenith_deg, azimuth_deg, /)
+
+- A direction is that of travel, as in `monte_carlo_light_field`: zenith below 90 going down, above 90 going up, azimuth 0 away from the sun. The two are broadcast
+  together; the result has a row for each of `depths_m` and then their shape. Within 0.1 degree of the horizontal is refused.
+- It returns a `DiscreteOrdinatesRadiance`: `radiance`, `radiance_error` (as section 236, from half the directions), `from_beam_deg`, None under an overcast, and the directions. The sun's own beam is not in it, and says so.
+- `sensitivity` and `uncertainty` take two more quantities, `("radiance", index, zenith, azimuth)` and `("radiance_over_ed", index, zenith, azimuth)`, the second the remote sensing reflectance towards a
+  slanted sensor where the depth is 0.
+
+One new public name: 171. Not in it: the light above the surface, polarisation, Raman scattering, a sky brighter in one part.
+
+### How
+
+By section 228's method, in the package's engine. Two things are done otherwise than in the tool. A direction asked for feeds no other, so its modes follow from those of the quadrature's
+directions by a division and are not found again. And the sum over azimuth's orders ends when two in turn move nothing asked for by more than 1e-8 of itself, in place of running to the last.
+
+### Checks, set before writing it
+
+1. Against `adjoint_views.Views` at the same number of directions, 40 of section 234's cases: flat within 1e-6, with waves within 2e-3.
+2. The first 160 of section 234's 600 cases, 32 directions with the sun and 64 with a sky, in directions at the limit, at 1.5 and at 3 times it, above, below and beside the beam, and in six more over the sphere: none fails; within 1
+   percent of a solution with twice the directions in 95 percent of the values; that distance at most twice the stated error plus 1e-3 of the value in 95 percent.
+3. Within itself: straight up against `lu` within 1e-9; the radiance over the upward half against `eu` within 1e-3; no change with azimuth under an overhead sun within 1e-9; isotropic scattering without a surface against
+   Chandrasekhar's H functions within 1e-5.
+4. The stored Monte Carlo cells of sections 229 and 231, those that lie wholly beyond the limit: at least 95 percent of each within three standard errors.
+5. The derivatives of both new quantities against central differences within 1e-5, up and down, flat and with waves.
+6. Every refusal; comparison by value, pickling, arrays that cannot be written.
+7. Time, one direction with 32 a range on one thread, the error included: flat under 1 s, with waves under 10 s the first time a wind is used and 2 after.
+8. NumPy 1.24.0 and the newest within 1e-8.
+
+If waves miss 1, 3 or 4 they are refused here and stay in tools; if 2 fails the limit is widened and that is said.
