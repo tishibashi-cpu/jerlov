@@ -4,6 +4,37 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.45.8 — 2026-12-31
+
+Waves, and the uncertainty of a and b, for the solver without noise in tools
+(DECISIONS.md sections 230 to 233). The package's functions are unchanged. No
+shipped value changed.
+
+**New, in tools.**
+
+- `tools/adjoint_waves.py` gives the solver a surface with waves, the one of
+  `monte_carlo_light_field`: Cox and Munk's isotropic slopes, light meeting one
+  facet or all. Ed, Eu, Eo and the radiance looking straight down agree with the
+  package's Monte Carlo in all of 40 values within three standard errors, and the
+  radiance by direction in 798 of 806 cells.
+- `tools/adjoint_error.py` carries the standard deviations of a, b and the
+  bottom's albedo through to any result of the solver, by its derivatives. The
+  correlations between them have to be given; there is no default.
+
+**Found.**
+
+- In deep water with NUC 2240's particles and the sun at 30 degrees, wind up to 15
+  m/s changes Kd and rrs by half a percent at most; at 60 degrees Kd by up to 3.4
+  percent and rrs by 2.1.
+- Among the waters Williamson & Hollins gave one type, a and b go together in 31
+  of 34 cases. Leaving that out makes the spread of rrs too large, by a median of
+  1.24 times, and that of Kd too small, 0.90.
+
+**Not met.** Taken in a and b themselves the uncertainty of rrs comes out too small, by
+4 percent where a and b are uncertain by 10 and by 17 at 20; Kd holds. Taken in their
+logarithms both are within 20 percent of the measured waters' own spread in all 34
+cases, a check added after the first had failed.
+
 ## 1.45.7 — 2026-12-30
 
 A solver without noise for the light under water, in tools, and titles and
