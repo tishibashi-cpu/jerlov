@@ -4,6 +4,7 @@ are tools/ordinates_radiance.py's."""
 
 from __future__ import annotations
 
+import csv
 import json
 import math
 import pathlib
@@ -281,3 +282,129 @@ def test_the_quantities_are_refused(field):
             field.sensitivity(quantity)
     with pytest.raises(ValueError, match="no index 3"):
         field.sensitivity(("radiance", 3, 140.0, 0.0))
+
+
+# -- the stored checks and what DECISIONS.md says of them --------------------------
+
+def _rows(name):
+    with open(DATA / f"radiance_{name}.csv", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def _column(rows, key):
+    return np.array([float(r[key]) for r in rows])
+
+
+@pytest.fixture(scope="module")
+def section():
+    text = (ROOT / "DECISIONS.md").read_text(encoding="utf-8")
+    return " ".join(text.split("## 241. ")[1].split("\n## ")[0].split())
+
+
+@source_tree
+def test_against_the_tool(section):
+    rows = _rows("tools")
+    flat = [r for r in rows if r["wind_m_s"] == "flat"]
+    waves = [r for r in rows if r["wind_m_s"] != "flat"]
+    assert len(flat) == len(waves) == 20
+    worst = max(_column(flat, "up").max(), _column(flat, "down").max())
+    assert worst < 1e-6 and f"flat cases within {worst:.1e}" in section
+    up = _column(waves, "up").max()
+    assert up < 2e-3 and f"going up is within {up:.1e}" in section
+    far = [r for r in waves if float(r["down"]) > 2e-3]
+    assert f"in {len(far)} the light going down" in section
+    assert f"up to {100 * _column(far, 'down').max():.0f} percent" in section
+    low = sum(float(r["sun_deg"]) > 20 for r in far)
+    assert f"{low} of them with the sun beyond 20 degrees" in section
+    mended = int(np.sum(_column(far, "down_finer") < 2e-3))
+    assert f"within 2e-3 in {mended} of the {len(far)}" in section
+
+
+@source_tree
+def test_the_drawn_cases(section):
+    rows = _rows("drawn")
+    assert len({r["case"] for r in rows}) == 160
+    assert all(r["failed"] == "" and r["positive"] == "1" for r in rows)
+    off = {}
+    for r in rows:
+        where = "sky" if r["sun_deg"] == "sky" else r["where"]
+        off.setdefault(where, []).extend(map(float, r["off"].split()))
+    every = np.concatenate(list(off.values()))
+    covered = sum(int(r["covered"]) for r in rows)
+    # the file has two figures
+    near = int(np.sum(every < 0.01))
+    assert f"Of the {every.size} values {near} are within 1" in section
+    assert every.size - near == 3 and every.max() < 0.0105
+    assert near > 0.95 * every.size < covered
+    assert f"stated error covers {covered}" in section
+    one, half, three = (f"{100 * np.percentile(off[k], 95):.2f}"
+                        for k in ("1", "1.5", "3"))
+    assert (f"within {one} percent, at 1.5 times it {half}, at three times "
+            f"{three}") in section
+
+
+@source_tree
+def test_within_itself(section):
+    worst = {}
+    for r in _rows("within"):
+        key = r["check"], r["case"].startswith("wind")
+        worst[key] = max(worst.get(key, 0.0), abs(float(r["off"])))
+    flat = {k: v for (k, wind), v in worst.items() if not wind}
+    waves = {k: v for (k, wind), v in worst.items() if wind}
+    assert flat["straight up"] < 1e-9 and flat["sun overhead"] < 1e-9
+    assert flat["over the upward half"] < 1e-3 and flat["isotropic"] < 1e-5
+    for text in (f"within {flat['straight up']:.1e} of `lu`",
+                 f"within {flat['over the upward half']:.1e} of `eu`",
+                 f"within {flat['isotropic']:.1e} of Chandra",
+                 f"within {waves['straight up']:.1e}, where",
+                 f"overhead sun by {waves['sun overhead']:.1e}"):
+        assert text in section
+    assert waves["over the upward half"] < 1e-3
+
+
+@source_tree
+def test_the_stored_monte_carlo(section):
+    rows = _rows("cells")
+    found = []
+    for runs in ("flat", "waves"):
+        some = [r for r in rows if r["runs"] == runs]
+        near = int(np.sum(np.abs(_column(some, "z")) <= 3))
+        assert near >= 0.95 * len(some)
+        found += [near, len(some), _column(some, "from_beam_deg").min()]
+    assert f"{found[0]} of the {found[1]} cells" in section
+    assert f"{found[3]} of the {found[4]} under waves" in section
+    assert f"are {found[2]:.1f} and {found[5]:.1f} degrees" in section
+
+
+@source_tree
+def test_the_low_sun(section):
+    rows = _rows("low_sun")
+    z, tool = (np.abs(_column(rows, k)) for k in ("z", "z_tool"))
+    assert f"{np.sum(z <= 3)} of the {len(rows)} downward cells" in section
+    assert f"the tool in {np.sum(tool <= 3)}" in section
+    off = np.abs(_column(rows, "tool") / _column(rows, "monte_carlo") - 1)
+    assert f"off by up to {100 * off.max():.0f} percent" in section
+
+
+@source_tree
+def test_the_derivatives_the_times_and_the_oldest_numpy(section):
+    rows = _rows("sensitivity")
+    off = np.abs(_column(rows, "package") / _column(rows, "difference") - 1)
+    assert off.max() < 1e-5
+    worst = np.abs(_column(rows, "off")).max()
+    assert f"{len(rows)} against differences within {worst:.1e}" in section
+    took = {(r["wind_m_s"], r["directions"], r["zenith_deg"]):
+            (float(r["first_s"]), float(r["after_s"])) for r in _rows(
+                "timing")}
+    assert max(took["flat", "32", z][1] for z in ("140.0", "60.0")) < 1
+    up, down = (took["5.0", "32", z] for z in ("140.0", "60.0"))
+    assert f"with waves {up[0]:.1f} s for light going up and {down[0]:.1f}" \
+        in section
+    assert f"{up[1]:.1f} and {down[1]:.1f} after" in section
+    made: dict = {}
+    for r in _rows("numpy"):
+        made.setdefault(r["numpy"], []).append(
+            np.array(r["radiance"].split(), dtype=float))
+    one, two = made.values()
+    far = max(np.max(np.abs(a / b - 1)) for a, b in zip(one, two))
+    assert far < 1e-8 and f"within {far:.1e}" in section

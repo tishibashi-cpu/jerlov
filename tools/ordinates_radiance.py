@@ -277,9 +277,12 @@ def _low_run(task):
 
 def _low_solved(wind):
     zenith, phi, weight, least = views._cells(sun=LOW_SUN)
+    # the mean over the Monte Carlo's slab
+    t, share = np.polynomial.legendre.leggauss(3)
+    depths, share = LOW["depth"] * (1 + t / 2), share / 2
     case = dict(a=LOW["a"], b=LOW["b"], shape="NUC 2240", sun_deg=LOW_SUN,
                 depth_m=math.inf, albedo=None, wind_m_s=wind)
-    f = core.field(case, 32, [LOW["depth"]])
+    f = core.field(case, 32, depths)
     far = least > _limit(f)[0]
     far[9:] = False                         # those going down
     some = np.repeat(far.ravel(), weight.size)
@@ -287,11 +290,11 @@ def _low_solved(wind):
     water = decision.WATER_B * decision._water() \
         + (LOW["b"] - decision.WATER_B) * decision._particles("NUC 2240")
     tool = views.Views([(math.inf, LOW["a"], water)], LOW_SUN, N_WATER,
-                       [LOW["depth"]], zenith[some], phi[some], keep=False,
+                       depths, zenith[some], phi[some], keep=False,
                        waves=waves_tool.Waves(
                            waves_tool.slope_variance(wind))
                        ).results()["radiance"]
-    return far, least, *(v.reshape(-1, weight.size) @ weight
+    return far, least, *((share @ v).reshape(-1, weight.size) @ weight
                          for v in (got, tool))
 
 

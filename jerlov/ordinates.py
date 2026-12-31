@@ -279,6 +279,10 @@ class DiscreteOrdinatesLightField:
         not hold; with waves, which spread the beam, within twice the root
         mean square of that spread more. To come closer take more directions
         or :func:`monte_carlo_layered_light_field`.
+
+        One direction takes about half a second with 32 directions, and with
+        waves five to eight the first time a wind is used; ask for several
+        at once, which costs little more.
         """
         zenith, azimuth, beam = _towards(self.inputs, zenith_deg, azimuth_deg)
         given = self.layers, self.depths_m, self.inputs

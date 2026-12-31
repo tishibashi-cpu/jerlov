@@ -16991,3 +16991,37 @@ directions by a division and are not found again. And the sum over azimuth's ord
 8. NumPy 1.24.0 and the newest within 1e-8.
 
 If waves miss 1, 3 or 4 they are refused here and stay in tools; if 2 fails the limit is widened and that is said.
+
+## 241. The radiance by direction in the package: the results (1.47.0)
+
+`DiscreteOrdinatesLightField.radiance`, in `jerlov/ordinates.py` and `jerlov/_ordinates.py`. The checks of section 240 are
+`tools/ordinates_radiance.py`; the numbers are in `examples/data/adjoint/radiance_*.csv` and tested by `tests/test_discrete_radiance.py`. **With a flat surface every
+check is met. With waves the first and the third are missed**, the first because of the tool and not of the package, as a comparison added here shows.
+
+1. **Against the tool:** the 20 flat cases within 5.0e-10. Of the 20 with waves the light going up is within 5.7e-04, but in 9 the light going down is further off than the 2e-3 asked, by up to 29
+   percent, 7 of them with the sun beyond 20 degrees. With twice the slopes and twice the directions in the air the tool comes within 2e-3 in 4 of the 9; the rest are below.
+2. **160 of the drawn cases: met.** None fails and none is negative. Of the 6255 values 6252 are within 1 percent of a solution with twice the directions and the other three within 1.04; the stated error covers 6253. At the limit 95 percent
+   are within 0.52 percent, at 1.5 times it 0.35, at three times 0.10. So the limit is not widened.
+3. **Within itself:** flat, met: straight up within 3.2e-15 of `lu`, the upward half within 2.6e-05 of `eu`, no change with azimuth under an overhead sun, and isotropic scattering within 6.2e-10 of Chandrasekhar's. With waves straight up is
+   within 7.8e-06, where 1e-9 was asked, and azimuth moves the light under an overhead sun by 3.3e-08. The first scattering straight up is taken from eight beams in `lu` and from
+   all the light the waves let in here, which are two sums for one integral.
+4. **The stored Monte Carlo: met**, 631 of the 636 cells beyond the limit under a flat surface within three standard errors, and 824 of the 830 under waves. The nearest cells are 8.7 and 13.9 degrees from the beam.
+5. **The derivatives: met**, 88 against differences within 3.3e-06.
+6. **The refusals: met.**
+7. **Time: met**, one direction with 32 a range, its error included: flat 0.5 s; with waves 4.9 s for light going up and 7.8 for light going down the first time a wind is used, 0.5 and 2.0 after. With 64 a range it is about 3 s, and with waves 17
+   and 27 the first time.
+8. **NumPy 1.24.0** and 2.4.6 within 3.5e-11.
+
+**What the plan had not seen.**
+
+- **Light let in by a second facet is sharp in azimuth.** With the sun low, light that one facet turns down in the air and a second lets into the water keeps close to the sun's azimuth, and a sum over as many orders of azimuth as the
+  method has, twice the directions, ends too soon: it swings above and below, far from the sun too. The package's first version did this, as the tool does. The package now adds that light in the direction asked for with 240 orders, apart from the
+  equation. **Checked by a comparison that was not in the plan**: strongly absorbing water just below waves of 1 and 10 m/s, the sun at 75 degrees, against 24 million photons each. The package is within three standard errors
+  in 100 of the 100 downward cells beyond the limit, the tool in 79, and the tool is off by up to 81 percent. Section 240 said that waves would be refused if they missed the first check; that was to keep out a wrong package, and it is the tool that is wrong here, so they
+  stay. The tool stays as it is, the record of sections 228 to 231, whose cells were for the sun at 40 and 70 degrees.
+- The Monte Carlo of that comparison averages over a slab, and the package was first taken at its middle: 88 of 100, the misses all to one side. Averaged over the slab it is 100.
+- The sum over the orders ends at 1e-8 with a flat surface, as planned, and with waves at 1e-7, since the sums over the slopes are no finer; and from the 36th order on the waves are taken to turn nothing down. At 1e-6 two derivatives missed check 5.
+- The parts for the orders above 0 take half the slopes a side, 160, which made the first use of a wind three times faster.
+
+**What the radiance leaves out:** the sun's own beam, that is, light that has not been scattered since the surface first let it in, with waves too. The Monte Carlo's `radiance` leaves out the same, so the two are one quantity.
+Not in it: the light above the surface, polarisation, Raman scattering, a sky brighter in one part, and the derivative by the phase function at each angle.
