@@ -16794,3 +16794,65 @@ refused. In Eo close under waves, and in Lu of clear peaked functions, the half 
 C, the radiance by direction, after B has been in use: it is not true within some degrees of the beam (section 229), and how to refuse
 that has to be thought through. D, a package of its own, is not recommended: it would need this one's phase functions and
 surfaces, and double the releases.
+
+## 236. A light field without noise in the package: the scope amended again, and the plan (1.46.0)
+
+On 2026-12-31 the user took section 235's recommendation: the core goes in. **Section 12 is amended a second time.** Section
+138 let the package compute a light field by one method, the Monte Carlo; it may now do so by a second, discrete ordinates with an
+adjoint, on section 138's terms: every choice that sets the result is a required argument, nothing is defaulted, and what is left
+out is said in the result. The Monte Carlo stays, for polarisation, Raman scattering and the radiance by direction, and as the other method to
+check this one by.
+
+### The function
+
+    jerlov.discrete_ordinates_light_field(
+        layers, wavelength_nm, /, *, salinity_psu, cut_deg, refractive_index,
+        sun_zenith_deg, sky_share, depth_m, bottom_albedo, depths_m,
+        directions, wind, surface_facets)
+
+- As `monte_carlo_layered_light_field` where the names are the same: `layers` a list of `WaterLayer`, one for homogeneous water; a layer with a
+  `polarisation` matrix is refused, since the equation here is the scalar one, and so is one with a = 0, which the method cannot take.
+- `sky_share`: the share of the planar irradiance just above the surface from a sky of uniform radiance, the rest from the sun; 0 the
+  sun alone, 1 an overcast, for which `sun_zenith_deg` is None and only then.
+- `directions`: how many in each of the two ranges of the cosine, up and down, an even number from 16 to 64. The documentation says which was enough
+  where (section 235); it is not defaulted.
+- No `slab_m`, cells, photons, batches or seed: the method has none.
+
+It returns a `DiscreteOrdinatesLightField`: Ed, Eu, Eo and Lu at `depths_m`, Kd between them, the mean cosine, Eu / Ed and Eo / Ed, and rrs just
+below the surface, by the Monte Carlo result's names, **each with its `_error`**: the change from a solution with half the directions
+and, with waves, half the slopes a side. It is an error of the method, not of the inputs, and no standard error.
+
+Two methods give what is new:
+
+- `sensitivity(quantity)`: the derivatives of one quantity, `"rrs"` or `("kd", 0)`, by each layer's a, by its particles' b (the shape held) and
+  by pure water's b, by the bottom's albedo and by the sky's share: a `LightFieldSensitivity`.
+- `uncertainty(quantities, *, deviations, correlation, logarithms)`: to first order (sections 232 and 233), a `LightFieldUncertainty`. The correlation has no default
+  (section 26). `logarithms`, required, says whether the deviations are those of the inputs or of their logarithms, and so of the results; section 233 found the second needed for
+  rrs beyond about a tenth.
+
+Not in it: the derivative by the phase function at each angle (section 223), whose one angle of single scattering needs a form of its own, a sky brighter in one part,
+radiance by direction (section 235, C). They stay in tools. Four public names: 170.
+
+### How
+
+`jerlov/_ordinates.py`, the method, from `tools/adjoint.py` and `tools/adjoint_waves.py` with what only the mean over azimuth needs, and
+`jerlov/ordinates.py`, the public part. Two things are changed from the tools, for what section 235 found: the sun's light that enters by a second facet is taken
+from its own density at each slope, not from sixteen directions in the air; and the waves' matrices, which took 2.5 to 4 seconds, are made by sorting the slopes into a fine grid of the cosine once a direction, with
+twice the slopes a side. The tools stay as they are, the independent record.
+
+### Checks, set before writing it
+
+1. Against the tools at the same number of directions: flat within 1e-8, with waves within 1e-3, in Ed, Eu, Eo and Lu of 60 of section 234's cases.
+2. Section 234's 600 cases through the public function, 32 directions with the sun and 64 with a sky: none fails; Ed, Eu and Eo within 0.5 percent and Lu within 1 of a solution
+   with twice as many; that distance at most twice the stated error plus 1e-4 in 95 percent of the values.
+3. The case section 235 found, the sun at 83.6 degrees and wind 1 m/s: 16, 32 and 64 directions within 0.1 percent of each other in Ed.
+4. The stored Monte Carlo runs: `package_runs.csv` and the 40 fluxes of `waves_runs.csv`, at least 95 percent of each within three standard errors.
+5. `sensitivity` against central differences of the public function within 1e-5 for every input and quantity, in three layers over a bottom, flat and with waves; `uncertainty` against `tools/adjoint_error.py` within 1e-6.
+6. Every refusal: each required argument missing, NaN, a bool, text, out of range; the wrong kind of layer; the correlations as in section 232. Results compare by value, survive pickling, and hold arrays that cannot be written.
+7. Time: flat under 0.1 s in one layer, with waves under 2.5 s the first time a wind is used and 0.1 after.
+8. NumPy 1.24.0 and the newest within 1e-8.
+
+### Documents
+
+API reference; the map of functions, saying which of the two methods to take when; the topic page; section 12's place in README if it names the scope; CHANGELOG; the Zenodo description.
+New public functions and an amended scope: 1.46.0.
