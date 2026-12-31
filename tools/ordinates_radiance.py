@@ -87,18 +87,30 @@ def _tool_task(case):
     got = f.radiance(zenith, azimuth).radiance
     water = decision.WATER_B * decision._water() \
         + (case["b"] - decision.WATER_B) * decision._particles(case["shape"])
-    want = views.Views(
-        [(case["depth_m"], case["a"], water)], case["sun_deg"], N_WATER,
-        f.depths_m, zenith, azimuth, case["albedo"], streams=own, keep=False,
-        waves=decision._surface(case["wind_m_s"])).results()["radiance"]
-    off = np.abs(got / want - 1).max(axis=0)
     down = zenith < 90
-    return {**_named(case), "directions": own,
-            "down": f"{off[down].max():.2e}", "up": f"{off[~down].max():.2e}"}
+    row = {**_named(case), "directions": own, "down": "", "up": "",
+           "down_finer": "", "up_finer": ""}
+    wind = case["wind_m_s"]
+    for name, facets, air in (("", 160, 16), ("_finer", 320, 32)):
+        if name and wind is None:
+            continue
+        # in this process alone: the tool's slopes and directions in the air
+        waves_tool.FACETS, waves_tool.AIR = facets, air
+        want = views.Views(
+            [(case["depth_m"], case["a"], water)], case["sun_deg"], N_WATER,
+            f.depths_m, zenith, azimuth, case["albedo"], streams=own,
+            keep=False, waves=None if wind is None else waves_tool.Waves(
+                waves_tool.slope_variance(wind))).results()["radiance"]
+        off = np.abs(got / want - 1).max(axis=0)
+        row[f"down{name}"] = f"{off[down].max():.2e}"
+        row[f"up{name}"] = f"{off[~down].max():.2e}"
+    waves_tool.FACETS, waves_tool.AIR = 160, 16
+    return row
 
 
 def against_tools(pool):
-    """Check 1."""
+    """Check 1; ``finer`` against the tool with twice the slopes a side and
+    twice the directions in the air."""
     return list(pool.map(_tool_task, decision.cases()[:40]))
 
 
@@ -115,16 +127,23 @@ def _drawn_task(case):
             azimuth=np.radians(azimuth)).value[1:]
     except Exception as error:
         return [{**_named(case), "directions": own, "where": "",
-                 "zenith_deg": "", "azimuth_deg": "", "depth": "",
-                 "radiance": "", "error": "", "wide": "",
-                 "failed": f"{type(error).__name__}: {error}"[:80]}]
-    return [{**_named(case), "directions": own, "where": names[j],
-             "zenith_deg": f"{zenith[j]:.3f}",
-             "azimuth_deg": f"{azimuth[j]:.3f}", "depth": i,
-             "radiance": f"{r.radiance[i, j]:.6e}",
-             "error": f"{r.radiance_error[i, j]:.2e}",
-             "wide": f"{wide[i, j]:.6e}", "failed": ""}
-            for i, j in np.ndindex(wide.shape)]
+                 "off": "", "error": "", "positive": "", "covered": "",
+                 "values": "", "failed": f"{type(error).__name__}: "
+                                         f"{error}"[:80]}]
+    far = np.abs(r.radiance - wide)
+    covered = far <= 2 * r.radiance_error + 1e-3 * np.abs(wide)
+    rows = []
+    for name in dict.fromkeys(names):
+        here = names == name
+        rows.append({
+            **_named(case), "directions": own, "where": name,
+            "off": " ".join(f"{x:.1e}" for x in
+                            (far / np.abs(wide))[:, here].ravel()),
+            "error": f"{(r.radiance_error / wide)[:, here].max():.1e}",
+            "positive": int(np.all(r.radiance[:, here] > 0)),
+            "covered": int(covered[:, here].sum()),
+            "values": int(covered[:, here].size), "failed": ""})
+    return rows
 
 
 def drawn(pool):
@@ -237,6 +256,67 @@ def cells(pool):
     return rows
 
 
+LOW_SUN, LOW_WINDS, LOW_SEED = 75.0, (1.0, 10.0), 2400
+LOW = dict(a=5.0, b=2.0, depth=0.02)
+
+
+def _low_run(task):
+    """Water that absorbs strongly, just below the surface: much of the light
+    going down is what a second facet let in."""
+    wind, batch = task
+    return jerlov.monte_carlo_light_field(
+        LOW["a"], LOW["b"], 500.0, pure_water_b=0.002, salinity_psu=35.0,
+        phase_function=jerlov.petzold_scattering("NUC 2240"),
+        station_salinity_psu=37.0, cut_deg=1.0, refractive_index=N_WATER,
+        sun_zenith_deg=LOW_SUN, depth_m=math.inf, bottom_albedo=None,
+        depths_m=[LOW["depth"]], slab_m=LOW["depth"], zenith_step_deg=10.0,
+        azimuth_step_deg=30.0, photons=1_000_000, batches=2,
+        seed=LOW_SEED + 2 * batch, wind=wind, surface_facets="all",
+        polarisation=None).radiance[0]
+
+
+def _low_solved(wind):
+    zenith, phi, weight, least = views._cells(sun=LOW_SUN)
+    case = dict(a=LOW["a"], b=LOW["b"], shape="NUC 2240", sun_deg=LOW_SUN,
+                depth_m=math.inf, albedo=None, wind_m_s=wind)
+    f = core.field(case, 32, [LOW["depth"]])
+    far = least > _limit(f)[0]
+    far[9:] = False                         # those going down
+    some = np.repeat(far.ravel(), weight.size)
+    got = f.radiance(zenith[some], phi[some]).radiance
+    water = decision.WATER_B * decision._water() \
+        + (LOW["b"] - decision.WATER_B) * decision._particles("NUC 2240")
+    tool = views.Views([(math.inf, LOW["a"], water)], LOW_SUN, N_WATER,
+                       [LOW["depth"]], zenith[some], phi[some], keep=False,
+                       waves=waves_tool.Waves(
+                           waves_tool.slope_variance(wind))
+                       ).results()["radiance"]
+    return far, least, *(v.reshape(-1, weight.size) @ weight
+                         for v in (got, tool))
+
+
+def low_sun(pool, batches=12):
+    """Waves and a low sun, where the tool and the package differ: which of
+    them the Monte Carlo is with."""
+    solved = list(pool.map(_low_solved, LOW_WINDS))
+    runs = np.array(list(pool.map(_low_run, itertools.product(
+        LOW_WINDS, range(batches))))).reshape(2, batches, 18, 6)
+    rows = []
+    for wind, (far, least, got, tool), run in zip(LOW_WINDS, solved, runs):
+        mean = run.mean(axis=0)
+        se = run.std(axis=0, ddof=1) / math.sqrt(batches)
+        for (j, m), one, two in zip(np.argwhere(far), got, tool):
+            rows.append({
+                "wind_m_s": wind, "zenith_from": 10 * j,
+                "azimuth_from": 30 * m, "from_beam_deg":
+                f"{least[j, m]:.1f}", "monte_carlo": f"{mean[j, m]:.6e}",
+                "standard_error": f"{se[j, m]:.2e}",
+                "package": f"{one:.6e}", "tool": f"{two:.6e}",
+                "z": f"{(one - mean[j, m]) / se[j, m]:.2f}",
+                "z_tool": f"{(two - mean[j, m]) / se[j, m]:.2f}"})
+    return rows
+
+
 TOWARDS = (("radiance", 0, 140.0, 135.0), ("radiance", 1, 60.0, 100.0),
            ("radiance_over_ed", 1, 140.0, 135.0),
            ("radiance_over_ed", 0, 60.0, 100.0))
@@ -325,7 +405,7 @@ def main(argv):
     made = {"timing": lambda pool: timing(), "tools": against_tools,
             "within": lambda pool: within(), "sensitivity": sensitivities,
             "cells": cells, "numpy": lambda pool: same_everywhere(),
-            "drawn": drawn}
+            "low_sun": low_sun, "drawn": drawn}
     for name in argv[1:] or made:
         with cf.ProcessPoolExecutor(4) as pool:
             adjoint._write(out / f"radiance_{name}.csv", made[name](pool))
