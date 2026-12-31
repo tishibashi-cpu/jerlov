@@ -16752,3 +16752,45 @@ m/s, at three depths down to an optical depth of 10.
 
 If B misses 1, 4 or 6 the answer is A. If it misses 2 or 3 it can go in only with the number of directions chosen by the solver
 from its own error, which would be planned and checked apart. C is B's conditions for the radiance too, and is judged after B.
+
+## 235. Should the package take the solver with an adjoint? What was measured
+
+`tools/adjoint_in_package.py`; the numbers are in `examples/data/adjoint/package_*.csv` and tested by
+`tests/test_adjoint_in_package_tool.py`. The Monte Carlo of 40 cases takes about half an hour, the rest ten minutes.
+**The core, B, meets the conditions of section 234, one of them in part. The decision is the user's.**
+
+1. **It does not break: met.** None of the 600 cases fails, and Gershun's law holds within 2e-12.
+2. **It is accurate as it comes: met.** Ed, Eu, Eo and Lu are within their limits in 600, 599, 599 and 598 of the 600; the
+   furthest are off by 0.49, 0.52, 0.52 and 1.15 percent.
+3. **It can state its error: met**, for 99.5 percent of the values. **What doubling the directions does not see** was found
+   here: with the sun within 10 degrees of the horizon and a wind of 1 m/s the solutions scatter by up to 0.5 percent about each other
+   whatever the directions, from the sum over the slopes of the light that enters by a second facet. With three times as many slopes a
+   side it is 0.1. In the package the slopes would have to be doubled with the directions, or that light summed otherwise.
+4. **It agrees with the package's Monte Carlo: met**, 458 of the 480 values within three standard errors, 456 asked. Several of the
+   misses are far, the largest 13.9, at an optical depth of 10, where few photons come and their standard error is itself uncertain.
+   Two cases missed Ed by 0.4 percent where the error was 0.1: an overcast over water that hardly scatters, run with the same random numbers.
+   Each run again with three other sets of 4 million photons is within 0.1 percent of the solver, two of the three within 0.01.
+5. **It is worth having: met but for the first time a wind is used.** A solution with its error and a gradient takes 0.04 s
+   under the sun and 0.07 under a sky; making a wind's matrices takes 2.5 to 4.2 s, once. For 1 percent in Lu the Monte Carlo needs 5
+   s in the median of the 40 cases and more than 870 in a tenth of them, and gives no gradient.
+6. **It holds where the package runs: met**, NumPy alone, and the same within 1e-11 on 1.24.0 and on 2.4.6.
+7. **Its size.** The lines of the tools without their checks: the solver 569, the waves 348, the uncertainty 106, so B is about a thousand
+   beside the package's 16 257, 6 percent; the radiance by direction 203 more. Two to four public names beside 166.
+
+**For it:** what it gives is not in the package: no noise, the derivatives by every input, and so what an uncertain a and b do. The
+objection of section 38 is met as in section 138, since no choice would be defaulted.
+**Against it:** a second method to keep, for one maintainer; scalar light only, so the Monte Carlo stays for polarisation and Raman scattering, and
+the documentation has to say which to use when; and once public it is held to the promise of 1.0 until 2.0. Water with no absorption is
+refused. In Eo close under waves, and in Lu of clear peaked functions, the half and one percent above are its limits.
+
+**The recommendation: B, as 1.46.0**, on these terms, which its own plan would set as checks:
+
+- every choice that sets the result is a required argument, the number of directions too, and `MissingQuantityError` for one left out;
+- each result comes with its error, from doubling directions and slopes together, so that it stands beside the Monte Carlo's standard error;
+- the correlation of a with b is the caller's (section 26), and the uncertainty of rrs is taken in the logarithms (section 233);
+- a homogeneous layer or several, the sun, a uniform sky or both, flat or with waves: what the Monte Carlo functions take, by the same names;
+- section 12 is amended again and says so, and the tools stay as the independent record of the checks.
+
+C, the radiance by direction, after B has been in use: it is not true within some degrees of the beam (section 229), and how to refuse
+that has to be thought through. D, a package of its own, is not recommended: it would need this one's phase functions and
+surfaces, and double the releases.
