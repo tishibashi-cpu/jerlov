@@ -180,6 +180,55 @@ and 165). `chlorophyll_profile.py <https://github.com/tishibashi-cpu/jerlov/blob
 puts a deep chlorophyll peak into layers and finds the uniform sea that
 reflects the same.
 
+Since 1.46.0, :func:`~jerlov.discrete_ordinates_light_field` answers much of
+the same without noise, by discrete ordinates: Ed, Eu, Eo, Kd, the mean cosine,
+the radiance looking straight down and rrs, for the same layers, sun, sky, bottom
+and waves. It takes hundredths of a second, and about a second more the first
+time a wind is used. Every argument is required here too, the number of
+directions among them. Each value comes with an ``_error``, the change from a
+solution with half the directions; that is how far the method has converged,
+not a standard error.
+
+>>> import jerlov
+>>> water = jerlov.WaterLayer(
+...     top_m=0.0, a=0.1, b=0.3, pure_water_b=0.003,
+...     phase_function=jerlov.mobley2002_fournier_forand(0.0183),
+...     station_salinity_psu=None, polarisation=None)
+>>> field = jerlov.discrete_ordinates_light_field(
+...     [water], 500.0, salinity_psu=35.0, cut_deg=0.1,
+...     refractive_index=1.34, sun_zenith_deg=30.0, sky_share=0.0,
+...     depth_m=float("inf"), bottom_albedo=None, depths_m=[0.0, 10.0],
+...     directions=32, wind="flat", surface_facets=None)
+>>> print(f"Kd {field.kd[0]:.4f} per m, rrs {field.rrs:.5f} per sr")
+Kd 0.1275 per m, rrs 0.00595 per sr
+
+What it adds is what the result answers to.
+:meth:`~jerlov.DiscreteOrdinatesLightField.sensitivity` gives the derivatives
+of one quantity by each layer's a and b, by the bottom's albedo and by the
+sky's share:
+
+>>> s = field.sensitivity(("kd", 0))
+>>> print(f"by a {s.by_a[0]:.2f}, by the particles' b "
+...       f"{s.by_particle_b[0]:.3f}")
+by a 1.13, by the particles' b 0.060
+
+and :meth:`~jerlov.DiscreteOrdinatesLightField.uncertainty` what uncertain a
+and b do to it. How far the two go together has to be given, since only who
+measured them knows; among the waters Williamson & Hollins gave one type the
+median correlation is 0.4 (DECISIONS.md section 233). Here both are uncertain by
+a tenth, taken in their logarithms:
+
+>>> u = field.uncertainty(
+...     [("kd", 0), "rrs"], deviations={("a", 0): 0.1, ("particle_b", 0): 0.1},
+...     correlation=[[1.0, 0.4], [0.4, 1.0]], logarithms=True)
+>>> print(f"Kd {u.deviation[0]:.3f}, rrs {u.deviation[1]:.3f}")
+Kd 0.095, rrs 0.100
+
+The Monte Carlo stays the one to use for polarisation, Raman light, the radiance
+by direction and water that absorbs nothing, and the two are the check of each
+other: over 40 waters drawn at random they agree within three standard
+errors in 95 percent of the values (DECISIONS.md section 237).
+
 Since 1.39.0, :func:`~jerlov.monte_carlo_raman_light_field` adds the light
 that Raman scattering by water shifts into the wavelength from a shorter
 one, by the same method: the water at both wavelengths, the irradiance at

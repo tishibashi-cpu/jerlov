@@ -61,11 +61,13 @@ Water for a radiative transfer code
        pure_water=(jerlov.pure_water_absorption(wl),     # the aw under III's a
                    jerlov.pure_water_scattering(wl, salinity_psu=35.0)))
 
-This package solves the radiative transfer equation only by one Monte
-Carlo method, for one water (:func:`~jerlov.monte_carlo_light_field`) or
-water in layers (:func:`~jerlov.monte_carlo_layered_light_field`), under a
-flat surface or waves, with Raman scattering if asked, and with no
-atmosphere; :doc:`../tutorial/index` shows how to run it. OSOAA and
+This package solves the radiative transfer equation by a Monte Carlo
+method, for one water (:func:`~jerlov.monte_carlo_light_field`) or
+water in layers (:func:`~jerlov.monte_carlo_layered_light_field`), with
+Raman scattering if asked, and since 1.46.0, for the irradiances and the
+radiance looking straight down, by one without noise
+(:func:`~jerlov.discrete_ordinates_light_field`); both under a flat surface or
+waves, and with no atmosphere; :doc:`../tutorial/index` shows how to run it. OSOAA and
 HydroLight do more. Each function returns the text of an input file for one of
 them. Both codes add their own pure water back, so the pure water to take
 off is the one the run will add: there is no default, and a coefficient

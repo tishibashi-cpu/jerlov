@@ -16716,3 +16716,174 @@ that of the logarithm. That is the way to use it where a or b spreads by more th
   the measured, but spreads 1.7 to 3.0 times as much, and follows it with a correlation from 0.05 to 0.83, the median 0.37. The type was given
   by the measured Kd, which narrows that; and what differs between two measurements of one water, in depth, time or instrument, is in a
   and b. The data do not say how much each does. So the spread of a type's a and b is not to be read as that of its Kd.
+
+## 234. Should the package take the solver with an adjoint? The plan of the decision
+
+Asked on 2026-12-31 to settle whether the solver of sections 222 to 233 goes into the package. Nothing here
+changes the package; what is measured is for the user, who decides.
+
+**What stands in the way.** Section 12 left solving the equation out, section 38 refused a solver "for
+answering with a default" the choices a water type does not fix, and section 138 let in one method, the Monte Carlo,
+because each of those choices is a required argument. The same would hold here. What section 138 did not
+have to ask is this: a Monte Carlo states its own error, and a solver with a fixed number of directions does not.
+
+**The ways to do it.** (A) Leave it in tools. (B) The core: Ed, Eu, Eo, Lu, Kd and rrs in layers, under the sun, a
+uniform sky or both, a flat surface or waves, with the derivatives and what an uncertain a and b do. (C) B and the radiance
+by direction. (D) A package of its own beside this one.
+
+**What entering takes, set now**, on inputs drawn over what `monte_carlo_light_field` accepts and not on the waters
+the tools were made with: 600 cases, a from 0.005 to 5 per metre and b from 0.002 to 20 (both even in the
+logarithm), Fournier-Forands with a backscattered share from 0.002 to 0.2 and the Petzold stations of question 5, the sun
+from 0 to 85 degrees or an overcast, deep or over a bottom at 0.5 to 50 m of albedo 0 to 1, flat or with wind from 1 to 15
+m/s, at three depths down to an optical depth of 10.
+
+1. **It does not break**: no case fails or gives a value that is not finite and positive; the loss of net irradiance is a times the
+   integral of Eo within 1e-6.
+2. **It is accurate as it comes** (16 directions a range, 32 with a sky): Ed, Eu and Eo within 0.5 percent and Lu within 1
+   of the solution with 64, in 95 percent of the cases each; none off by more than 5.
+3. **It can state its error**: twice the change on doubling the directions, plus 0.05 percent, is at least the
+   distance from 64 directions in 95 percent of the values.
+4. **It agrees with what the package has**: 40 of the cases run by `monte_carlo_light_field`, at least 95 percent of Ed, Eu, Eo and
+   Lu within three standard errors.
+5. **It is worth having**: a solution, its error and one gradient in under 0.5 s, and the time the Monte Carlo takes for the
+   same accuracy in Lu, reported.
+6. **It holds where the package runs**: NumPy alone, and the same within 1e-8 on the oldest NumPy the package takes.
+7. **It is of a size that can be kept**: the lines and public names each way adds, reported.
+
+If B misses 1, 4 or 6 the answer is A. If it misses 2 or 3 it can go in only with the number of directions chosen by the solver
+from its own error, which would be planned and checked apart. C is B's conditions for the radiance too, and is judged after B.
+
+## 235. Should the package take the solver with an adjoint? What was measured
+
+`tools/adjoint_in_package.py`; the numbers are in `examples/data/adjoint/package_*.csv` and tested by
+`tests/test_adjoint_in_package_tool.py`. The Monte Carlo of 40 cases takes about half an hour, the rest ten minutes.
+**The core, B, meets the conditions of section 234, one of them in part. The decision is the user's.**
+
+1. **It does not break: met.** None of the 600 cases fails, and Gershun's law holds within 2e-12.
+2. **It is accurate as it comes: met.** Ed, Eu, Eo and Lu are within their limits in 600, 599, 599 and 598 of the 600; the
+   furthest are off by 0.49, 0.52, 0.52 and 1.15 percent.
+3. **It can state its error: met**, for 99.5 percent of the values. **What doubling the directions does not see** was found
+   here: with the sun within 10 degrees of the horizon and a wind of 1 m/s the solutions scatter by up to 0.5 percent about each other
+   whatever the directions, from the sum over the slopes of the light that enters by a second facet. With three times as many slopes a
+   side it is 0.1. In the package the slopes would have to be doubled with the directions, or that light summed otherwise.
+4. **It agrees with the package's Monte Carlo: met**, 458 of the 480 values within three standard errors, 456 asked. Several of the
+   misses are far, the largest 13.9, at an optical depth of 10, where few photons come and their standard error is itself uncertain.
+   Two cases missed Ed by 0.4 percent where the error was 0.1: an overcast over water that hardly scatters, run with the same random numbers.
+   Each run again with three other sets of 4 million photons is within 0.1 percent of the solver, two of the three within 0.01.
+5. **It is worth having: met but for the first time a wind is used.** A solution with its error and a gradient takes 0.04 s
+   under the sun and 0.07 under a sky; making a wind's matrices takes 2.5 to 4.2 s, once. For 1 percent in Lu the Monte Carlo needs 5
+   s in the median of the 40 cases and more than 870 in a tenth of them, and gives no gradient.
+6. **It holds where the package runs: met**, NumPy alone, and the same within 1e-11 on 1.24.0 and on 2.4.6.
+7. **Its size.** The lines of the tools without their checks: the solver 569, the waves 348, the uncertainty 106, so B is about a thousand
+   beside the package's 16 257, 6 percent; the radiance by direction 203 more. Two to four public names beside 166.
+
+**For it:** what it gives is not in the package: no noise, the derivatives by every input, and so what an uncertain a and b do. The
+objection of section 38 is met as in section 138, since no choice would be defaulted.
+**Against it:** a second method to keep, for one maintainer; scalar light only, so the Monte Carlo stays for polarisation and Raman scattering, and
+the documentation has to say which to use when; and once public it is held to the promise of 1.0 until 2.0. Water with no absorption is
+refused. In Eo close under waves, and in Lu of clear peaked functions, the half and one percent above are its limits.
+
+**The recommendation: B, as 1.46.0**, on these terms, which its own plan would set as checks:
+
+- every choice that sets the result is a required argument, the number of directions too, and `MissingQuantityError` for one left out;
+- each result comes with its error, from doubling directions and slopes together, so that it stands beside the Monte Carlo's standard error;
+- the correlation of a with b is the caller's (section 26), and the uncertainty of rrs is taken in the logarithms (section 233);
+- a homogeneous layer or several, the sun, a uniform sky or both, flat or with waves: what the Monte Carlo functions take, by the same names;
+- section 12 is amended again and says so, and the tools stay as the independent record of the checks.
+
+C, the radiance by direction, after B has been in use: it is not true within some degrees of the beam (section 229), and how to refuse
+that has to be thought through. D, a package of its own, is not recommended: it would need this one's phase functions and
+surfaces, and double the releases.
+
+## 236. A light field without noise in the package: the scope amended again, and the plan (1.46.0)
+
+On 2026-12-31 the user took section 235's recommendation: the core goes in. **Section 12 is amended a second time.** Section
+138 let the package compute a light field by one method, the Monte Carlo; it may now do so by a second, discrete ordinates with an
+adjoint, on section 138's terms: every choice that sets the result is a required argument, nothing is defaulted, and what is left
+out is said in the result. The Monte Carlo stays, for polarisation, Raman scattering and the radiance by direction, and as the other method to
+check this one by.
+
+### The function
+
+    jerlov.discrete_ordinates_light_field(
+        layers, wavelength_nm, /, *, salinity_psu, cut_deg, refractive_index,
+        sun_zenith_deg, sky_share, depth_m, bottom_albedo, depths_m,
+        directions, wind, surface_facets)
+
+- As `monte_carlo_layered_light_field` where the names are the same: `layers` a list of `WaterLayer`, one for homogeneous water; a layer with a
+  `polarisation` matrix is refused, since the equation here is the scalar one, and so is one with a = 0, which the method cannot take.
+- `sky_share`: the share of the planar irradiance just above the surface from a sky of uniform radiance, the rest from the sun; 0 the
+  sun alone, 1 an overcast, for which `sun_zenith_deg` is None and only then.
+- `directions`: how many in each of the two ranges of the cosine, up and down, an even number from 16 to 64. The documentation says which was enough
+  where (section 235); it is not defaulted.
+- No `slab_m`, cells, photons, batches or seed: the method has none.
+
+It returns a `DiscreteOrdinatesLightField`: Ed, Eu, Eo and Lu at `depths_m`, Kd between them, the mean cosine, Eu / Ed and Eo / Ed, and rrs just
+below the surface, by the Monte Carlo result's names, **each with its `_error`**: the change from a solution with half the directions
+and, with waves, half the slopes a side. It is an error of the method, not of the inputs, and no standard error.
+
+Two methods give what is new:
+
+- `sensitivity(quantity)`: the derivatives of one quantity, `"rrs"` or `("kd", 0)`, by each layer's a, by its particles' b (the shape held) and
+  by pure water's b, by the bottom's albedo and by the sky's share: a `LightFieldSensitivity`.
+- `uncertainty(quantities, *, deviations, correlation, logarithms)`: to first order (sections 232 and 233), a `LightFieldUncertainty`. The correlation has no default
+  (section 26). `logarithms`, required, says whether the deviations are those of the inputs or of their logarithms, and so of the results; section 233 found the second needed for
+  rrs beyond about a tenth.
+
+Not in it: the derivative by the phase function at each angle (section 223), whose one angle of single scattering needs a form of its own, a sky brighter in one part,
+radiance by direction (section 235, C). They stay in tools. Four public names: 170.
+
+### How
+
+`jerlov/_ordinates.py`, the method, from `tools/adjoint.py` and `tools/adjoint_waves.py` with what only the mean over azimuth needs, and
+`jerlov/ordinates.py`, the public part. Two things are changed from the tools, for what section 235 found: the sun's light that enters by a second facet is taken
+from its own density at each slope, not from sixteen directions in the air; and the waves' matrices, which took 2.5 to 4 seconds, are made by sorting the slopes into a fine grid of the cosine once a direction, with
+twice the slopes a side. The tools stay as they are, the independent record.
+
+### Checks, set before writing it
+
+1. Against the tools at the same number of directions: flat within 1e-8, with waves within 1e-3, in Ed, Eu, Eo and Lu of 60 of section 234's cases.
+2. Section 234's 600 cases through the public function, 32 directions with the sun and 64 with a sky: none fails; Ed, Eu and Eo within 0.5 percent and Lu within 1 of a solution
+   with twice as many; that distance at most twice the stated error plus 1e-4 in 95 percent of the values.
+3. The case section 235 found, the sun at 83.6 degrees and wind 1 m/s: 16, 32 and 64 directions within 0.1 percent of each other in Ed.
+4. The stored Monte Carlo runs: `package_runs.csv` and the 40 fluxes of `waves_runs.csv`, at least 95 percent of each within three standard errors.
+5. `sensitivity` against central differences of the public function within 1e-5 for every input and quantity, in three layers over a bottom, flat and with waves; `uncertainty` against `tools/adjoint_error.py` within 1e-6.
+6. Every refusal: each required argument missing, NaN, a bool, text, out of range; the wrong kind of layer; the correlations as in section 232. Results compare by value, survive pickling, and hold arrays that cannot be written.
+7. Time: flat under 0.1 s in one layer, with waves under 2.5 s the first time a wind is used and 0.1 after.
+8. NumPy 1.24.0 and the newest within 1e-8.
+
+### Documents
+
+API reference; the map of functions, saying which of the two methods to take when; the topic page; section 12's place in README if it names the scope; CHANGELOG; the Zenodo description.
+New public functions and an amended scope: 1.46.0.
+
+## 237. A light field without noise in the package: the results (1.46.0)
+
+`jerlov.discrete_ordinates_light_field`, in `jerlov/ordinates.py` and `jerlov/_ordinates.py`, 1282 lines with their docstrings. The checks
+of section 236 are `tools/ordinates_package.py`, about fifteen minutes; the numbers are in `examples/data/adjoint/ordinates_*.csv` and
+tested, with closed forms and refusals, by `tests/test_discrete_ordinates.py`. **Every check is met but two by a hair**, the first with waves and the seventh at 64 directions.
+
+1. **Against the tools:** flat within 9.1e-12. With waves within 1.1e-03, where 1e-3 was asked, in Eo of one case: the difference is the tool's, whose
+   light in the air has sixteen directions and whose shadow comes from a table (below).
+2. **The 600 cases: met.** None fails. From a solution with twice the directions Ed, Eu, Eo and Lu are off by at most 0.01, 0.03, 0.20 and 0.65
+   percent. The stated error covers that in 100.0 percent of the 7200 values, all but one.
+3. **The low sun and weak wind: met**, 16, 32 and 64 directions within 0.003 percent of each other in Ed, where the tools scattered by 0.5.
+4. **The stored Monte Carlo: met**, 459 of the 480 values of section 235's 40 cases and 40 of the 40 of section 231's.
+5. **The derivatives: met**, 198 against differences within 4e-8; and the uncertainty as the tool has it, within 1e-12.
+6. **The refusals: met.**
+7. **Time:** flat 0.05 s with 32 directions and 0.10 with 64, for which under 0.1 was asked; with waves 0.9 to 1.2 s the first time a wind is used with 32, and 1.9 to 2.2
+   with 64; 0.05 and 0.11 after.
+8. **NumPy 1.24.0** and 2.4.6 within 2e-11.
+
+**Found on the way, and changed before these figures:**
+
+- The light that enters by a second facet was still 0.1 percent uneven when summed over slopes, twice as many as planned made it little better, and it is
+  summed over the directions it comes from instead, in which it is smooth: seven digits at a tenth of the time.
+- **A table that ends too soon.** The mean share of the light that facets take goes as 1 / mu at the horizon. The Monte Carlo's table of it starts at a cosine of
+  1e-4 and is constant below; a slope that happened to send light in from still lower got a weight far too large, and with one number of slopes the reflection
+  from below was 0.2 percent high. The closed form of section 143 is used in its place. The tools have the table too, and stay as they are; the Monte Carlo
+  meets such light almost never and divides by its own drawing, so nothing there is changed.
+- The sun's part of a wind's surface was made anew at each call; it is kept now.
+
+**What it leaves out** is said in each result: an atmosphere, polarisation, Raman scattering and fluorescence, water that varies within a layer, and the radiance by direction. The derivative by
+the phase function at each angle, and a sky brighter in one part, stay in tools.

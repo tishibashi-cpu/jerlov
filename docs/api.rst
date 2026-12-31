@@ -204,6 +204,23 @@ Light field by Monte Carlo
 .. autoclass:: MonteCarloRamanLightField
    :members:
 
+Light field without noise
+-------------------------
+
+.. autofunction:: discrete_ordinates_light_field
+
+.. autoclass:: DiscreteOrdinatesLightField
+   :members:
+
+.. autoclass:: LightFieldSensitivity
+   :members:
+
+.. autoclass:: LightFieldUncertainty
+   :members:
+
+Scattering matrices
+-------------------
+
 .. autoclass:: ScatteringMatrix
    :members:
 
