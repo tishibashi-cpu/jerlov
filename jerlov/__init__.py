@@ -153,6 +153,9 @@ from .monte_carlo import (MonteCarloLightField, MonteCarloRamanLightField,
                           monte_carlo_layered_raman_light_field,
                           monte_carlo_light_field,
                           monte_carlo_raman_light_field)
+from .ordinates import (
+    DiscreteOrdinatesLightField, LightFieldSensitivity,
+    LightFieldUncertainty, discrete_ordinates_light_field)
 from .polarisation import (
     MeasuredScatteringMatrix, ScatteringMatrix,
     kokhanovsky2003_scattering_matrix, voss1984_scattering_matrix)
@@ -268,6 +271,10 @@ __all__ = [
     "monte_carlo_layered_light_field",
     "WaterLayer",
     "monte_carlo_layered_raman_light_field",
+    "discrete_ordinates_light_field",
+    "DiscreteOrdinatesLightField",
+    "LightFieldSensitivity",
+    "LightFieldUncertainty",
     "ScatteringMatrix",
     "MeasuredScatteringMatrix",
     "kokhanovsky2003_scattering_matrix",
@@ -361,4 +368,4 @@ __all__ = [
 # number is meant (DECISIONS.md section 126).
 _data.check_public(globals(), __all__)
 
-__version__ = "1.45.8"
+__version__ = "1.46.0"

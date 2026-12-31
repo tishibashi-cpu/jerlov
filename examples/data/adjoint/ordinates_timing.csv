@@ -1,0 +1,9 @@
+case,directions,first_s,after_s
+"sun, flat",32,0.058,0.045
+"sun, flat",64,0.102,0.097
+"sun, waves",32,0.949,0.049
+"sun, waves",64,1.895,0.107
+"sky, flat",32,0.046,0.045
+"sky, flat",64,0.100,0.101
+"sky, waves",32,1.154,0.048
+"sky, waves",64,2.187,0.106

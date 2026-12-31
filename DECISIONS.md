@@ -16856,3 +16856,34 @@ twice the slopes a side. The tools stay as they are, the independent record.
 
 API reference; the map of functions, saying which of the two methods to take when; the topic page; section 12's place in README if it names the scope; CHANGELOG; the Zenodo description.
 New public functions and an amended scope: 1.46.0.
+
+## 237. A light field without noise in the package: the results (1.46.0)
+
+`jerlov.discrete_ordinates_light_field`, in `jerlov/ordinates.py` and `jerlov/_ordinates.py`, 1282 lines with their docstrings. The checks
+of section 236 are `tools/ordinates_package.py`, about fifteen minutes; the numbers are in `examples/data/adjoint/ordinates_*.csv` and
+tested, with closed forms and refusals, by `tests/test_discrete_ordinates.py`. **Every check is met but two by a hair**, the first with waves and the seventh at 64 directions.
+
+1. **Against the tools:** flat within 9.1e-12. With waves within 1.1e-03, where 1e-3 was asked, in Eo of one case: the difference is the tool's, whose
+   light in the air has sixteen directions and whose shadow comes from a table (below).
+2. **The 600 cases: met.** None fails. From a solution with twice the directions Ed, Eu, Eo and Lu are off by at most 0.01, 0.03, 0.20 and 0.65
+   percent. The stated error covers that in 100.0 percent of the 7200 values, all but one.
+3. **The low sun and weak wind: met**, 16, 32 and 64 directions within 0.003 percent of each other in Ed, where the tools scattered by 0.5.
+4. **The stored Monte Carlo: met**, 459 of the 480 values of section 235's 40 cases and 40 of the 40 of section 231's.
+5. **The derivatives: met**, 198 against differences within 4e-8; and the uncertainty as the tool has it, within 1e-12.
+6. **The refusals: met.**
+7. **Time:** flat 0.05 s with 32 directions and 0.10 with 64, for which under 0.1 was asked; with waves 0.9 to 1.2 s the first time a wind is used with 32, and 1.9 to 2.2
+   with 64; 0.05 and 0.11 after.
+8. **NumPy 1.24.0** and 2.4.6 within 2e-11.
+
+**Found on the way, and changed before these figures:**
+
+- The light that enters by a second facet was still 0.1 percent uneven when summed over slopes, twice as many as planned made it little better, and it is
+  summed over the directions it comes from instead, in which it is smooth: seven digits at a tenth of the time.
+- **A table that ends too soon.** The mean share of the light that facets take goes as 1 / mu at the horizon. The Monte Carlo's table of it starts at a cosine of
+  1e-4 and is constant below; a slope that happened to send light in from still lower got a weight far too large, and with one number of slopes the reflection
+  from below was 0.2 percent high. The closed form of section 143 is used in its place. The tools have the table too, and stay as they are; the Monte Carlo
+  meets such light almost never and divides by its own drawing, so nothing there is changed.
+- The sun's part of a wind's surface was made anew at each call; it is kept now.
+
+**What it leaves out** is said in each result: an atmosphere, polarisation, Raman scattering and fluorescence, water that varies within a layer, and the radiance by direction. The derivative by
+the phase function at each angle, and a sky brighter in one part, stay in tools.

@@ -4,6 +4,38 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.46.0 — 2026-12-31
+
+A light field without noise, and what it answers to (DECISIONS.md sections 234
+to 237). No shipped value changed, and nothing that was there works otherwise.
+
+**New.** `discrete_ordinates_light_field` gives Ed, Eu, Eo, Kd, the mean
+cosine, the radiance looking straight down and rrs in water of layers
+(`WaterLayer`), under the sun, a uniform sky or both, a flat surface or waves,
+over a bottom or none, by discrete ordinates. Every argument is required.
+
+- Each value comes with the error of the method, the change from a solution with
+  half the directions.
+- `sensitivity` gives the derivatives of any of them by each layer's a, by its
+  particles' and pure water's b, by the bottom's albedo and by the sky's share.
+- `uncertainty` gives what uncertain ones do to it. The correlation of a with b has
+  to be given: there is no default.
+- It takes hundredths of a second, and about a second more the first time a wind is
+  used.
+
+It solves the scalar equation for the mean over azimuth. The Monte Carlo functions
+stay as they are, for polarisation, Raman scattering, the radiance by direction and
+water that absorbs nothing.
+
+**Checked.** In 600 waters drawn over what the arguments take, twice as many
+directions move Ed, Eu and Eo by at most 0.2 percent and Lu by 0.65. Against the
+package's Monte Carlo 499 of 520 stored values are within three standard errors, the misses
+mostly at great optical depths, where few photons come.
+
+**Scope.** The package may now solve the equation of radiative transfer by a second
+method, on the terms of the first: nothing is defaulted, and what is left out is said in
+the result.
+
 ## 1.45.8 — 2026-12-31
 
 Waves, and the uncertainty of a and b, for the solver without noise in tools
