@@ -44,11 +44,12 @@ class Views:
     """The light in the layers, as ``adjoint.Solution``, and its radiance in
     the directions ``zenith_deg``, ``azimuth_deg`` (one of each a direction).
     The sun's own beam is not in it. ``streams`` None is as there. Without ``keep`` the parts are let go,
-    which saves memory, and there is no ``gradient``."""
+    which saves memory, and there is no ``gradient``. ``waves`` is a
+    ``adjoint_waves.Waves``, None a flat surface."""
 
     def __init__(self, layers, sun_zenith_deg, n_water, depths, zenith_deg,
                  azimuth_deg, albedo=None, streams=None, sky_share=0.0,
-                 sky=adjoint.uniform_sky, keep=True):
+                 sky=adjoint.uniform_sky, keep=True, waves=None):
         zenith = np.radians(np.asarray(zenith_deg, dtype=float))
         phi = np.radians(np.asarray(azimuth_deg, dtype=float))
         if zenith.shape != phi.shape or zenith.ndim != 1:
@@ -64,12 +65,15 @@ class Views:
         self.depths = np.asarray(depths, dtype=float)
         self.up, self.phi = np.cos(zenith) < 0, phi
         plain = adjoint._Grid(streams, n_water, sun_zenith_deg)
+        #: the beam's cosine in the water under a flat surface
         sun = plain.mu[plain.sun]
         # each cosine once; not one of the solver's own, where two rates of a
         # layer would be equal and its modes not independent
         size, self.which = np.unique(np.round(np.abs(np.cos(zenith)), 13),
                                      return_inverse=True)
-        taken = plain.mu[:plain.n + 1]
+        taken = plain.mu[:plain.side]
+        if waves is not None:
+            taken = np.r_[taken, waves.beams(plain.mu_air, n_water, 0)[0]]
         for i, mu in enumerate(size):
             while np.min(np.abs(taken - size[i])) < 1e-6:
                 size[i] += -2e-6 if mu > 0.5 else 2e-6
@@ -79,16 +83,28 @@ class Views:
         side = np.sin(zenith) * math.sqrt(1 - sun ** 2) * np.cos(phi)
         self.angle = np.arccos(np.clip(np.cos(zenith) * sun + side, -1, 1))
         mirror = np.arccos(np.clip(-np.cos(zenith) * sun + side, -1, 1))
-        kw = dict(streams=streams, sky_share=sky_share, sky=sky)
+        kw = dict(streams=streams, sky_share=sky_share, sky=sky,
+                  waves=waves)
         self.albedo = albedo
         dark = None if albedo is None else 0.0
         orders = 2 * streams if self.beam and sun < 1 else 1
+        extra = {}
+        # what the waves turn down has been scattered once by the function
+        # itself too
+        if waves is not None and self.beam and not np.all(self.up):
+            asked = np.r_[size, plain.mu[:plain.n] * (1 - 3e-6)]
+            extra = {"stand_ins": True}
+        else:
+            asked = size
         self.parts = []
         self.sum = np.zeros((self.depths.size, phi.size))
         for m in range(orders):
+            if extra:
+                extra["angles"] = ([None] * size.size
+                                   + waves.stand_ins(plain, m))
             part = adjoint.Solution(
                 layers, sun_zenith_deg, n_water, depths, dark if m else albedo,
-                order=m, asked=size, **kw)
+                order=m, asked=asked, many=orders > 1, **extra, **kw)
             if keep or not m:
                 self.parts.append(part)
             made = part.results()
@@ -101,6 +117,11 @@ class Views:
             self.angles = [(self.angle[i], mirror[i]) if not self.up[i]
                            else (mirror[i], self.angle[i])
                            for i in range(phi.size)]
+            if waves is not None:
+                # light turned down by the waves is with the parts
+                self.angles = [(bool(up), *waves.turns(
+                    plain.mu_air, n_water, z, p))
+                    for up, z, p in zip(self.up, zenith, phi)]
             # without the sky, which the parts have
             kw["sky_share"], light = 0.0, 1 - sky_share
             # no direction feeds another here, so a few at a time
@@ -136,7 +157,8 @@ class Views:
         """``Solution.gradient`` for a result J of ``results``, the slope by
         ``radiance`` an array of the same shape. ``once`` holds dJ by the
         volume scattering function's value at the angles ``self.angles`` of
-        single scattering, (layers, directions, down and up)."""
+        single scattering, (layers, directions, down and up); with waves it is
+        only in ``at``, as ``Solution.gradient`` has it."""
         if not self.keep:
             raise ValueError("the parts were not kept")
         slopes = dict(slopes)
@@ -155,7 +177,8 @@ class Views:
             else:
                 for q in ("a", "moments", "sky_share"):
                     out[q] = out[q] + g[q]
-        out.pop("singles")
+                out["at"] = out["at"] + g["at"]
+        flat = out.pop("singles", None) is not None
         layers = out["a"].size
         out["once"] = np.zeros((layers, self.phi.size, 2))
         for k, part in enumerate(self.once):
@@ -164,7 +187,10 @@ class Views:
                                self.light * wanted[:, i] for i in some})
             for q in ("a", "moments"):
                 out[q] = out[q] + g[q]
-            out["once"][:, some] = g["singles"][:, 1:].reshape(layers, -1, 2)
+            out["at"] = out["at"] + g["at"]
+            if flat:
+                out["once"][:, some] = g["singles"][:, 1:].reshape(
+                    layers, -1, 2)
         if self.once:
             out["sky_share"] -= float(np.sum(wanted * self._once())
                                       / self.light)
@@ -172,14 +198,7 @@ class Views:
 
     def by_vsf(self, gradient, layer, change):
         """dJ by adding ``change``, a Vsf, to a layer's."""
-        m = gradient["moments"][layer]
-        total = m @ change.moments[:m.size] + gradient["single"][layer] \
-            * change.at(self.mean.grid.single)
-        if self.once:
-            total += sum(gradient["once"][layer, i, j] * change.at(angle)
-                         for i, pair in enumerate(self.angles)
-                         for j, angle in enumerate(pair))
-        return float(total)
+        return adjoint.by_vsf(gradient, layer, change)
 
 
 # -- the checks of section 228 ---------------------------------------------------
@@ -334,11 +353,11 @@ VIEW_CHANGES = [(k, i, 1e-3 if isinstance(k, str) else 1e-4) for i in range(3)
                 for k in ("a", "b", *adjoint.BUMPS)] + [("albedo", None, 1e-3)]
 
 
-def _over_ed(change=None, streams=16, slopes=False):
+def _over_ed(change=None, streams=16, slopes=False, waves=None):
     layers, albedo = adjoint.three_layers(change)
     v = Views(layers, 40.0, N_WATER, [0.0, 0.5, 2.0, 5.0],
               [t[0] for t in TOWARDS], [t[1] for t in TOWARDS], albedo,
-              streams=streams)
+              streams=streams, waves=waves)
     r = v.results()
     made = [r["radiance"][i, j] / r["ed"][i]
             for j, (_, _, i, _) in enumerate(TOWARDS)]
@@ -426,7 +445,7 @@ def _cells_run(task):
     return r.radiance
 
 
-def _cells(points=(6, 3)):
+def _cells(points=(6, 3), sun=SUN):
     """Directions within the cells, their weights in a cell, and the least
     angle from the beam to each cell."""
     t, w = np.polynomial.legendre.leggauss(points[0])
@@ -441,7 +460,7 @@ def _cells(points=(6, 3)):
     zenith = np.broadcast_to(zenith[:, None, :, None],
                              (n, m, *points)).ravel()
     phi = np.broadcast_to(az[None, :, None, :], (n, m, *points)).ravel()
-    mu = math.sqrt(1 - math.sin(math.radians(SUN)) ** 2 / N_WATER ** 2)
+    mu = math.sqrt(1 - math.sin(math.radians(sun)) ** 2 / N_WATER ** 2)
     fine_z = np.radians(np.linspace(0, D_ZENITH, 11)
                         + np.arange(n)[:, None] * D_ZENITH)
     fine_a = np.radians(np.linspace(0, D_AZIMUTH, 31)

@@ -135,7 +135,7 @@ def test_the_adjoint(tool):
                                ("albedo", None, 1e-3)):
             up, down = (tool._three_results(tool._three(
                 (what, where, m * h)).results())[j][1] for m in (1, -1))
-            assert tool.by_change(s, grad, layers, what, where) == \
+            assert tool.by_change(grad, layers, what, where) == \
                 pytest.approx((up - down) / (2 * h), rel=2e-4, abs=1e-9)
 
 

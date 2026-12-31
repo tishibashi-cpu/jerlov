@@ -16488,3 +16488,231 @@ degrees -0.002 to -0.001. All are small: a phase function 10 percent higher over
 
 **Not in it:** waves, polarisation, Raman scattering, and the radiance within a
 few degrees of the beam.
+
+## 230. Waves in the solver with an adjoint: the plan
+
+Of the ways on from section 229 the user chose on 2026-12-31 a wavy surface.
+`tools/adjoint.py` and `tools/adjoint_views.py` have a flat one. The surface is
+that of the package's Monte Carlo (sections 139 to 143): facets with Cox and
+Munk's isotropic Gaussian slopes, each weighed by the share of the light it
+intercepts, those turned away in shadow, `"one"` facet a crossing or `"all"`.
+So the two can be compared without a difference of model. Tools only.
+
+**The method**, derived here:
+
+- For one slope, light from one direction goes to one other, and the solid
+  angles are in a known ratio. So the radiance leaving the surface in a direction
+  is an integral over the slopes of the radiance arriving from where each facet
+  takes it from, and that is interpolated between the solver's directions by
+  polynomials. This gives a matrix for each m of cos(m phi), whatever the width
+  of the slopes. It takes the place of Fresnel's reflectances on the diagonal.
+- `"all"`: light that a facet leaves on its way to the surface again, below it or in
+  the air above, is a field of its own, on the same directions below and on
+  sixteen in the air; the repeated meetings are the inverse of a matrix. Light
+  that a facet refracts from the air upwards into the water is left out; section
+  141 found none.
+- The sun's beam leaves the surface spread over a few degrees. It becomes eight
+  beams, the Gauss quadrature of its distribution over the cosine, each feeding
+  the others as the one beam did. The first scattering straight up, and in a
+  direction asked for, stays that of the function itself, for the latter averaged
+  over where the beam's light goes.
+- Light scattered once upwards and reflected by the waves into a downward
+  direction asked for is taken with the rest, by the series.
+- The adjoint is as before, with the matrix transposed. The derivative by the
+  wind is not made.
+
+**The checks, set now.**
+
+1. The surface alone: of a uniform radiance from below, and of light from each of
+   three single directions of the solver, the flux sent back down by the
+   matrix against an integral over the slopes made forwards, `"one"`, wind 2, 5
+   and 15 m/s, within 0.5 percent of the light arriving; and the light of the
+   sun let in, `"one"`, at 30, 60 and 80 degrees, against the same within 1e-3.
+2. Slopes of variance 1e-6 against the flat surface: Ed, Eu, Eo and Lu, and the
+   radiance in the two directions of section 228's sixth check, in the three
+   layers at 0.5, 2 and 5 m, within 1e-3.
+3. Problem 5 of Mobley et al. (1993), `"all"`: the nine entries by section 222's
+   measure, all of them; and within three standard errors of the package's stored
+   Monte Carlo in at least eight.
+4. The package's Monte Carlo, new runs, `"all"`: the three waters of section 226 with
+   the sun at 40 degrees and wind 5 m/s, and the second of them with the sun at 70
+   and wind 10 m/s and under an overcast with wind 10. Ed, Eu, Eo and Lu at 1 and
+   4 m: at least 95 percent of the 40 within three standard errors. In the four
+   with a sun the radiance in the cells of section 228 beyond 20 degrees of the
+   flat surface's beam: at least 95 percent.
+5. The thirteen stored runs of question 5 with waves, `"all"`: at least 12 within
+   three standard errors.
+6. The directions: doubling 16 (32 with a sky) moves Ed, Eu and Eo by less than
+   0.1 percent and Lu by less than 0.5 in problems 1 and 2's waters with wind 5
+   m/s, at 1, 5 and 10 m. If not, the smallest of 24, 32 and 48 that does, and it is
+   said.
+7. The adjoint against differences in the three layers, by all the inputs of
+   section 222 for its three results and for the two directions of section 228,
+   within 1e-5.
+8. Without waves every stored file of sections 223 to 229 is byte for byte as it
+   was, but for times. The time with waves is reported.
+
+If 1, 2, 7 or 8 fails the tool is wrong and is mended; the others are recorded as
+they fall. **Then, reported:** what wind of 2, 5, 10 and 15 m/s does to Kd, to rrs, and
+to section 229's ratio of the light towards a sensor, taken just below the
+surface, in the deep waters of section 227 with the sun at 30 and 60 degrees.
+
+## 231. Waves in the solver with an adjoint: the results
+
+`tools/adjoint_waves.py`; `Waves` is the surface, given to the solvers of
+`tools/adjoint.py` and `tools/adjoint_views.py`. The numbers are in
+`examples/data/adjoint/waves_*.csv` and tested by
+`tests/test_adjoint_waves_tool.py`. All but the Monte Carlo takes a few minutes.
+**Every check of section 230 is met but one entry of the first**, and that is the
+check's own.
+
+1. **The surface alone.** The sun's light let in within 5e-5, a uniform radiance
+   from below within 5.5e-5. Of the nine single directions eight are within the
+   0.5 percent; from a cosine of 0.730, by the edge of total reflection, wind 2
+   m/s, the light sent down is 0.66 percent of what arrives too much. The matrix is not
+   at fault: with the flux sent down summed over 200 directions in place of the
+   solver's 32, all nine are within 0.2 percent. Light confined to one direction is
+   more than sixteen a range can sum, and does not occur in water; the light that does
+   is smooth, as the uniform case is and as check 6 shows. Nothing was changed for it.
+2. **Nearly flat: met**, Ed, Eu, Eo and Lu within 3.1e-6 and the radiance within 2.2e-5.
+3. **Problem 5: met**, all nine entries by Table 5's measure, and all nine within
+   1.8 standard errors of the package's Monte Carlo.
+4. **The package's Monte Carlo: met.** Of Ed, Eu, Eo and Lu 40 of the 40 are within
+   three standard errors, the largest 2.5. Of the cells beyond 20 degrees of the
+   beam 798 of the 806, the largest 4.2. Of the 58 nearer, 39 of the 42 that lie 5
+   degrees or more from it agree, and none of the 16 within, where it is 0.97 to 1.17 of
+   the Monte Carlo.
+5. **Question 5's runs: met**, 12 of the 13, the other 4.1. That run is again one whose
+   stored error is too small (section 225): sixteen more with other seeds
+   (`waves_seeds.csv`) scatter by 1.3e-05 where the stored run gave 5.0e-06, and the
+   tool is from their average within 1.2 of their standard error. Lee et al.'s model is
+   within 10 percent of it in 0 of the 13, so without noise too the waves do not close
+   question 5's second group.
+6. **Directions: 16 a range, 32 with a sky, as before.** Doubling moves Ed, Eu and Eo by
+   at most 0.012 percent and Lu by 0.028. With more it stays near 0.01, which is the sum over
+   the slopes and not the directions.
+7. **The adjoint: met**, 95 derivatives within 2.7e-6, the worst where the derivative is
+   6.3e-8 and the differences lose digits; the rest within 2.7e-7.
+8. **Without waves** every stored file comes out byte for byte as it was, but for the
+   times; of the two with new Monte Carlo runs the solver's column was made again,
+   not the runs. With waves the matrices of a wind take 0.8 s to make, and
+   a solution then 7 ms in three layers.
+
+**Changed after the first run**, before any of these figures:
+
+- The light was divided by the mean share of the facets that face it, and not by the
+  chance that a facet does. The sun at 80 degrees over problem 5's waves let in 12
+  percent too little. The Monte Carlo draws again a facet that is turned away, which is
+  that chance.
+- The radiance looking up, whose light the waves turn down after one scattering, took
+  that scattering from the truncated series, and stood 2.4 percent from the flat surface's
+  at a variance of 1e-6. It now comes from directions beside the solver's own, which take it
+  from the function, as section 228 does for the flat surface.
+
+**What the waves do**, against a flat surface, in the deep waters of section 227, the
+range over the four waters; the last of each three is the radiance just below the surface
+towards section 229's sensor over that straight up:
+
+| wind, m/s | Kd, sun at 30 | rrs | sensor / nadir | Kd, sun at 60 | rrs | sensor / nadir |
+|---|---|---|---|---|---|---|
+| 2 | 1.000 to 1.001 | 1.000 | 1.000 | 1.001 to 1.005 | 1.001 to 1.004 | 0.997 to 0.999 |
+| 5 | 1.000 to 1.002 | 0.999 to 1.000 | 1.000 | 1.003 to 1.012 | 1.002 to 1.008 | 0.995 to 0.999 |
+| 10 | 1.000 to 1.003 | 0.999 | 1.000 to 1.001 | 1.006 to 1.023 | 1.003 to 1.014 | 0.991 to 0.998 |
+| 15 | 1.001 to 1.005 | 0.999 | 0.999 to 1.001 | 1.009 to 1.034 | 1.005 to 1.021 | 0.988 to 0.997 |
+
+So with the sun at 30 degrees the waves change these by half a percent at most, and at 60
+by up to 3.4 percent, in Kd over the first 1 / a metres. A Monte Carlo could not have shown
+most of that: its standard error on Lu above is about 1 percent.
+
+**Not in it:** the wind's direction, whitecaps and foam, the waves' shape from one facet to
+the next, and what is left out of section 229.
+
+## 232. What an uncertain a and b do to Kd and rrs: the plan
+
+Section 26 carried the uncertainty of a caller's a and b and did not propagate it,
+"propagation needs the correlation between a and b, which only the caller knows".
+The solver of sections 222 to 231 gives the derivatives that were missing too. The user
+chose this next on 2026-12-31. Tools only.
+
+**What is made**, `tools/adjoint_error.py`: from a solution, the results wanted, the
+standard deviations of a and of the particles' b in each layer and of the bottom's albedo,
+and **their correlations, which have no default**, the standard deviation of each result
+and of their logarithms, their correlation, and each input's part. First order: the
+covariance is J C J^T, J the derivatives. The shape of the phase function is held.
+
+**What it is tried on.** `examples/data/blue_end/` has a and b of each campaign behind
+Williamson & Hollins's averages, so the correlation of a with b among the waters of a type
+can be taken from them and not guessed; and `matched.csv` has Kd measured in the same campaign.
+Seen before this plan: how many campaigns have both at each wavelength, and their columns. No
+correlation and no result was looked at. This spread is of waters given one type, the error of the
+instruments in it; it is not the uncertainty of one measurement, and the documents say so.
+
+Conditions, one choice each and stated: the sun at 30 degrees and no sky, a flat surface, deep
+water, pure water's scattering from `pure_water_scattering` at a salinity of 35, NUC 2240's
+particles, Kd over the upper 10 m as the campaigns have it, rrs just below the surface.
+
+**The checks, set now.**
+
+1. The algebra: with a and b wholly correlated the standard deviation is that of the
+   derivative along the two together, against differences within 1e-5; with none, the parts add in
+   squares within 1e-12; in the three layers of section 222.
+2. Against sampling: 10 000 draws of a and b, Gaussian with correlations of -0.5, 0 and
+   0.8, each solved, type III's mean water at 488 nm. The first order within 3 percent of the
+   drawn standard deviation of Kd and of rrs for relative deviations of 5 and 10 percent, and within 10
+   at 20. At 30 it is reported.
+3. Against the campaigns themselves: for each type and wavelength with at least 20 campaigns
+   that have both a and b positive and b above pure water's, the first order with their own covariance
+   against the standard deviation over the campaigns of ln Kd and of ln rrs, each solved with
+   its own a and b. Within 20 percent in at least 80 percent of the cells, Kd and rrs apart.
+   If not, it is said where the first order does not hold.
+4. Correlation missing, of the wrong size, not symmetric or not possible: refused.
+
+**Reported:** the correlation of a with b by type and wavelength; how far off the result is
+if it is left out; the part of a and of b in Kd and in rrs; what another station's phase function does
+beside them; and in the matched set, by type and wavelength with at least 20, the standard deviation of ln
+Kd as measured beside that from the same campaigns' a and b, and their correlation. The types were given by
+the measured Kd, which narrows its spread within a type, so the two need not agree, and no measure is set.
+
+## 233. What an uncertain a and b do to Kd and rrs: the results
+
+`tools/adjoint_error.py`; the numbers are in `examples/data/adjoint/error_*.csv` and tested by
+`tests/test_adjoint_error_tool.py`. The sampling takes ten minutes, the rest under one.
+**The algebra is right; the first order holds for Kd and, in a and b themselves, not well enough
+for rrs. In their logarithms it holds for both.** Two of the four checks of section 232 are met.
+
+1. **The algebra: met**, within 1e-10 wholly correlated and exactly with none.
+2. **Against sampling: met for Kd, not for rrs.** Kd is within 0.8 percent up to a relative
+   deviation of 30 percent. For rrs, the worst of the three correlations: off by 1.2 percent at 5 percent,
+   4.0 percent at 10 where 3 was asked, 17.1 percent at 20 where 10 was, and 46.3 percent at 30, always too
+   small. rrs goes about as b / a, and 1 / a is curved.
+3. **Against the campaigns: not met**, within 20 percent in 26 of 34 for Kd and 25 of 34 for rrs where 28
+   were asked. In the 16 cells where neither deviation passes 45 percent of its mean it holds for Kd in all,
+   0.84 to 1.10 of the campaigns' own. It fails most in type III, whose campaigns spread by more than half the
+   mean with a long tail upwards, by up to 1.9 times for Kd and 2.3 for rrs, too large.
+4. **Refusals: met.**
+
+**Added after that was seen, and so not a measure:** the same covariance taken of the logarithms of a and b,
+about their geometric means. Then it is within 20 percent in all 34 cells for both, 0.86 to 1.02 for Kd and
+0.90 to 1.03 for rrs. `spread` does it as it stands: give it the geometric means and, for each deviation, the mean times
+that of the logarithm. That is the way to use it where a or b spreads by more than about a tenth.
+
+**What the campaigns say.** This is the spread among waters given one type, not the error of one measurement.
+
+- **a and b go together.** Their correlation is positive in 31 of the 34 cells, the median 0.41, from -0.61 to
+  0.78. Left out, the deviation of Kd comes out 0.78 to 1.85, the median 0.90 of what it is, and of rrs 0.95 to 1.55, the
+  median 1.24: in Kd a and b add, in rrs they work against each other. Section 26 was right not to assume one.
+- **What each brings**, the median deviation of the logarithm from a alone and from b alone:
+
+  | | Kd from a | Kd from b | rrs from a | rrs from b |
+  |---|---|---|---|---|
+  | to 555 nm | 0.22 | 0.06 | 0.26 | 0.29 |
+  | from 630 nm | 0.05 | 0.03 | 0.05 | 0.36 |
+
+  In the red the water's own absorption hardly varies, and what is left in rrs is b.
+- **The phase function is the larger unknown for rrs.** HAOCE 11's in place of NUC 2240's, a and b the same, moves ln Kd by
+  -0.07 to -0.01 and ln rrs by -0.07 to 0.06; AUTEC 8's by 0.01 to 0.14 and 0.64 to 1.18, more than the spread of a
+  and b. For Kd it is the smaller.
+- **Against the Kd measured in the same campaigns**, 12 cells: Kd solved from each campaign's a and b has a median of 0.91 to 1.05 of
+  the measured, but spreads 1.7 to 3.0 times as much, and follows it with a correlation from 0.05 to 0.83, the median 0.37. The type was given
+  by the measured Kd, which narrows that; and what differs between two measurements of one water, in depth, time or instrument, is in a
+  and b. The data do not say how much each does. So the spread of a type's a and b is not to be read as that of its Kd.
