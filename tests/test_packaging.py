@@ -531,7 +531,7 @@ WORD_COUNTS = {"Eight": 8, "Nine": 9, "Ten": 10, "Eleven": 11, "Twelve": 12,
                "Twenty-seven": 27, "Twenty-eight": 28, "Twenty-nine": 29,
                "Thirty": 30, "Thirty-one": 31, "Thirty-two": 32,
                "Thirty-three": 33, "Thirty-four": 34, "Thirty-five": 35,
-               "Thirty-six": 36}
+               "Thirty-six": 36, "Thirty-seven": 37}
 
 
 @source_tree

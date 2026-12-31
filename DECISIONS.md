@@ -16914,3 +16914,25 @@ reader named at the top, numbered parts, the assumptions at the end, NumPy only:
 water's b, each times its coefficient, sum to nothing in deep water: made of ratios alone, rrs cannot change when all three grow alike. The
 example prints that sum and a test holds it below 1e-6 of rrs. (3) What the example says of a sign, an order or a size is tested against what it computed.
 (4) A minute at most on one thread. A patch release, 1.46.1; the default author.
+
+## 239. A chapter and an example for the light field without noise (1.46.1): what was done
+
+`docs/tutorial/what_it_hangs_on.rst`, the fifth chapter of six, and `examples/which_error_matters.py`, the thirty-seventh example, tested by
+`tests/test_docs.py` and `tests/test_which_error_example.py`. **The four checks of section 238 are met**: the chapter's numbers on NumPy 1.24.0 and 2.4.6; the three derivatives of rrs
+summing to nothing within 1e-6; what the example says tested against what it found; and three seconds for the example.
+
+**What they show**, for type III with the sun at 30 degrees and a backscattered share of 0.018:
+
+- Kd follows a, 0.88 to 0.96 percent for one percent from 412 to 650 nm, and the particles' b by 0.06 to 0.15. rrs falls with a as it rises with all of b together, which
+  is exact in deep water: it tells the ratio of b to a and not how much there is of either.
+- With errors of 7.8 percent in a and 10 in b, a has 95 percent of the variance of Kd and half of that of rrs. The correlation of the two counts for as much as either:
+  rrs is known to 13.6 percent at -0.5 and 7.9 at 0.5.
+- The upper 5 m hold 61 percent of what rrs answers to and the upper 10 m 86; the rule exp(-2 Kd z), used in the tutorial and in
+  `chlorophyll_profile.py`, gives 66 and 88.
+- A backscattered share of 0.03 in place of 0.018 moves rrs by 52 percent, 3.8 times the largest of those budgets.
+- The first order, in logarithms, holds within 0.7 percent for changes of two deviations.
+
+The chapter on checking compares the Monte Carlo with the second method now: Kd 0.1117 with a standard error of 0.0003 against 0.1114.
+
+**Corrected while writing**, against the output: that scattering adds "a tenth" of what absorption does to Kd (a twentieth, per 0.01 per metre), and a sentence that gave a cause for the rule's
+being a little high, which nothing here tests; it is left out.

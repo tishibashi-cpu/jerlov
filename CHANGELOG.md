@@ -4,6 +4,23 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.46.1 — 2026-12-31
+
+A chapter of the tutorial and an example for the light field without noise
+(DECISIONS.md sections 238 and 239). The package's functions are unchanged. No
+shipped value changed.
+
+**Docs.** The tutorial has a chapter on what a result hangs on: how much Kd and rrs
+change for one percent of a or of b, and what uncertain ones do to them, with exercises
+and answers. It is the fifth of six; the last, on checking, now compares the Monte
+Carlo with the second method.
+
+**New example.** `which_error_matters.py`, for those who measure a and b and want Kd or
+the reflectance: which of the two to measure better, from how deep the reflectance comes,
+and what such a budget leaves out. In Jerlov III Kd hangs on a; the reflectance on the
+ratio of b to a, on how the two errors go together, and more than on either on the
+backscattered share.
+
 ## 1.46.0 — 2026-12-31
 
 A light field without noise, and what it answers to (DECISIONS.md sections 234

@@ -25,7 +25,7 @@ PAGES = ["index.rst", "guides/light_at_depth.rst", "guides/euphotic_zone.rst",
 #: The tutorial's chapters, in order (DECISIONS.md section 202).
 CHAPTERS = ["tutorial/overview.rst", "tutorial/first_run.rst",
             "tutorial/one_change.rst", "tutorial/layers.rst",
-            "tutorial/checking.rst"]
+            "tutorial/what_it_hangs_on.rst", "tutorial/checking.rst"]
 
 
 @source_tree
