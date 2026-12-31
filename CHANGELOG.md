@@ -4,6 +4,17 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.47.1 — 2027-01-01
+
+An example for a sensor that does not look straight down (DECISIONS.md sections 242 and 243). The
+package's functions are unchanged. No shipped value changed.
+
+**New example.** `slanted_sensor.py`, for those who measure reflectance with a tilted radiometer and compare it
+with a view straight down: by how much the two differ, by tilt, heading, sun and water. It hangs on the
+particles' phase function far more than on the water, and there is a heading at which it hardly does: where the
+sun's light turns by the same angle to the sensor as to go straight up. Lee et al.'s (2011)
+coefficients for six slanted views agree within 1.3 percent.
+
 ## 1.47.0 — 2027-01-01
 
 The light field without noise gives the radiance by direction (DECISIONS.md sections 240 and
