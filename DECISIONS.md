@@ -17080,3 +17080,25 @@ Section 243 found a heading at which the phase function hardly matters and left 
 
 **What came of it.** Harmel's heading grows as the sun sinks, 98 degrees for the sun at 30 and 145 at 75 for an angle of 135, and the example's shrinks, 129 and 104. They meet with the sun at 47 degrees, at a heading of 113. So one heading serves both only with the sun at about that height; elsewhere the
 two aims pull apart, and the example says so. It names its forerunners now.
+
+## 245. The four papers that section 244 had not read
+
+All four were read on 2027-01-01, one from a repository and three from copies the user supplied: the passages on angles, azimuth, geometry and the phase function, and the theory of He et al. in full. **None gives a heading for a sensor at which the phase function
+drops out.** What they add:
+
+- **He, Zhang, Xiong & Gray (2017)** state the principle more generally than Twardowski & Tonizzo. Of Zaneveld's shape factor for the light scattered back they write (after their eq. 9) that it does not depend on the exact geometry but on the mean scattering angle; and they
+  fit it, for particles and for water, as a function of the single scattering angle alone (eqs. 14 and 15), on HydroLight runs with 114 measured functions. So in their model too, two views of one scattering angle share that factor. They also say that the mean angle is not the single one, since light is scattered more
+  than once. They are named in the example beside Twardowski & Tonizzo.
+- **Talone, Zibordi & Lee (2018)** measured what the correction from 40 degrees of tilt and 90 of azimuth to the nadir is worth, and find uncertainties of the IOP-based one, in optically complex waters, of 20 to 35 percent of it. They keep to the one azimuth.
+- **D'Alimonte et al. (2025)** compare the methods, the two above among them, in measurements at azimuths of 90 and 135 among others. They advise on methods and not on azimuths.
+- **Pitarch et al. (2025)** note that in turbid water the scattering angle that counts shifts from the single one to smaller ones, where the function varies more, after Loisel & Morel (2001).
+
+**The last was a doubt to settle**, since the heading of section 243 is that of light scattered once. The example now tries it with the particles' b of type III times 1, 10 and 100, at 500 nm. The most that the four phase functions differ by, percent, the sun at 30 and at 60:
+
+| b / a | this heading | 90 | 135 |
+|---|---|---|---|
+| 3.6 | 0.4 | 15.9 | 14.9 |
+| 35.3 | 1.2 | 3.4 | 3.8 |
+| 352.3 | 0.7 | 1.0 | 0.9 |
+
+It worsens somewhat and stays the best of the three; and in the most turbid water no heading matters much. So the heading stands, as what follows from a known principle; section 244's wording stays.

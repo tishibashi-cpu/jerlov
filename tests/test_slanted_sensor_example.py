@@ -1,4 +1,4 @@
-"""examples/slanted_sensor.py (DECISIONS.md sections 242 to 244): what it
+"""examples/slanted_sensor.py (DECISIONS.md sections 242 to 245): what it
 says, checked against its own results, and the figures quoted elsewhere."""
 
 from __future__ import annotations
@@ -129,6 +129,21 @@ def test_the_heading_for_the_sky(run):
             f"shrinks, {own[0]:.0f} and {own[-1]:.0f}."):
         assert words in section, words
     assert f"with the sun at {r['meet']:.0f}, at a heading" in text
+
+
+def test_turbid_water(run):
+    _, r, text = run
+    section = " ".join((ROOT / "DECISIONS.md").read_text(
+        encoding="utf-8").split("## 245. ")[1].split("\n## ")[0].split())
+    ratios, spread = zip(*r["thick"].values())
+    spread = 100 * np.array(spread)
+    assert spread[:, 0].max() < 1.5
+    # this heading the best of the three in each, and the rest fall
+    assert np.all(spread[:, 0] < spread[:, 1:].min(axis=1))
+    assert np.all(np.diff(spread[:, 1:], axis=0) < 0)
+    for ratio, (here, side, back) in zip(ratios, spread):
+        assert (f"| {ratio:.1f} | {here:.1f} | {side:.1f} | {back:.1f} |"
+                in section)
 
 
 def test_lee_et_al(run):

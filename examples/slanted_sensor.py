@@ -7,7 +7,7 @@ keep clear of the glint and of the boat's shadow. A model or a satellite's
 product mostly looks straight down. This example computes how far the two
 differ, by the radiance in any direction that
 jerlov.discrete_ordinates_light_field gives (DECISIONS.md
-sections 242 to 244).
+sections 242 to 245).
 
     python examples/slanted_sensor.py
 
@@ -24,6 +24,7 @@ The tilt is from the vertical, in the air. The heading is the way the sensor
 looks: 0 towards the sun, 180 with the sun behind it. Under a minute in all.
 """
 
+import dataclasses
 import math
 
 import numpy as np
@@ -45,6 +46,7 @@ OTHER_RATIOS = (0.010, 0.030)
 STATIONS = ("AUTEC 8", "HAOCE 11", "NUC 2240")
 STATION_SALINITY = 37.0       # of the water Petzold measured, a choice
 WIND, SKY_SHARE = 5.0, 0.3
+TURBID = (1.0, 10.0, 100.0)   # the particles' b of part 5, times this
 
 
 def rule(title):
@@ -71,9 +73,12 @@ def layer(water, wavelength_nm, phase=None):
 
 
 def solve(water=WATER, wavelength_nm=WAVELENGTH, sun=SUN_ZENITH, phase=None,
-          wind="flat", sky_share=0.0, directions=32):
+          wind="flat", sky_share=0.0, directions=32, more_particles=1.0):
+    w = layer(water, wavelength_nm, phase)
+    w = dataclasses.replace(w, b=w.pure_water_b + more_particles
+                            * (w.b - w.pure_water_b))
     return jerlov.discrete_ordinates_light_field(
-        [layer(water, wavelength_nm, phase)], wavelength_nm,
+        [w], wavelength_nm,
         salinity_psu=SALINITY, cut_deg=1.0, refractive_index=INDEX,
         sun_zenith_deg=sun, sky_share=sky_share, depth_m=math.inf,
         bottom_albedo=None, depths_m=[0.0], directions=directions, wind=wind,
@@ -331,17 +336,35 @@ def heading_part():
           f"the light from the sky and the sun at {SUN_ZENITH:.0f}\nthey "
           f"differ by {100 * sky[0]:.1f} percent at that heading, and by "
           f"{100 * sky[1]:.1f} at 90.")
+    thick = {}
+    for times in TURBID:
+        seen = []
+        for sun in (30.0, 60.0):
+            to = np.array([out[sun][0], *USUAL])
+            fields = [solve(sun=sun, phase=p, more_particles=times,
+                            directions=16) for p in functions]
+            seen.append(np.ptp([over_nadir(g, TILT, to) for g in fields],
+                               axis=0))
+        w = fields[0].layers[0]
+        thick[times] = w.b / w.a, np.max(seen, axis=0)
+    print("\nIn water with more particles the light is scattered more often, "
+          "and the angle counts\nfor less. By how much the four differ at "
+          "most, the sun at 30 and at 60, percent:")
+    print("\n  b / a   this heading     90    135")
+    for ratio, v in thick.values():
+        print(f"  {ratio:5.1f}   {100 * v[0]:12.1f}  {100 * v[1]:5.1f}  "
+              f"{100 * v[2]:5.1f}")
     meet = where_they_meet(TILT)
     print("\nThe idea is not new: that views of one scattering angle in the "
-          "water can stand for\none another is in the model of Twardowski & "
-          "Tonizzo (2018), after Zaneveld (1995).\nHarmel (2023) moves the "
-          "heading with the sun for another reason, the doubt in the\nsky's "
-          "reflection, least where the angle above the water is about 135 "
-          "degrees: the\nlast column. That heading grows as the sun sinks and "
-          "this one shrinks. They meet\n"
-          f"with the sun at {meet:.0f}, at a heading of "
+          "water can stand for\none another is in the models of He et al. "
+          "(2017) and Twardowski & Tonizzo (2018),\nboth after Zaneveld "
+          "(1995). Harmel (2023) moves the heading with the sun for another\n"
+          "reason, the doubt in the sky's reflection, least where the angle "
+          "above the water is\nabout 135 degrees: the last column of the "
+          "first table. That heading grows as the sun\nsinks and this one "
+          f"shrinks. They meet with the sun at {meet:.0f}, at a heading of "
           f"{equal_heading(meet, TILT):.0f}.")
-    return out, (here, *usual), lowest, sky, meet
+    return out, (here, *usual), lowest, sky, meet, thick
 
 
 def lee_part():
@@ -395,13 +418,13 @@ def main():
     sun = sun_part()
     water, spread, slopes = water_part()
     rest, single, angles = rest_part()
-    heading, spreads, lowest, sky, meet = heading_part()
+    heading, spreads, lowest, sky, meet, thick = heading_part()
     lee, off = lee_part()
     closing()
     return dict(tilt=tilt, sun=sun, water=water, spread=spread, slopes=slopes,
                 rest=rest, single=single, angles=angles,
                 heading=heading, spreads=spreads, lowest=lowest, sky=sky, meet=meet,
-                lee=lee,
+                thick=thick, lee=lee,
                 off=off)
 
 
