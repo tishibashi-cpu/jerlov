@@ -24,6 +24,8 @@ import math
 
 import numpy as np
 
+from . import _backend
+
 _LF = np.array([math.lgamma(k + 1) for k in range(2000)])
 
 
@@ -272,13 +274,12 @@ def cg_vec(n, m, n1, mp, length):
     shape = n.shape
     want = length
     length = max(length, int(np.max(n + n1)) + 1)
-    out = np.zeros(shape + (length,))
     valid = (np.abs(m) <= n) & (np.abs(m2) <= n1)
     nmin = np.maximum(np.abs(n - n1), np.abs(mp))
     nmax = n + n1
     valid &= nmin <= nmax
     if not valid.any():
-        return out[..., :want]
+        return np.zeros(shape + (length,))[..., :want]
     nmid = (nmin + nmax) // 2
     fl = lambda v: v.astype(float)  # noqa: E731
     # initial values at Nmin
@@ -314,6 +315,12 @@ def cg_vec(n, m, n1, mp, length):
                             - _lf(n + m) - _lf(n - m) - _lf(n1 + mp - m)
                             - _lf(n1 - mp + m)))
     fn, fm, fn1, fmp = fl(n), fl(m), fl(n1), fl(mp)
+    if _backend.native is not None and length <= 10000:
+        rows = np.stack((valid, fn, fm, fn1, fmp, nmin, nmax,
+                         init_up, init_dn), axis=-1).reshape(-1, 9)
+        result = _backend.native.cg(rows, length)
+        return result.reshape(shape + (length,))[..., :want]
+    out = np.zeros(shape + (length,))
     # upward to Nmid
     prev2 = np.zeros(shape)
     prev = np.zeros(shape)

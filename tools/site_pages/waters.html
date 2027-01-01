@@ -84,6 +84,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
   <nav class="nav"><a href="index.html">jerlov documentation</a> · <a href="dive.html">Daylight on the way down</a> · <a href="disagree.html">Where the sources disagree</a> · <a href="shallow.html">When the bottom shows through</a> · <a href="light.html">Sun, wind and a hidden layer</a></nav>
   <div class="eyebrow">Ocean optics · the Jerlov types</div>
   <h1>The waters side by side</h1>
+  <p><a id="settings-link">Link to these settings</a> · Copy the link to share this view.</p>
   <p class="lede">A Jerlov type is a name, not a measurement. Several papers give numbers for the same type, and they do not agree: some measured the water, some inverted the light, one replaced a type's values with pure sea water. Pick a type to see every source the package has for it on one set of axes, or a source to see all its types.</p>
 
   <section class="q" id="explore" style="grid-template-columns:minmax(0,1fr)">
@@ -110,6 +111,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
 </div>
 
 <script>
+/*SHARE*/
 const DATA = /*DATA*/;
 const NS = "http://www.w3.org/2000/svg";
 const v = (n) => `var(${n})`;
@@ -150,6 +152,8 @@ const TYPE_COL_DARK = { I: "#9ecae1", IA: "#7fb5dc", IB: "#5b9fd0", II: "#3f86c0
 const dark = () => document.documentElement.dataset.theme === "dark" || (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
 const typeColour = (t) => (dark() ? TYPE_COL_DARK : TYPE_COL)[t];
 const state = { mode: "type", q: "Kd", type: "II", source: "jerlov1976" };
+restore(state, { mode: ["type", "source"], q: Object.keys(LABEL),
+  type: DATA.types, source: DATA.series.map((s) => s.source) });
 
 function seg(box, items, current, onPick) {
   box.innerHTML = items.map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${k === current}">${t}</button>`).join("");
@@ -172,6 +176,7 @@ function draw() {
     lines = ofQ.filter((s) => s.source === state.source).map((s) => ({ s, colour: typeColour(s.type), name: s.type }));
   }
   const all = lines.flatMap((l) => l.s.v).filter((x) => x != null && x > 0);
+  linkSettings(state);
   const W = 760, H = 380, m = { l: 52, r: 26, t: 14, b: 34 };
   const svg = svgEl($("fw"), W, H);
   svg.style.minWidth = "520px";

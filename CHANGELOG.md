@@ -4,6 +4,45 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## Unreleased
+
+- Interpolate sprint timing ratios between probes without extra calibration runs.
+
+- Default adaptive Mie tuning to sprint. Keep quick and full profiles selectable.
+  The default Mie device remains CPU.
+
+- Shorten first-use adaptive Mie calibration and keep full calibration available.
+
+- Add optional local calibration and cached CPU/Metal selection for Mie distributions.
+
+- Tune automatic Mie device selection for intermediate and large Apple M3 workloads.
+
+- Add opt-in automatic CPU/Metal selection per spherical Mie distribution with CPU retry.
+
+- Add opt-in mixed precision Metal angular products for spherical Mie distributions on macOS.
+
+- Add ScatteringSweep, bounded result and quadrature caches, optional
+  parallel bands and exact angular allocation for native Mie blocks.
+  Build candidate wheels on demand in GitHub Actions.
+
+- Set JERLOV_WORKERS to enable multicore execution with the optional
+  extension. The default stays at one. Mie blocks, spheroid particles
+  and Monte Carlo batches are combined in the original order.
+
+- Add optional C++17 kernels for Mie coefficients, spheroid orientation
+  averaging and Monte Carlo interpolation. Mie angular products use
+  batches of up to 16 radii with the extension. Set JERLOV_BACKEND to
+  python to keep the original calculation path.
+
+- Integrate spectral responses only over the common wavelength interval,
+  interpolating at both limits. Partial coverage warnings now include
+  fractional bins. Invalid response grids raise ValueError.
+- Arrays in value-compared results are read-only to keep dictionary keys
+  stable. Use `result.bb.copy()` for an editable array. Equal signed zeros
+  and NaNs now hash alike.
+- Share settings on the five interactive pages. Cancelling a drag on the
+  daylight chart now ends the selection.
+
 ## 1.47.2 — 2027-01-01
 
 Who said it before: the heading of `slanted_sensor.py` at which the particles' phase function hardly matters

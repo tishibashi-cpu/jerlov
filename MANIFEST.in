@@ -12,3 +12,7 @@ graft tools
 prune docs/_build
 prune sources/ioccg
 global-exclude __pycache__ *.py[cod] .DS_Store
+graft native
+prune native/build
+prune native/dist
+prune native/jerlov_native.egg-info

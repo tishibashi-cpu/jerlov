@@ -108,6 +108,7 @@ a { color: var(--accent); }
   <nav class="nav"><a href="index.html">jerlov documentation</a> · <a href="disagree.html">Where the sources disagree</a> · <a href="waters.html">The waters side by side</a> · <a href="shallow.html">When the bottom shows through</a> · <a href="light.html">Sun, wind and a hidden layer</a></nav>
   <div class="eyebrow">Jerlov water types · 0–100 m</div>
   <h1>The colour of daylight on the way down</h1>
+  <p><a id="settings-link">Link to these settings</a> · Copy the link to share this view.</p>
   <p class="lede">Ten columns of sea water, from the clearest open ocean (I) to the most turbid coastal water (9C). Each band shows the colour of the sunlight that is left at that depth, with the sunlight at the surface taken as white. Pick a column and a depth to read the numbers.</p>
 
   <div class="grid">
@@ -219,6 +220,7 @@ a { color: var(--accent); }
 /*CORE*/
 </script>
 <script>
+/*SHARE*/
 const DATA = /*DATA*/;
 const TYPES = ["I", "IA", "IB", "II", "III", "1C", "3C", "5C", "7C", "9C"];
 const KIND = { I: "open ocean, clearest", IA: "open ocean", IB: "open ocean", II: "open ocean", III: "open ocean, least clear",
@@ -229,6 +231,8 @@ const MAT = { white_pvc: "White PVC", black_abs: "Black ABS", grey_concrete: "Gr
 const C = Core.make(DATA);
 const ZMAX = 100;
 const state = { type: "II", z: 20, mode: "hue", typical: false };
+restore(state, { type: TYPES, z: (z) => z >= 0 && z <= ZMAX && Number.isInteger(2*z),
+  mode: ["hue", "abs"], typical: [false, true] });
 try { const s = JSON.parse(localStorage.getItem("jerlov-dive") || "null"); if (s && TYPES.includes(s.type)) Object.assign(state, s); } catch (e) {}
 const save = () => { try { localStorage.setItem("jerlov-dive", JSON.stringify(state)); } catch (e) {} };
 document.getElementById("ver").textContent = DATA.jerlov_version;
@@ -389,6 +393,7 @@ function drawObjects() {
 }
 
 function update() {
+  linkSettings(state);
   const t = state.type, z = state.z;
   const typical = state.typical === true, known = C.known(t, z, typical), end = C.endOfProfile(t);
   const lin = known ? C.linear(C.edAt(t, z, typical)) : null;
@@ -431,10 +436,21 @@ function pick(ev) {
   state.z = Math.min(ZMAX, Math.max(0, Math.round(z * 2) / 2));
   update();
 }
-let dragging = false;
-canvas.addEventListener("pointerdown", (e) => { dragging = true; canvas.setPointerCapture(e.pointerId); pick(e); });
-canvas.addEventListener("pointermove", (e) => { if (dragging) pick(e); });
-canvas.addEventListener("pointerup", () => { dragging = false; });
+let activePointer = null;
+canvas.addEventListener("pointerdown", (e) => {
+  if (activePointer !== null) return;
+  canvas.setPointerCapture(e.pointerId);
+  activePointer = e.pointerId;
+  pick(e);
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (activePointer === e.pointerId) pick(e);
+});
+for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  canvas.addEventListener(event, (e) => {
+    if (activePointer === e.pointerId) activePointer = null;
+  });
+}
 canvas.addEventListener("keydown", (e) => {
   const i = TYPES.indexOf(state.type);
   if (e.key === "ArrowLeft" && i > 0) state.type = TYPES[i - 1];

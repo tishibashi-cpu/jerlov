@@ -18,8 +18,11 @@ OSOAA.
 from __future__ import annotations
 
 import math
+from threading import RLock
 
 import numpy as np
+
+from . import _backend
 
 
 def n_terms(x: float) -> int:
@@ -97,6 +100,8 @@ def _psi_down(x: float, nmax: int) -> np.ndarray:
 def coefficients(x: float, m: complex) -> tuple[np.ndarray, np.ndarray]:
     """a_n and b_n, n = 1 .. N (Wiscombe's Eqs. 16)."""
     nmax = n_terms(x)
+    if _backend.native is not None and 0 < x <= 20000 and m.real > 0:
+        return _backend.native.coefficients(x, m, nmax)
     z = m * x
     # A_n(z) by downward recurrence (Eq. 22) from A_N by Lentz's method.
     av = [0j] * (nmax + 1)
@@ -141,15 +146,25 @@ def angular(mu: np.ndarray, nmax: int) -> tuple[np.ndarray, np.ndarray]:
 _ANGULAR: dict = {}
 
 
-def _angular_cached(mu: np.ndarray, nmax: int):
+_lock = RLock()
+
+
+def _angular_cached(mu: np.ndarray, nmax: int, *, exact=False):
+    with _lock:
+        return _lookup(mu, nmax, exact)
+
+
+def _lookup(mu, nmax, exact):
     """angular() kept for the last set of cosines, extended as needed."""
     key = mu.tobytes()
     held = _ANGULAR.get(key)
     if held is None or held[0].shape[0] < nmax:
         _ANGULAR.clear()
         grown = 2 * held[0].shape[0] if held is not None else 64
-        held = angular(mu, max(nmax, grown))
-        _ANGULAR[key] = held
+        del held
+        held = angular(mu, nmax if exact else max(nmax, grown))
+        if not exact or held[0].nbytes * 2 <= 32 << 20:
+            _ANGULAR[key] = held
     return held[0][:nmax], held[1][:nmax]
 
 

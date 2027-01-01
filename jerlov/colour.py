@@ -109,15 +109,27 @@ def _resample(values, source_wl, target_wl) -> np.ndarray:
     return np.interp(target_wl, source_wl, values, left=0.0, right=0.0)
 
 
+def _overlap(grid, other):
+    """Keep interior samples and both exact limits of common support."""
+    lo = max(grid[0], other[0])
+    hi = min(grid[-1], other[-1])
+    if hi <= lo:
+        return np.empty(0)
+    if lo == grid[0] and hi == grid[-1]:
+        return grid
+    return np.concatenate(([lo], grid[(grid > lo) & (grid < hi)], [hi]))
+
+
 def _coverage(spectrum_wl, weight_wl, weight) -> float:
     """Fraction of the weight that the spectrum's range actually spans."""
     total = _trapezoid(weight, weight_wl)
     if total == 0:
         return 1.0
-    inside = (weight_wl >= spectrum_wl[0]) & (weight_wl <= spectrum_wl[-1])
-    if not inside.any():
+    grid = _overlap(weight_wl, spectrum_wl)
+    if not grid.size:
         return 0.0
-    return float(_trapezoid(weight[inside], weight_wl[inside]) / total)
+    values = np.interp(grid, weight_wl, weight)
+    return float(_trapezoid(values, grid) / total)
 
 
 @_data.positional_only()
@@ -141,8 +153,10 @@ def integrate_response(spectrum, wavelengths, response, response_wavelengths,
 
     Notes
     -----
-    The integral is taken on the spectrum's own wavelengths, with the
-    response interpolated onto them. Sample at 5 nm or finer where you can:
+    Integrate over the common interval on the spectrum's grid, adding
+    linearly interpolated endpoints where needed. The response is
+    interpolated onto that grid. For finite inputs an empty interval or
+    a single shared endpoint gives zero. Sample at 5 nm or finer:
     on coarser grids the narrow peaks of a response, or of the spectrum,
     fall between samples, and the error grows quickly. Interpolating the
     spectrum onto the response's grid instead is no cure, since it only
@@ -157,10 +171,15 @@ def integrate_response(spectrum, wavelengths, response, response_wavelengths,
     if spectrum.ndim != 1 or wavelengths.ndim != 1:
         raise ValueError("spectrum and wavelengths must be one-dimensional, "
                          "one value per wavelength")
-    response = np.atleast_2d(np.asarray(response, dtype=float))
+    response_wavelengths = np.asarray(response_wavelengths, dtype=float)
+    if response_wavelengths.ndim != 1:
+        raise ValueError("response_wavelengths must be one-dimensional")
+    response = np.asarray(response, dtype=float)
+    if response.ndim not in (1, 2) or 0 in response.shape:
+        raise ValueError("response must be a nonempty vector or matrix")
+    response = np.atleast_2d(response)
     if response.shape[0] != np.size(response_wavelengths):
         response = response.T
-    response_wavelengths = np.asarray(response_wavelengths, dtype=float)
     if spectrum.shape != wavelengths.shape:
         raise ValueError("spectrum must have the same shape as wavelengths")
     if response.shape[0] != response_wavelengths.shape[0]:
@@ -203,6 +222,14 @@ def integrate_response(spectrum, wavelengths, response, response_wavelengths,
             stacklevel=_data.caller_stacklevel(),
         )
 
+    if np.isnan(spectrum).any():
+        return np.full(response.shape[1], np.nan)
+    grid = _overlap(wavelengths, response_wavelengths)
+    if not grid.size:
+        return np.zeros(response.shape[1])
+    if grid is not wavelengths:
+        spectrum = np.interp(grid, wavelengths, spectrum)
+        wavelengths = grid
     resampled = np.stack(
         [_resample(response[:, k], response_wavelengths, wavelengths)
          for k in range(response.shape[1])],

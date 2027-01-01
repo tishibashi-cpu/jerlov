@@ -134,7 +134,11 @@ def test_an_observation_does_not_share_the_scenes_wavelengths():
     att = scene.attenuation_coefficients((0.0, 5.0))
     for result in (obs, slant, att):
         assert result.wavelengths is not scene.wavelengths
-        result.wavelengths[0] = 0.0
+        if isinstance(result, jerlov.AttenuationCoefficients):
+            with pytest.raises(ValueError, match="read-only"):
+                result.wavelengths[0] = 0.0
+        else:
+            result.wavelengths[0] = 0.0
     assert scene.wavelengths[0] == 450.0
 
 

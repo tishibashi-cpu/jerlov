@@ -324,7 +324,9 @@ def test_the_coefficients_reproduce_observe():
 def test_the_result_does_not_alias_the_scene():
     s = scene()
     p = s.attenuation_coefficients((0.5, 5.0))
-    p.beta_D[0] = 999.0
+    assert not np.shares_memory(p.beta_D, p.beta_B)
+    with pytest.raises(ValueError, match="read-only"):
+        p.beta_D[0] = 999.0
     assert not np.allclose(s.water.c(WL)[0], 999.0)
     assert not np.allclose(p.beta_B[0], 999.0)
 

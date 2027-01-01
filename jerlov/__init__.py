@@ -192,7 +192,10 @@ from .water import (
     water_type_at_depth,
 )
 
+from .spectral import ScatteringSweep
+
 __all__ = [
+    "ScatteringSweep",
     "SOURCES",
     "Scene",
     "Observation",

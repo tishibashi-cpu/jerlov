@@ -172,6 +172,9 @@ Scattering and backscattering
 
 .. autofunction:: mie_lognormal
 
+.. autoclass:: ScatteringSweep
+   :members:
+
 .. autoclass:: MieScattering
    :members:
 

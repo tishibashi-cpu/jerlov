@@ -14,26 +14,121 @@ https://tishibashi-cpu.github.io/jerlov/
 pip install jerlov
 ```
 
+Requires Python 3.11 or later and NumPy 1.24 or later.
+
+[Explore daylight at depth](https://tishibashi-cpu.github.io/jerlov/dive.html)
+· [Choose a function](https://tishibashi-cpu.github.io/jerlov/choosing.html)
+
 Every coefficient carries the source it came from. Values that a published
 table got wrong are flagged rather than quietly repaired, and quantities that
 the data do not determine are refused rather than guessed.
 
-**What is claimed.** That the published coefficients are implemented
-correctly, and that every shipped table can be regenerated from its primary
-source. The tests demonstrate both, by reproducing each paper's tables from
-that paper's own equations.
+**How the data are checked.** Each table has a build script. Where
+published equations determine the values, tests check the calculations.
+For observations we check transcriptions and selection criteria. Values
+read from plots are identified as such. Reproducing published numbers
+does not independently validate the underlying measurements.
 
 **What is not claimed.** That this predicts what a camera will record
 underwater. That would need measurements which, as far as we can tell, have
-not been made. `DATA.md` records what is uncertain and `DECISIONS.md` records
+not been made. [DATA.md](DATA.md) records what is uncertain and [DECISIONS.md](DECISIONS.md) records
 where the model stops.
 
 ```python
 import jerlov
 
 w = jerlov.water("III")          # Williamson & Hollins (2022) by default
-w.a(550), w.b(550), w.c(550)
+print(f"{w.a(550):.4f}, {w.b(550):.4f}, {w.c(550):.4f}")
+# 0.0878, 0.2870, 0.3748 (per metre)
 ```
+
+The 550 nm values come from the published model. The nearest retained
+measurements for type III are at 532 and 555 nm. Use
+`jerlov.measured_points("III", "a")` for the absorption observations.
+
+The default source covers IB, II, III, 1C, 3C and 5C. For I, IA, 7C or 9C,
+choose another source. For example, `jerlov.water("I", source="jerlov1976").kd(550)`
+gives 0.063 m⁻¹. Beam attenuation `c = a + b` describes losses from a
+narrow beam. For the decrease of downwelling daylight use the diffuse
+attenuation coefficient `Kd`, which also depends on the light field.
+
+## Optional C++ acceleration
+
+The regular install works without a compiler. From a checkout of this
+revision, install both packages into the same environment with:
+
+```sh
+python -m pip install . ./native
+```
+
+Building the optional extension requires a C++17 compiler and the Python
+development headers. Build isolation supplies pybind11. The extension is
+built locally. It is not bundled in the pure Python wheel.
+
+Set `JERLOV_BACKEND` **before importing** the package. The default, `auto`,
+uses the compatible extension when installed and Python otherwise.
+Choose `python` for the reference implementation or `cpp` to require
+the extension. To check which one loaded:
+
+```sh
+python -c "from jerlov import _backend; print(_backend.active)"
+```
+
+The native path computes Mie coefficients in C++ and groups at most 16
+radii per angular matrix product. It also accelerates the two-way
+Clebsch–Gordan recurrence for spheroids and large phase-table lookups
+in Monte Carlo transport. The random generator stays in NumPy. Expect
+floating-point roundoff differences. For exact reproduction of a run,
+record the backend, NumPy version, BLAS configuration and seed.
+
+To compare both paths with one BLAS thread, run
+`python tools/benchmark_native.py --out /tmp/jerlov-timings` after
+installing both packages. Add `--large` for the 16,162-sphere case.
+Results include individual times and maximum absolute differences.
+Choose a fresh output folder for each run.
+
+### Multicore runs
+
+The default is one worker. With the native extension installed, set
+`JERLOV_WORKERS` to an integer from 1 to 32 **before** importing the
+package. Start with 2 or 4. Limit BLAS to one thread per worker to
+avoid running two levels of parallelism at once. For example, in a
+POSIX shell:
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 MKL_NUM_THREADS=1
+export JERLOV_BACKEND=cpp JERLOV_WORKERS=4
+python my_model.py
+```
+
+- Mie angular products run in threads over blocks of up to 16 radii
+  when the largest sphere needs at least 512 series terms. Smaller
+  problems run serially.
+- Spheroid calculations check the largest particle first, then use
+  spawned processes for the remaining particles. Use an importable
+  script with a main guard, as below. In a notebook or another
+  process pool, leave the worker count at one for spheroids.
+- Monte Carlo runs use threads over the existing batches, including
+  layered and Raman runs. Each batch keeps its seed. Concurrency is
+  limited by the batch count. Changing that count changes the experiment.
+
+```python
+import jerlov
+
+def main():
+    result = jerlov.spheroid_junge(
+        550., slope=4., r_min_um=.05, r_max_um=.4, aspect_ratio=2.,
+        refractive_index=1.05+.001j, medium_refractive_index=1.34)
+    print(result.asymmetry_factor)
+
+if __name__ == "__main__":
+    main()
+```
+
+Results are combined in their original order. More workers increase
+memory use and can slow small jobs. The Python backend stays serial.
+Use `python tools/benchmark_native.py --parallel --out timings` to
+compare 1, 2 and 4 workers on the same inputs.
 
 ## Why the source is part of the API
 
@@ -79,7 +174,7 @@ reconstructed at 650 nm. ...
 
 | key | a, b from | types | range |
 |---|---|---|---|
-| `williamson2022` | measurement | IB-5C | 300-800 nm |
+| `williamson2022` | measurement-based model | IB, II, III, 1C, 3C, 5C | 300-800 nm (measurements within 412-715 nm) |
 | `solonenko2015` | inversion of Kd | I-9C | 300-700 nm |
 | `jerlov1976` | Kd only | I-9C | 300-715 nm; printed 310-700, and outside that it warns |
 | `jerlov1968` | Kd only, first edition | I-9C | 310-700 nm |
@@ -88,7 +183,7 @@ reconstructed at 650 nm. ...
 `solonenko2015` also carries `kd_hydrolight()`, the Kd that HydroLight
 computed from its a and b; DATA.md section 19 says how it differs from `kd()`.
 
-`jerlov.SOURCES` holds the full citation, DOI and caveats for each. The two
+`jerlov.SOURCES` holds the citation, DOI where available, and caveats for each. The two
 Jerlov editions differ by up to 35 percent at single wavelengths; establish
 which one a number came from before comparing it with either.
 
@@ -181,17 +276,34 @@ which to start with. CI runs all of them on every push, so an example that has
 stopped working is a failed build. Every one ends with the assumptions it
 made.
 
+## Scattering at several wavelengths
+
+```python
+import jerlov
+sweep = jerlov.ScatteringSweep(max_entries=32)
+bands = sweep.run([450, 550, 650], model="mie_junge", slope=4.,
+                  r_min_um=.05, r_max_um=8., refractive_index=1.05+.001j,
+                  medium_refractive_index=1.34)
+```
+
+Reuse the instance for exact matches. Both indices can vary by band.
+Use `iter_results` and `max_entries=0` to avoid retaining all outputs.
+With native kernels and JERLOV_WORKERS above one, try
+`parallel_bands=True` for small Junge spheres. Measure locally as thread
+overhead may dominate. The manual Build candidate wheels workflow saves
+artifacts for inspection without publishing them.
+
 ## Provenance and design
 
-`DATA.md` records, for every shipped table, where it came from, what was
+[DATA.md](DATA.md) records, for every shipped table, where it came from, what was
 verified, and what is known to be wrong with it. Sixty entries are
 documented there: eighteen confirmed defects in the source literature, three
 questions the first edition of Jerlov settled, and the rest notes.
 
-`DECISIONS.md` records why the package is shaped the way it is, including the
+[DECISIONS.md](DECISIONS.md) records why the package is shaped the way it is, including the
 alternatives that were rejected and why.
 
-`OPEN_QUESTIONS.md` gathers what comparing the sources found: where they
+[OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) gathers what comparing the sources found: where they
 disagree, by how much, and how much of it the conditions a source leaves
 unrecorded could explain. The package does not settle these questions;
 it puts numbers on them, each recomputed by a test.
@@ -200,10 +312,10 @@ it puts numbers on them, each recomputed by a test.
 
 `CONTRIBUTING.md` sets out what goes in and what it takes: a primary source, a
 script in `tools/` that produces the table, checks inside that script against
-the paper's own equations, an entry in `DATA.md`, and a regression test.
+the paper's own equations, an entry in [DATA.md](DATA.md), and a regression test.
 
 **A coefficient that disagrees with a paper you have is the most useful report
-this package can receive.** `DATA.md` exists because several such
+this package can receive.** [DATA.md](DATA.md) exists because several such
 disagreements turned out to be defects in the literature rather than here.
 Issues: <https://github.com/tishibashi-cpu/jerlov/issues>
 
@@ -225,5 +337,88 @@ Cite the concept DOI, which always resolves to the latest version:
 > https://doi.org/10.5281/zenodo.22321312
 
 Please also cite the sources the coefficients came from; they are listed with
-their DOIs at the top of `DATA.md`. The package is a carrier for other
+their DOIs at the top of [DATA.md](DATA.md). The package is a carrier for other
 people's measurements, and this work does not replace citing them.
+
+### Experimental Apple Metal acceleration for spherical Mie distributions
+
+In a clean source tree and virtual environment on Apple silicon with Xcode
+command line tools, run `JERLOV_BUILD_METAL=1 python -m pip install --no-cache-dir . ./native`.
+Set `JERLOV_BACKEND=cpp JERLOV_MIE_DEVICE=metal` before starting Python.
+Only angular matrix products use MPS float32 (up to 64 radii per dispatch).
+Coefficient computation and integration retain double precision. Results
+carry `inputs["angular_backend"] == "metal-fp32"`. Explicit Metal requests
+raise on unavailable hardware or missing extensions. Use the default
+`JERLOV_MIE_DEVICE=cpu` for reference results, small problems, narrow
+size distributions and precision-sensitive work. Validate angular minima
+and polarization against CPU for your own parameters. This option does
+not accelerate spheroids or provide CUDA support.
+
+### Automatic Mie device selection
+
+Set `JERLOV_MIE_DEVICE=auto` before importing Jerlov to allow mixed precision.
+With native support, each spherical distribution uses Metal when the
+maximum size parameter (2π times medium index times maximum radius divided
+by vacuum wavelength) is at least 320, the quadrature has at least
+200 nodes and their product is at least 120,000, provided the extension
+is available. The product estimates work, not elapsed time. These conservative Apple M3
+thresholds are heuristics, not a guarantee of fastest execution. A Metal
+runtime, memory or arithmetic failure warns and restarts the integral on CPU.
+Check `result.inputs["angular_backend"]` for `cpu-fp64` or `metal-fp32` in auto
+mode. A wavelength sweep may switch precision between bands. Pin `cpu`
+(the default) for uniform precision, derivatives or sensitive polarization.
+Explicit `metal` still requires working hardware and does not retry on CPU.
+
+### Per-machine tuning for spherical Mie scattering
+
+With the optional native Metal build, set `JERLOV_MIE_DEVICE=adaptive`
+before import. The default remains `cpu`. Use `auto` for the fixed
+Phase 11 heuristic without calibration. Adaptive mode uses CPU below
+200 nodes or maximum size parameter 200. At the first eligible call
+it compares synthetic spherical Mie workloads on CPU and Metal,
+checks numerical agreement, then saves the CPU/Metal timing ratios.
+This can take several seconds. For best results run on an idle machine.
+No network or user particle data is involved.
+
+Set `JERLOV_TUNE_MODE` before import to choose the calibration budget.
+The default **within adaptive mode** is now `sprint`.
+
+| Mode | Synthetic node counts | Maximum size parameters | Timed CPU/Metal pairs per case |
+|---|---|---|---|
+| `sprint` (default) | 128, 256 | 200, 500 | 2 |
+| `quick` | 256, 512 | 200, 300, 550, 1100 | 2 or 3 |
+| `full` | 256, 1024 | 200, 300, 450, 700, 1100, 1600 | 3 |
+
+Each case starts with an extra warmup pair. Every pair is checked
+for numerical agreement. The first two timed pairs run in opposite
+orders. Quick skips its third pair only if both CPU/Metal timing ratios
+are at least 1.25 or both are at most 0.95. Each mode caches separately.
+Choose quick or full to keep using Phase 13 or Phase 12 profiles,
+respectively. A new sprint profile is measured on its first eligible call.
+Calibration time varies with hardware and system load.
+
+The smaller and larger synthetic node counts represent the two ranges
+below, even when the probe is smaller than the actual workload.
+A coarser grid can change the chosen device and angular rounding.
+
+For 200–511 nodes and for 512 or more nodes separately, sprint
+linearly interpolates CPU/Metal timing ratios between sizes 200 and
+500. It uses Metal if the estimate and the upper probe both reach 1.10.
+Above 500 it uses the upper probe alone. A slow upper probe keeps
+the entire range on CPU. This reuses existing sprint measurements.
+Quick and full still use the lowest tested size with a ratio of at
+least 1.10 there and at every larger test size. Timing noise can change
+these decisions. Switching devices can change angular rounding. The choice
+appears in `result.inputs["angular_backend"]`. Precision and retry
+behavior match auto. Speedups are workload dependent. Use CPU for
+precision-sensitive work or if GPU initialization is too costly.
+
+The cache defaults to `~/Library/Caches/jerlov`. Set `JERLOV_TUNE_DIR`
+to a fresh directory before starting Python to recalibrate. The key
+includes OS, CPU architecture/count, GPU name, Python, NumPy, worker
+count and common BLAS thread settings. Keep directories local to each
+machine. Concurrent processes can calibrate independently. Writes
+are atomic. A failed save keeps the result in memory. Missing native
+or Metal support uses CPU with the default backend. Explicit
+`JERLOV_BACKEND=cpp` still requires the C++ extension. Metal on macOS
+is the only GPU backend.

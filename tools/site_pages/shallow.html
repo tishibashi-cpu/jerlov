@@ -96,6 +96,7 @@ pre.eq { font-family: var(--mono); font-size: 12.5px; background: var(--surface)
   <nav class="nav"><a href="index.html">jerlov documentation</a> · <a href="dive.html">Daylight on the way down</a> · <a href="disagree.html">Where the sources disagree</a> · <a href="waters.html">The waters side by side</a> · <a href="light.html">Sun, wind and a hidden layer</a></nav>
   <div class="eyebrow">Ocean optics · shallow water</div>
   <h1>When the bottom shows through</h1>
+  <p><a id="settings-link">Link to these settings</a> · Copy the link to share this view.</p>
   <p class="lede">Over shallow water, the light that comes back up is partly the water's and partly the bottom's. How much of each depends on how deep the bottom is, how bright it is, and how clear the water is. This page puts a flat bottom under each of the ten Jerlov types and evaluates Lee et al.&#39;s published model of what a sensor looking straight down would see.</p>
 
   <section class="q" id="explore" style="grid-template-columns:minmax(0,1fr)">
@@ -170,6 +171,7 @@ Rrs  = 0.5 rrs / (1 &minus; 1.5 rrs)</pre>
 
 <script>
 /*CORE*/
+/*SHARE*/
 const DATA = /*DATA*/;
 const NS = "http://www.w3.org/2000/svg";
 const v = (n) => `var(${n})`;
@@ -205,6 +207,8 @@ const S = Shallow.make(DATA);
 const W1 = [450, 550, 650];
 const WCOL = { 450: "--lo", 550: "--s4", 650: "--hi" };
 const state = { type: "IB", sun: 30, ratio: 0.0183, depth: 5, albedo: 0.3 };
+restore(state, { type: DATA.types, sun: DATA.suns, ratio: DATA.ratios,
+  depth: (z) => z >= 0.5 && z <= 32, albedo: (a) => a >= 0 && a <= 1 });
 const colourCore = {};
 function colour(sun) {
   const k = String(sun);
@@ -235,6 +239,7 @@ function depthOfShare(i, f) {
 const fm = (x) => (x < 10 ? x.toFixed(1) : x.toFixed(0));
 
 function draw() {
+  linkSettings(state);
   seg($("type-seg"), DATA.types.map((t) => [t, t]), state.type, (k) => { state.type = k; draw(); });
   seg($("sun-seg"), DATA.suns.map((s) => [s, s + "°"]), state.sun, (k) => { state.sun = +k; draw(); });
   seg($("ratio-seg"), DATA.ratios.map((r) => [r, r === 0.0183 ? "0.0183 (Petzold average)" : String(r)]), state.ratio, (k) => { state.ratio = +k; draw(); });
