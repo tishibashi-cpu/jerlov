@@ -261,6 +261,13 @@ console.log(JSON.stringify(out));
 # -- the typical water below each type (DECISIONS.md section 206) --------------
 
 #: Within layers and at their edges, to the profiles' ends.
+def test_a_shared_link_wins_over_the_first_pages_saved_settings():
+    # Read in the other order, the settings a visitor left behind would
+    # replace those of the link they were sent.
+    text = _page("dive.html")
+    assert text.index("localStorage.getItem(") < text.index("restore(state, ")
+
+
 TYPICAL_CHECKS = [("I", 0.0), ("I", 35.0), ("I", 100.0), ("IA", 30.0),
                   ("III", 45.5), ("1C", 20.0), ("1C", 45.0), ("1C", 95.0),
                   ("3C", 70.0), ("5C", 20.0), ("7C", 12.5), ("9C", 10.0)]

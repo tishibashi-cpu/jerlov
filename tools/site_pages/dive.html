@@ -231,9 +231,10 @@ const MAT = { white_pvc: "White PVC", black_abs: "Black ABS", grey_concrete: "Gr
 const C = Core.make(DATA);
 const ZMAX = 100;
 const state = { type: "II", z: 20, mode: "hue", typical: false };
+try { const s = JSON.parse(localStorage.getItem("jerlov-dive") || "null"); if (s && TYPES.includes(s.type)) Object.assign(state, s); } catch (e) {}
+// after the saved settings, so that a shared link wins over them
 restore(state, { type: TYPES, z: (z) => z >= 0 && z <= ZMAX && Number.isInteger(2*z),
   mode: ["hue", "abs"], typical: [false, true] });
-try { const s = JSON.parse(localStorage.getItem("jerlov-dive") || "null"); if (s && TYPES.includes(s.type)) Object.assign(state, s); } catch (e) {}
 const save = () => { try { localStorage.setItem("jerlov-dive", JSON.stringify(state)); } catch (e) {} };
 document.getElementById("ver").textContent = DATA.jerlov_version;
 
