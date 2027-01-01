@@ -4,6 +4,17 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.47.2 — 2027-01-01
+
+Who said it before: the heading of `slanted_sensor.py` at which the particles' phase function hardly matters
+(DECISIONS.md sections 244 and 245). The package's functions are unchanged. No shipped value changed.
+
+**Example.** `slanted_sensor.py` names its forerunners. He et al.'s (2017) and Twardowski & Tonizzo's (2018) models
+take views of one scattering angle in the water to stand for one another, after Zaneveld (1995). The example
+now tries the heading in turbid water, where the phase functions still differ by no more than 1.2
+percent; and gives beside it the heading Harmel (2023) advises for the sky's reflection, and where
+the two meet: with the sun at 47 degrees from the vertical.
+
 ## 1.47.1 — 2027-01-01
 
 An example for a sensor that does not look straight down (DECISIONS.md sections 242 and 243). The

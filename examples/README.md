@@ -419,9 +419,10 @@ degrees the water is 3.9 percent brighter at 90 degrees from the sun and 6.8 at
 Petzold's three measured ones the view at 90 gives from -12.1 to +1.6
 percent. At the heading where the sun's light turns by the same angle to the
 sensor as to go straight up, cos(heading) = -tan(v / 2) / tan(s), 129 degrees
-here, the four functions agree within 0.5 percent, under the sun alone. Lee et
-al.'s (2011) coefficients for six slanted views agree within 1.3 percent
-(DECISIONS.md sections 242 and 243).
+here, the four functions agree within 0.5 percent, under the sun alone; that
+equal angles can stand for one another is in the models of He et al. (2017) and
+Twardowski & Tonizzo (2018). Lee et al.'s (2011) coefficients for six slanted
+views agree within 1.3 percent (DECISIONS.md sections 242 to 245).
 
 **`rendering_export.py`** — Jerlov III and 1C as a renderer in RGB takes
 them: one extinction, absorption and scattering coefficient per channel

@@ -17061,3 +17061,44 @@ and there is none with the sun less than 19 from the vertical. There the four fu
 Whether anyone has said this before was not looked for, and nothing here says it is new.
 
 **Not in it:** the sky and the sun reflected at the surface, waves where the light leaves, polarisation, Raman scattering, the boat's shadow.
+
+## 244. Who said before that equal scattering angles make the phase function drop out (1.47.2)
+
+Section 243 found a heading at which the phase function hardly matters and left open whether it was known. Looked for on 2027-01-01, by search and by the texts that could be read.
+
+**The principle is known.** From the texts that could be opened, searched for the angles and the azimuth and read where they speak of them:
+
+- Twardowski & Tonizzo (2018), Appl. Sci. 8(12), 2684, doi:10.3390/app8122684, whose model follows Zaneveld (1995), J. Geophys. Res. 100(C7), 13135, doi:10.1029/95JC00453. They assume that a shape factor for a view off the nadir can be taken from the view
+  straight down with the sun moved to where the scattering angle in the water is the same, and report that HydroLight bears this out to 2 percent in the solar plane and 5 within the upward hemisphere. That is the same equality of angles, used the other way
+  round: they move the sun in the model, the example moves the sensor. They do not write a heading for a sensor, nor say that the choice of phase function drops out of the correction at it.
+- Morel, Antoine & Gentili (2002), Appl. Opt. 41, 6289: (p. 6295) where little light is scattered more than once, the upward radiance field is directly related to the shape of the volume scattering function. That is the reason behind both.
+- Harmel (2023), Front. Remote Sens. 4, 1307976, doi:10.3389/frsen.2023.1307976, advises to turn the sensor with the sun, for another reason: the doubt in the sky's reflection is least where the scattering angle **above** the water is about 135 degrees, and at a tilt of 40 he
+  gives headings of 90 degrees for the sun at 20 and 150 for the sun at 80.
+
+**Not read**, for want of access, beyond their abstracts: He et al. (2017), doi:10.1002/2017JC013313, a model of the same family made with 114 measured functions; Talone, Zibordi & Lee (2018), doi:10.1364/OE.26.00A541; D'Alimonte et al. (2025), doi:10.1016/j.rse.2025.114606, which compares the methods; and
+"Analytical modeling and correction of the ocean colour bidirectional reflectance across water types" (2025), doi:10.1016/j.rse.2025.114920. Any of them may say it outright. So the heading is given as what follows from a known principle, and not as new; that it was not found stated is all that can be said.
+
+**What came of it.** Harmel's heading grows as the sun sinks, 98 degrees for the sun at 30 and 145 at 75 for an angle of 135, and the example's shrinks, 129 and 104. They meet with the sun at 47 degrees, at a heading of 113. So one heading serves both only with the sun at about that height; elsewhere the
+two aims pull apart, and the example says so. It names its forerunners now.
+
+## 245. The four papers that section 244 had not read
+
+All four were read on 2027-01-01, one from a repository and three from copies the user supplied: the passages on angles, azimuth, geometry and the phase function, and the theory of He et al. in full. **None gives a heading for a sensor at which the phase function
+drops out.** What they add:
+
+- **He, Zhang, Xiong & Gray (2017)** state the principle more generally than Twardowski & Tonizzo. Of Zaneveld's shape factor for the light scattered back they write (after their eq. 9) that it does not depend on the exact geometry but on the mean scattering angle; and they
+  fit it, for particles and for water, as a function of the single scattering angle alone (eqs. 14 and 15), on HydroLight runs with 114 measured functions. So in their model too, two views of one scattering angle share that factor. They also say that the mean angle is not the single one, since light is scattered more
+  than once. They are named in the example beside Twardowski & Tonizzo.
+- **Talone, Zibordi & Lee (2018)** measured what the correction from 40 degrees of tilt and 90 of azimuth to the nadir is worth, and find uncertainties of the IOP-based one, in optically complex waters, of 20 to 35 percent of it. They keep to the one azimuth.
+- **D'Alimonte et al. (2025)** compare the methods, the two above among them, in measurements at azimuths of 90 and 135 among others. They advise on methods and not on azimuths.
+- **Pitarch et al. (2025)** note that in turbid water the scattering angle that counts shifts from the single one to smaller ones, where the function varies more, after Loisel & Morel (2001).
+
+**The last was a doubt to settle**, since the heading of section 243 is that of light scattered once. The example now tries it with the particles' b of type III times 1, 10 and 100, at 500 nm. The most that the four phase functions differ by, percent, the sun at 30 and at 60:
+
+| b / a | this heading | 90 | 135 |
+|---|---|---|---|
+| 3.6 | 0.4 | 15.9 | 14.9 |
+| 35.3 | 1.2 | 3.4 | 3.8 |
+| 352.3 | 0.7 | 1.0 | 0.9 |
+
+It worsens somewhat and stays the best of the three; and in the most turbid water no heading matters much. So the heading stands, as what follows from a known principle; section 244's wording stays.
