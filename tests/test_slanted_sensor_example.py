@@ -1,4 +1,4 @@
-"""examples/slanted_sensor.py (DECISIONS.md sections 242 and 243): what it
+"""examples/slanted_sensor.py (DECISIONS.md sections 242 to 244): what it
 says, checked against its own results, and the figures quoted elsewhere."""
 
 from __future__ import annotations
@@ -106,6 +106,29 @@ def test_the_heading_of_equal_angles(run):
     assert m["equal_heading"](r["lowest"] + 0.1, 40.0) > 170
     assert m["equal_heading"](0.0, 40.0) is None
     assert r["sky"][0] < 0.02 < 0.1 < r["sky"][1]
+
+
+def test_the_heading_for_the_sky(run):
+    m, r, text = run
+    # Harmel's (2023) own two examples, which he rounds: 90 and 150 degrees
+    assert m["sky_heading"](20.0, 40.0) == pytest.approx(90, abs=6)
+    assert m["sky_heading"](80.0, 40.0) == pytest.approx(150, abs=6)
+    assert m["sky_heading"](5.0, 40.0) is None
+    suns = sorted(r["heading"])
+    sky = [m["sky_heading"](s, 40.0) for s in suns]
+    own = [r["heading"][s][0] for s in suns]
+    assert np.all(np.diff(sky) > 0) and np.all(np.diff(own) < 0)
+    both = m["equal_heading"](r["meet"], 40.0)
+    assert both == pytest.approx(m["sky_heading"](r["meet"], 40.0), abs=1e-4)
+    section = " ".join((ROOT / "DECISIONS.md").read_text(
+        encoding="utf-8").split("## 244. ")[1].split("\n## ")[0].split())
+    for words in (
+            f"They meet with the sun at {r['meet']:.0f} degrees, at a heading "
+            f"of {both:.0f}.",
+            f"{sky[0]:.0f} degrees for the sun at 30 and {sky[-1]:.0f} at 75",
+            f"shrinks, {own[0]:.0f} and {own[-1]:.0f}."):
+        assert words in section, words
+    assert f"with the sun at {r['meet']:.0f}, at a heading" in text
 
 
 def test_lee_et_al(run):

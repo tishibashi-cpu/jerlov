@@ -17061,3 +17061,22 @@ and there is none with the sun less than 19 from the vertical. There the four fu
 Whether anyone has said this before was not looked for, and nothing here says it is new.
 
 **Not in it:** the sky and the sun reflected at the surface, waves where the light leaves, polarisation, Raman scattering, the boat's shadow.
+
+## 244. Who said before that equal scattering angles make the phase function drop out (1.47.2)
+
+Section 243 found a heading at which the phase function hardly matters and left open whether it was known. Looked for on 2027-01-01, by search and by the texts that could be read.
+
+**The principle is known.** From the texts that could be opened, searched for the angles and the azimuth and read where they speak of them:
+
+- Twardowski & Tonizzo (2018), Appl. Sci. 8(12), 2684, doi:10.3390/app8122684, whose model follows Zaneveld (1995), J. Geophys. Res. 100(C7), 13135, doi:10.1029/95JC00453. They assume that a shape factor for a view off the nadir can be taken from the view
+  straight down with the sun moved to where the scattering angle in the water is the same, and report that HydroLight bears this out to 2 percent in the solar plane and 5 within the upward hemisphere. That is the same equality of angles, used the other way
+  round: they move the sun in the model, the example moves the sensor. They do not write a heading for a sensor, nor say that the choice of phase function drops out of the correction at it.
+- Morel, Antoine & Gentili (2002), Appl. Opt. 41, 6289: (p. 6295) where little light is scattered more than once, the upward radiance field is directly related to the shape of the volume scattering function. That is the reason behind both.
+- Harmel (2023), Front. Remote Sens. 4, 1307976, doi:10.3389/frsen.2023.1307976, advises to turn the sensor with the sun, for another reason: the doubt in the sky's reflection is least where the scattering angle **above** the water is about 135 degrees, and at a tilt of 40 he
+  gives headings of 90 degrees for the sun at 20 and 150 for the sun at 80.
+
+**Not read**, for want of access, beyond their abstracts: He et al. (2017), doi:10.1002/2017JC013313, a model of the same family made with 114 measured functions; Talone, Zibordi & Lee (2018), doi:10.1364/OE.26.00A541; D'Alimonte et al. (2025), doi:10.1016/j.rse.2025.114606, which compares the methods; and
+"Analytical modeling and correction of the ocean colour bidirectional reflectance across water types" (2025), doi:10.1016/j.rse.2025.114920. Any of them may say it outright. So the heading is given as what follows from a known principle, and not as new; that it was not found stated is all that can be said.
+
+**What came of it.** Harmel's heading grows as the sun sinks, 98 degrees for the sun at 30 and 145 at 75 for an angle of 135, and the example's shrinks, 129 and 104. They meet with the sun at 47 degrees, at a heading of 113. So one heading serves both only with the sun at about that height; elsewhere the
+two aims pull apart, and the example says so. It names its forerunners now.
