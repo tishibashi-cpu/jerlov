@@ -16,7 +16,7 @@ if mode != "python":
         if mode == "cpp":
             raise ImportError(
                 "JERLOV_BACKEND=cpp requires jerlov-native. Run "
-                "'python -m pip install ./native' from the source tree."
+                "python -m pip install 'jerlov[native]'"
             ) from error
 
 active = "cpp" if native is not None else "python"

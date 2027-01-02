@@ -498,7 +498,8 @@ def test_the_python_classifiers_are_the_versions_CI_runs():
 
 #: Import name of each distribution an extra installs.
 _IMPORTED_AS = {"pytest": "pytest", "openpyxl": "openpyxl",
-                "colour-science": "colour"}
+                "colour-science": "colour",
+                "jerlov-native": "_jerlov_native_v1"}
 
 
 @source_tree
@@ -518,7 +519,10 @@ def test_every_optional_extra_is_used_by_something():
                 "_IMPORTED_AS"
             )
             name = _IMPORTED_AS[dist]
-            assert re.search(rf"^\s*(import|from) {name}\b", code, re.M), (
+            # the extension may be absent, so it is imported by name
+            assert re.search(rf"^\s*(import|from) {name}\b"
+                             rf"|import_module\(\"{name}\"\)", code,
+                             re.M), (
                 f"extra {extra!r} installs {dist}, which nothing imports"
             )
 
