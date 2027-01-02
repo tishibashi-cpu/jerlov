@@ -4,6 +4,21 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.49.0 — 2027-01-02
+
+What the particles' phase function does to a light field, by scattering angle (DECISIONS.md sections 249 and 250). No shipped value and no
+earlier result changed.
+
+**New.** `DiscreteOrdinatesLightField.phase_sensitivity(quantity, edges_deg)` gives, for each layer and each range of the scattering angle, the change
+of rrs, Kd or any other quantity for a change of the particles' scattering into that range, with b following (`by_vsf`) and with b held (`by_shape`), and the
+share of b that goes there. In type III water at 500 nm the 0.2 percent of the particles' scattering between 150 and 170 degrees carries 43 percent of rrs.
+
+**New.** The particles' backscattered share is an input of `uncertainty`, `("particle_backscatter_ratio", k)`, and what `sensitivity` returns has
+`by_particle_backscatter_ratio`. It scales the function beyond 90 degrees as one, which is a rough guide for rrs and a poor one for Kd; the documents give the
+numbers.
+
+**Docs.** Chapter 5 of the tutorial goes on to the shape of the phase function.
+
 ## 1.48.1 — 2027-01-02
 
 The optional C++ extension can be had without a compiler (DECISIONS.md sections 247 and 248). The package's functions are

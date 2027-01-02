@@ -1,5 +1,5 @@
 """A light field under water without noise, and what it answers to, by
-discrete ordinates with an adjoint. DECISIONS.md sections 222 to 241.
+discrete ordinates with an adjoint. DECISIONS.md sections 222 to 250.
 
 The second of the package's two ways to compute a light field; the first is
 the Monte Carlo of :mod:`jerlov.monte_carlo`, whose names and
@@ -39,6 +39,8 @@ _UNSCATTERED = ("the sun's own beam: light that has not been scattered since "
 _AT_DEPTH = ("ed", "eu", "e0", "lu", "mean_cosine", "eu_over_ed",
              "e0_over_ed")
 _TOWARDS = ("radiance", "radiance_over_ed")
+#: The inputs of an uncertainty that each layer has.
+_BY_LAYER = ("a", "particle_b", "pure_water_b", "particle_backscatter_ratio")
 
 
 def _quantity(quantity, depths):
@@ -112,6 +114,17 @@ class LightFieldSensitivity:
     times metres. ``by_bottom_albedo`` is None with no bottom.
     ``by_sky_share`` is None for an overcast, which has no sun to give a share
     to.
+
+    ``by_particle_backscatter_ratio`` (since 1.49.0) is by the part of the
+    particles' scattering that goes beyond 90 degrees, a and b held: the phase
+    function beyond 90 degrees is scaled by one number and the rest by
+    another, so each half keeps its shape. Waters whose ratio differs differ
+    in shape too, and this does not see it: between Fournier-Forand functions
+    it told 0.68 to 0.98 of the change of ln rrs, but 0.28 to 0.54 of that of
+    ln Kd, and between Petzold's stations it can have the wrong sign
+    (DECISIONS.md section 250).
+    :meth:`DiscreteOrdinatesLightField.phase_sensitivity` does see it. It is
+    nan where the function has nothing on one side of 90 degrees.
     """
 
     quantity: str | tuple
@@ -121,6 +134,45 @@ class LightFieldSensitivity:
     by_pure_water_b: np.ndarray
     by_bottom_albedo: float | None
     by_sky_share: float | None
+    by_particle_backscatter_ratio: np.ndarray
+
+    def as_dict(self) -> dict[str, Any]:
+        """The fields as plain lists and numbers."""
+        out: dict[str, Any] = {}
+        for f in dataclasses.fields(self):
+            value = getattr(self, f.name)
+            out[f.name] = (value.tolist() if isinstance(value, np.ndarray)
+                           else value)
+        return out
+
+
+@_data.compared_by_value
+@dataclass(frozen=True, eq=False)
+class PhaseFunctionSensitivity:
+    """What :meth:`DiscreteOrdinatesLightField.phase_sensitivity` returns.
+
+    The arrays have a row for each layer from the top and a column for each
+    range of the scattering angle between consecutive ``edges_deg``.
+
+    ``by_vsf`` is the change of the quantity for a change of the logarithm of
+    the particles' volume scattering function in that range, so a hundredth of
+    it is what 1 percent more there does; a is held and b follows. With
+    ``by_shape`` b is held as well, the whole function scaled back to it: what
+    an error of the shape alone does. ``share`` is the part of the particles' b
+    that is scattered into the range.
+
+    ``by_vsf_error`` is the change of ``by_vsf`` from a solution with half the
+    directions and, with waves, half the slopes, as every ``*_error`` of
+    :class:`DiscreteOrdinatesLightField`.
+    """
+
+    quantity: str | tuple
+    value: float
+    edges_deg: np.ndarray
+    by_vsf: np.ndarray
+    by_vsf_error: np.ndarray
+    by_shape: np.ndarray
+    share: np.ndarray
 
     def as_dict(self) -> dict[str, Any]:
         """The fields as plain lists and numbers."""
@@ -304,14 +356,11 @@ class DiscreteOrdinatesLightField:
             left_out=self.left_out if beam is None
             else (*self.left_out, _UNSCATTERED))
 
-    def _slopes(self, quantities):
-        """The solution again, and for each quantity its value and
-        derivatives (layers by a, particles' b and pure water's b)."""
+    def _gradients(self, quantities, directions, facets, water, particles):
+        """The solution again, and for each quantity its value and the
+        engine's derivatives."""
         wanted = [_quantity(q, self.depths_m) for q in quantities]
-        given = (self.layers, self.depths_m, self.inputs,
-                 self.inputs["directions"], _SLOPES)
-        water, particles = _shapes(self.layers, self.inputs,
-                                   self.inputs["directions"])
+        given = (self.layers, self.depths_m, self.inputs, directions, facets)
         solution = _solve(*given, water, particles)
         found, z = solution.results(), solution.depths
         out = []
@@ -334,17 +383,104 @@ class DiscreteOrdinatesLightField:
                     value = value / over
                     slopes = {"ed": -here * value / over}
                 g = seen.gradient(slopes, here[:, None] / over)
-            count = range(len(self.layers))
-            out.append((float(value), dict(
+            out.append((float(value), g))
+        return out
+
+    def _slopes(self, quantities):
+        """For each quantity its value and derivatives (by layer by a, the
+        particles' b and backscatter ratio, and pure water's b)."""
+        directions = self.inputs["directions"]
+        water, particles = _shapes(self.layers, self.inputs, directions)
+        count = range(len(self.layers))
+        halves = {id(p): (_engine.between(p, 0.0, math.pi / 2),
+                          _engine.between(p, math.pi / 2, math.pi))
+                  for p in particles}
+        ratio, scattered = self._backscatter_ratio(), self._particle_b()
+        out = []
+        for value, g in self._gradients(quantities, directions, _SLOPES,
+                                        water, particles):
+            by_ratio = np.full(len(self.layers), math.nan)
+            for k in count:
+                if 0 < ratio[k] < 1:
+                    ahead, back = (_engine.by_shape(g, k, x)
+                                   for x in halves[id(particles[k])])
+                    by_ratio[k] = scattered[k] * (
+                        back / ratio[k] - ahead / (1 - ratio[k]))
+            out.append((value, dict(
                 a=g["a"],
                 particle_b=np.array([_engine.by_shape(g, k, particles[k])
                                      for k in count]),
                 pure_water_b=np.array([_engine.by_shape(g, k, water)
                                        for k in count]),
+                particle_backscatter_ratio=by_ratio,
                 bottom_albedo=g.get("albedo"),
                 sky_share=(None if self.inputs["sun_zenith_deg"] is None
                            else g["sky_share"]))))
         return out
+
+    def _particle_b(self):
+        return np.array([x.b - x.pure_water_b for x in self.layers])
+
+    def _shares(self, edges_deg):
+        """The part of the particles' b in each range, by layer: what the
+        table holds, and below ``cut_deg`` what goes straight on."""
+        kind, kinds = _kinds_of(self.layers, self.inputs["cut_deg"])
+        rows = []
+        for p, _ in kinds:
+            below = p["straight"] + (1 - p["straight"]) * p["cdf"]
+            at = np.interp(np.radians(edges_deg), p["angles"], below,
+                           left=0.0)
+            rows.append(np.diff(at))
+        return np.array([rows[k] for k in kind])
+
+    def _backscatter_ratio(self):
+        return self._shares(np.array([90.0, 180.0]))[:, 0]
+
+    def phase_sensitivity(self, quantity: str | tuple, edges_deg, /
+                          ) -> PhaseFunctionSensitivity:
+        """Which scattering angles of the particles' phase function a quantity
+        answers to (DECISIONS.md sections 249 and 250, since 1.49.0).
+
+        ``quantity`` is one, as in :meth:`sensitivity`. ``edges_deg`` are the
+        edges of the ranges of the scattering angle, degrees, two or more,
+        increasing from 0 to 180; there is no default. An edge is 0 or not
+        below ``cut_deg``: what is scattered by less than that goes straight
+        on, and nothing is told apart there.
+
+        With the sun and a flat surface the light scattered once from the beam
+        into a view has turned by one angle, 180 degrees less the beam's in the
+        water for rrs, and its share of the answer falls whole in the range
+        that holds that angle. An edge close to it parts two ranges that the
+        smallest change of the sun would fill the other way.
+
+        For what an uncertain function does, multiply ``by_vsf``, or
+        ``by_shape`` where b is known apart from it, by the deviations of the
+        function's logarithm in the ranges, with their correlations.
+        """
+        _quantity(quantity, self.depths_m)
+        edges = _edges(edges_deg, self.inputs["cut_deg"])
+        directions = self.inputs["directions"]
+        water, particles = _shapes(self.layers, self.inputs, directions)
+        parts = {id(p): [_engine.between(p, low, high) for low, high in
+                         zip(np.radians(edges[:-1]), np.radians(edges[1:]))]
+                 for p in particles}
+        b = self._particle_b()[:, None]
+        made = []
+        for n, facets in ((directions, _SLOPES),
+                          (directions // 2, _SLOPES // 2)):
+            ((value, g),) = self._gradients([quantity], n, facets, water,
+                                            particles)
+            made.append((value, b * np.array(
+                [[_engine.by_shape(g, k, x) for x in parts[id(p)]]
+                 for k, p in enumerate(particles)]), b * np.array(
+                [[_engine.by_shape(g, k, p)]
+                 for k, p in enumerate(particles)])))
+        value, by, whole = made[0]
+        share = self._shares(edges)
+        return PhaseFunctionSensitivity(
+            quantity, value, _frozen_f(edges), _frozen_f(by),
+            _frozen_f(np.abs(by - made[1][1])),
+            _frozen_f(by - share * whole), _frozen_f(share))
 
     def sensitivity(self, quantity: str | tuple, /
                     ) -> LightFieldSensitivity:
@@ -362,7 +498,7 @@ class DiscreteOrdinatesLightField:
         return LightFieldSensitivity(
             quantity, value, _frozen_f(by["a"]), _frozen_f(by["particle_b"]),
             _frozen_f(by["pure_water_b"]), by["bottom_albedo"],
-            by["sky_share"])
+            by["sky_share"], _frozen_f(by["particle_backscatter_ratio"]))
 
     def uncertainty(self, quantities, /, *, deviations=None, correlation=None,
                     logarithms: bool = None,  # type: ignore[assignment]
@@ -376,9 +512,11 @@ class DiscreteOrdinatesLightField:
             One, as in :meth:`sensitivity`, or a list of them.
         deviations:
             A dict of the inputs' standard deviations: the keys ``("a", k)``,
-            ``("particle_b", k)`` and ``("pure_water_b", k)`` for layer k from
-            0, ``"bottom_albedo"`` and ``"sky_share"``. An input left out is
-            taken as known.
+            ``("particle_b", k)``, ``("pure_water_b", k)`` and, since 1.49.0,
+            ``("particle_backscatter_ratio", k)`` for layer k from 0,
+            ``"bottom_albedo"`` and ``"sky_share"``. An input left out is
+            taken as known. The ratio is changed with each half of the phase
+            function keeping its shape (see :class:`LightFieldSensitivity`).
         correlation:
             The matrix of the inputs' correlations, in the order of
             ``deviations``. There is no default: a and b measured in the same
@@ -436,6 +574,8 @@ class DiscreteOrdinatesLightField:
         layer = self.layers[k]
         if name == "particle_b":
             return layer.b - layer.pure_water_b
+        if name == "particle_backscatter_ratio":
+            return self._backscatter_ratio()[k]
         return getattr(layer, name)
 
     def _deviations(self, deviations):
@@ -447,7 +587,7 @@ class DiscreteOrdinatesLightField:
                             "standard deviations, at least one")
         for key in deviations:
             known = (isinstance(key, tuple) and len(key) == 2
-                     and key[0] in ("a", "particle_b", "pure_water_b")
+                     and key[0] in _BY_LAYER
                      and isinstance(key[1], (int, np.integer))
                      and not isinstance(key[1], bool)
                      and 0 <= key[1] < len(self.layers))
@@ -458,9 +598,10 @@ class DiscreteOrdinatesLightField:
             if not known:
                 raise ValueError(
                     f"{key!r} is not an input of this light field: they are "
-                    "('a', k), ('particle_b', k) and ('pure_water_b', k) for "
-                    f"k below {len(self.layers)}, 'bottom_albedo' with a "
-                    "bottom and 'sky_share' with a sun")
+                    "('a', k), ('particle_b', k), ('pure_water_b', k) and "
+                    "('particle_backscatter_ratio', k) for k below "
+                    f"{len(self.layers)}, 'bottom_albedo' with a bottom and "
+                    "'sky_share' with a sun")
         sigma = np.array([_number(f"the deviation of {k!r}", v, low=0.0)
                           for k, v in deviations.items()])
         return tuple(deviations), sigma
@@ -484,6 +625,22 @@ def _correlations(correlation, size):
                          "symmetric, 1 on the diagonal and with no negative "
                          "eigenvalue")
     return r
+
+
+def _edges(edges_deg, cut_deg):
+    """The edges of the ranges of the scattering angle, checked."""
+    if edges_deg is None:
+        raise MissingQuantityError("edges_deg is required: the ranges of the "
+                                   "scattering angle; there is no default")
+    edges = _angles("edges_deg", edges_deg, 180.0)
+    if edges.ndim != 1 or edges.size < 2 or np.any(np.diff(edges) <= 0):
+        raise ValueError("edges_deg must be two or more angles that increase")
+    if np.any((edges > 0) & (edges < cut_deg)):
+        raise ValueError(
+            f"an edge must be 0 or not below cut_deg, {cut_deg:g} degrees: "
+            "what is scattered by less goes straight on, and nothing is told "
+            "apart there")
+    return edges
 
 
 def _shapes(layers, inputs, directions):

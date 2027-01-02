@@ -156,7 +156,8 @@ from .monte_carlo import (MonteCarloLightField, MonteCarloRamanLightField,
 from .ordinates import (
     DiscreteOrdinatesLightField, DiscreteOrdinatesRadiance,
     LightFieldSensitivity,
-    LightFieldUncertainty, discrete_ordinates_light_field)
+    LightFieldUncertainty, PhaseFunctionSensitivity,
+    discrete_ordinates_light_field)
 from .polarisation import (
     MeasuredScatteringMatrix, ScatteringMatrix,
     kokhanovsky2003_scattering_matrix, voss1984_scattering_matrix)
@@ -223,6 +224,7 @@ __all__ = [
     "KdClassification",
     "par_profile",
     "ParProfile",
+    "PhaseFunctionSensitivity",
     "PAR_RANGE_NM",
     "jerlov1977_quanta",
     "tyler1958_radiance",
@@ -373,4 +375,4 @@ __all__ = [
 # number is meant (DECISIONS.md section 126).
 _data.check_public(globals(), __all__)
 
-__version__ = "1.48.1"
+__version__ = "1.49.0"
