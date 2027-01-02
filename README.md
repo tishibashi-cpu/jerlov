@@ -54,16 +54,17 @@ attenuation coefficient `Kd`, which also depends on the light field.
 
 ## Optional C++ acceleration
 
-The regular install works without a compiler. From a checkout of this
-revision, install both packages into the same environment with:
+The regular install is pure Python. To add the extension, a package of its
+own called `jerlov-native`:
 
 ```sh
-python -m pip install . ./native
+python -m pip install "jerlov[native]"
 ```
 
-Building the optional extension requires a C++17 compiler and the Python
-development headers. Build isolation supplies pybind11. The extension is
-built locally. It is not bundled in the pure Python wheel.
+There are wheels for Python 3.11 to 3.14 on Linux (x86-64 and ARM, glibc),
+Windows (x86-64) and macOS (Apple silicon and Intel). Elsewhere pip builds it, which takes a
+C++17 compiler and the Python development headers. From a checkout, install
+both with `python -m pip install . ./native`.
 
 Set `JERLOV_BACKEND` **before importing** the package. The default, `auto`,
 uses the compatible extension when installed and Python otherwise.

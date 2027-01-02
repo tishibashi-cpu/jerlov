@@ -57,9 +57,9 @@ It needs Python 3.11 or later and NumPy 1.24 or later.
 Optional acceleration
 ~~~~~~~~~~~~~~~~~~~~~
 
-From the matching source checkout, run
-``python -m pip install . ./native`` with a C++17 compiler and Python
-development headers. The extension computes Mie coefficients (up to
+``pip install "jerlov[native]"`` adds a C++ extension, ``jerlov-native``.
+There are wheels for Linux, Windows and macOS; elsewhere pip builds it, with
+a C++17 compiler and the Python development headers. The extension computes Mie coefficients (up to
 16 radii per angular product), the two-way recurrence for spheroid
 orientation averaging, and large Monte Carlo phase-table lookups.
 

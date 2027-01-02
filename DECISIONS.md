@@ -17148,3 +17148,13 @@ Section 246 left the extension to be built from the source. It is to be on PyPI 
 - **The order**: 1.48.0 of jerlov, then jerlov-native 0.1.0, then a jerlov whose extra `native` asks for `jerlov-native>=0.1,<0.2`. The extra comes last, so that no release asks for a package that is not there.
 
 It is done when the wheels pass their tests on all five machines and, on a machine without a compiler, `pip install "jerlov[native]"` gives `cpp` as the active backend.
+
+## 248. jerlov-native on PyPI: what was done (1.48.1)
+
+jerlov-native 0.1.0 was published on 2027-01-02, as section 247 planned: 20 wheels, for CPython 3.11 to 3.14 on the five machines, and the sdist. On each wheel the 61 tests that compare it with the Python equations passed before the upload. The first run stopped
+before building anything on Linux x86-64, where the download of the build image timed out, and published nothing; that job was run again.
+
+jerlov 1.48.1 has the extra `native`. With no compiler to be had, on Linux x86-64 with Python 3.13, a wheel of 1.48.1 installed with the extra takes jerlov-native from PyPI and gives `cpp` as the active backend; without the extra it is `python`. Those are the two conditions section 247 set. The wheels for the other
+machines were tested where they were built, and not again from PyPI.
+
+Nothing in jerlov comes to need the extension. A release that changes what the two modules say to each other has to raise the version of the extension and the range in the extra together.

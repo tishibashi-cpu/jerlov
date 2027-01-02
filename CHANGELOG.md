@@ -4,6 +4,15 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.48.1 — 2027-01-02
+
+The optional C++ extension can be had without a compiler (DECISIONS.md sections 247 and 248). The package's functions are
+unchanged. No shipped value changed.
+
+**New.** `pip install "jerlov[native]"` installs `jerlov-native` with jerlov. It is on PyPI as a package of its own, with wheels for Python 3.11
+to 3.14 on Linux (x86-64 and ARM), Windows (x86-64) and macOS (Apple silicon and Intel), each tested against the Python equations
+before it was published. `pip install jerlov` stays pure Python. The experimental Apple GPU path is not in the wheels.
+
 ## 1.48.0 — 2027-01-02
 
 Faster scattering and Monte Carlo for those who build an optional C++ extension, scattering at several wavelengths in
