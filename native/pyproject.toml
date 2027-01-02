@@ -1,0 +1,10 @@
+[build-system]
+requires = ["setuptools>=77", "pybind11>=3,<4"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jerlov-native"
+version = "0.1.0"
+requires-python = ">=3.11"
+description = "Optional native kernels for Jerlov (interface 1)"
+license = "Apache-2.0"

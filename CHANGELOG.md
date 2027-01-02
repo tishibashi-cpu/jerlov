@@ -4,6 +4,38 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
+## 1.48.0 — 2027-01-02
+
+Faster scattering and Monte Carlo for those who build an optional C++ extension, scattering at several wavelengths in
+one call, and corrections from a review (DECISIONS.md section 246). `pip install jerlov` is pure Python as before, on
+one core and without a GPU. No shipped value changed; `integrate_response` gives other numbers where a spectrum and a
+response overlap only in part, below.
+
+**Fixed.** `integrate_response` integrates over the wavelengths the spectrum and the response have in common, interpolating both at the
+ends of that interval. It used to add a triangle beyond each end: a spectrum of 1 at 400 to 403 nm under a response of
+1 at 401 and 402 nm gave 2 where the interval is 1 nm wide. The warning of partial coverage counts parts of a step,
+and said 0 percent where 50 was right. A response or its wavelengths of the wrong shape raises a `ValueError` that says so.
+
+**Changed.** The arrays of results that are compared by value are read-only, so that a result used as a dictionary key cannot change
+under it; `result.bb.copy()` gives one to edit. Results that are equal now hash alike where they differ only in the sign of a zero or
+the bits of a NaN.
+
+**New.** `ScatteringSweep` runs the Mie and spheroid functions over several wavelengths, in order, and keeps the last results (32
+unless told otherwise) for exact repeats.
+
+**New, optional.** `jerlov-native`, in `native/`, is a C++17 extension built from the source tree and not on PyPI. With it the Mie
+coefficients, the recurrence behind the spheroids' orientation average and the Monte Carlo's table lookups run in
+C++; the Python equations stay the reference, and `JERLOV_BACKEND` chooses between them. `JERLOV_WORKERS`, 1 unless set,
+spreads that work over cores and adds the parts up in the same order.
+
+**Experimental.** On Apple silicon the extension can be built to do the Mie angular products on the GPU in single precision
+(`JERLOV_MIE_DEVICE`, `cpu` unless set), chosen always, by fixed thresholds or by timing the machine. No CI machine tests it on a GPU.
+
+**Docs.** The README and the site say which numbers are measured and which come from a model, and how each table is checked. The five
+interactive pages have a link to their current settings, and a cancelled drag on the daylight chart ends there.
+
+**Tests.** A workflow builds the extension on Linux, macOS and Windows and compares it with the Python equations.
+
 ## 1.47.2 — 2027-01-01
 
 Who said it before: the heading of `slanted_sensor.py` at which the particles' phase function hardly matters

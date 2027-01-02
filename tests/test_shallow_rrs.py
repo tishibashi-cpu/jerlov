@@ -137,7 +137,11 @@ def test_the_caller_s_arrays_are_not_touched_or_shared():
     r = jerlov.lee1999_shallow_rrs(a, bb, depth_m=3.0, bottom_albedo=0.3,
                                    sun_zenith_deg=30.0)
     assert np.array_equal(a, before[0]) and np.array_equal(bb, before[1])
-    r.rrs[0] = 99.0
+    with pytest.raises(ValueError, match="read-only"):
+        r.rrs[0] = 99.0
+    for given in (a, bb):
+        assert given.flags.writeable
+        assert not np.shares_memory(r.rrs, given)
     assert not np.shares_memory(r.rrs, r.column)
 
 

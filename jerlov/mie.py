@@ -25,12 +25,16 @@ Manual V2.0, Eqs. 11 and 12):
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
+from . import _backend
+
 from . import _data
+from . import _parallel
 from . import _mie
 from .polarisation import ScatteringMatrix
 from .water import MissingQuantityError, _as_array, _like_input
@@ -206,14 +210,14 @@ def _nodes(ln_lo, ln_hi, k):
     lo, hi = ln_lo, min(ln_hi, ln_split)
     if hi > lo:
         n = max(int(math.ceil((hi - lo) * _NODES_PER_E)), _MIN_NODES)
-        t, w = np.polynomial.legendre.leggauss(n)
+        t, w = _data._leggauss(n)
         r = np.exp((hi - lo) / 2 * t + (hi + lo) / 2)
         radii.append(r)
         weights.append(r * w * (hi - lo) / 2)
     x_lo, x_hi = k * math.exp(max(ln_lo, ln_split)), k * math.exp(ln_hi)
     if x_hi > x_lo and ln_hi > ln_split:
         panels = max(int(math.ceil((x_hi - x_lo) / _PANEL_X)), 1)
-        t, w = np.polynomial.legendre.leggauss(_PANEL_NODES)
+        t, w = _data._leggauss(_PANEL_NODES)
         edges = np.linspace(x_lo, x_hi, panels + 1)
         a, b = edges[:-1, None], edges[1:, None]
         x = ((b - a) / 2 * t + (b + a) / 2).ravel()
@@ -221,6 +225,88 @@ def _nodes(ln_lo, ln_hi, k):
         radii.append(x / k)
         weights.append(wx / k)
     return np.concatenate(radii), np.concatenate(weights)
+
+
+def _accumulate16(r, dn, k, m, mu, sums, device):
+    """Batch the angular products, retaining the order of integration."""
+    pi, tau = _mie._angular_cached(
+        mu, _mie.n_terms(float(k * r.max())), exact=True)
+
+    gpu = (device.Angular(pi, tau)
+           if device is not None else None)
+    batch = 64 if gpu is not None else 16
+
+    def coefficients16(start):
+        radii = r[start:start + 16]
+        xs = k * radii
+        count = xs.size
+        width = _mie.n_terms(float(xs.max()))
+        a = np.zeros((count, width), complex)
+        b = np.zeros_like(a)
+        for i, x in enumerate(xs):
+            aa, bb = _mie.coefficients(x, m)
+            a[i, :aa.size] = aa
+            b[i, :bb.size] = bb
+
+        # Zeros above the individual truncation orders contribute nothing.
+        n = np.arange(1, width + 1)
+        c = (2*n + 1) / (n * (n + 1))
+        ext = 2 / xs**2 * np.sum((2*n + 1) * (a + b).real, axis=1)
+        sca = 2 / xs**2 * np.sum(
+            (2*n + 1) * (abs(a)**2 + abs(b)**2), axis=1)
+        t = n[:-1]
+        g = 4 / (xs**2 * sca) * (
+            np.sum(t * (t+2) / (t+1) * (
+                a[:, :-1] * a[:, 1:].conj()
+                + b[:, :-1] * b[:, 1:].conj()).real, axis=1)
+            + np.sum(c * (a * b.conj()).real, axis=1))
+        a *= c
+        b *= c
+        rows = np.concatenate((a.real, a.imag, b.real, b.imag))
+        return ext, sca, g, rows
+
+    def block(start):
+        if gpu is None:
+            ext, sca, g, rows = coefficients16(start)
+            count, width = len(ext), rows.shape[1]
+            p = (rows @ pi[:width]).reshape(4, count, -1)
+            u = (rows @ tau[:width]).reshape(4, count, -1)
+        else:
+            # Preserve the CPU reduction widths and only combine the
+            # angular products. The last group may be shorter.
+            stop = min(start + batch, r.size)
+            pieces = [coefficients16(i) for i in range(start, stop, 16)]
+            ext, sca, g = (np.concatenate([q[j] for q in pieces])
+                           for j in range(3))
+            count = stop - start
+            width = max(q[3].shape[1] for q in pieces)
+            packed = np.zeros((4, count, width))
+            for j, (_, _, _, part) in enumerate(pieces):
+                packed[:, 16*j:16*j+16, :part.shape[1]] = part.reshape(
+                    4, -1, part.shape[1])
+            pair = gpu.product(packed.reshape(-1, width)).reshape(
+                4, count, 2, -1)
+            if not np.isfinite(pair).all():
+                raise ArithmeticError("nonfinite Metal angular product")
+            p, u = pair[:, :, 0], pair[:, :, 1]
+        f = _mie.mueller((p[0] + u[2]) + 1j * (p[1] + u[3]),
+                         (u[0] + p[2]) + 1j * (u[1] + p[3]))
+        return start, ext, sca, g, f
+
+    starts = range(0, r.size, batch)
+    # Small matrices spend more time scheduling than multiplying.
+    blocks = (_parallel.ordered(block, starts) if pi.shape[0] >= 512
+              else map(block, starts))
+    for start, ext, sca, g, f in blocks:
+        for i, ri in enumerate(r[start:start + batch]):
+            dni = dn[start + i]
+            area = math.pi * ri * ri * dni
+            sums["number"] += dni
+            sums["ext"] += area * ext[i]
+            sums["sca"] += area * sca[i]
+            sums["g"] += area * sca[i] * g[i]
+            for name in f:
+                sums[name] += dni * f[name][i] / (k*k)
 
 
 def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, inputs):
@@ -242,16 +328,35 @@ def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, inputs):
                 f11=np.zeros(mu.size), f12=np.zeros(mu.size),
                 f33=np.zeros(mu.size), f34=np.zeros(mu.size))
     m_engine = complex(m.real, -m.imag)        # Wiscombe's m = n - ik
-    for ri, dni in zip(r, dn):
-        s = _mie.sphere(k * ri, m_engine, mu)
-        area = math.pi * ri * ri * dni
-        sums["number"] += dni
-        sums["ext"] += area * s["qext"]
-        sums["sca"] += area * s["qsca"]
-        sums["g"] += area * s["qsca"] * s["g"]
-        f = _mie.mueller(s["s1"], s["s2"])
-        for name in ("f11", "f12", "f33", "f34"):
-            sums[name] += dni * f[name] / (k * k)
+    device = _backend.angular_device(x_max, nodes)
+    if _backend.native is not None:
+        if (device is not None and
+                _backend.mie_device in ("auto", "adaptive")):
+            # Keep CPU sums clean if a later Metal block fails.
+            trial = {key: val.copy() if isinstance(val, np.ndarray) else val
+                     for key, val in sums.items()}
+            try:
+                _accumulate16(r, dn, k, m_engine, mu, trial, device)
+            except (RuntimeError, MemoryError, ArithmeticError) as error:
+                warnings.warn(f"Metal unavailable, retrying on CPU: {error}",
+                              RuntimeWarning, stacklevel=2)
+                device = None
+                _accumulate16(r, dn, k, m_engine, mu, sums, None)
+            else:
+                sums = trial
+        else:
+            _accumulate16(r, dn, k, m_engine, mu, sums, device)
+    else:
+        for ri, dni in zip(r, dn):
+            s = _mie.sphere(k * ri, m_engine, mu)
+            area = math.pi * ri * ri * dni
+            sums["number"] += dni
+            sums["ext"] += area * s["qext"]
+            sums["sca"] += area * s["qsca"]
+            sums["g"] += area * s["qsca"] * s["g"]
+            f = _mie.mueller(s["s1"], s["s2"])
+            for name in ("f11", "f12", "f33", "f34"):
+                sums[name] += dni * f[name] / (k * k)
     ext = sums["ext"] / sums["number"]
     sca = sums["sca"] / sums["number"]
     f11 = sums["f11"]
@@ -270,6 +375,10 @@ def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, inputs):
     inputs = dict(inputs, nodes=nodes, nodes_per_e=_NODES_PER_E,
                   x_split=_X_SPLIT, panel_x=_PANEL_X,
                   panel_nodes=_PANEL_NODES, largest_size_parameter=x_max)
+    if device is not None:
+        inputs["angular_backend"] = "metal-fp32"
+    elif _backend.mie_device in ("auto", "adaptive"):
+        inputs["angular_backend"] = "cpu-fp64"
     out = MieScattering(
         extinction_cross_section_um2=ext, scattering_cross_section_um2=sca,
         absorption_cross_section_um2=ext - sca,

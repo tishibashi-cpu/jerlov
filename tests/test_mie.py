@@ -32,12 +32,12 @@ def small():
 
 
 def _rows(name):
-    with open(DATA / name, newline="") as f:
+    with open(DATA / name, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
 def _section():
-    text = (ROOT / "DECISIONS.md").read_text()
+    text = (ROOT / "DECISIONS.md").read_text(encoding="utf-8")
     return " ".join(text.split("## 169. ")[1].split("\n## ")[0].split())
 
 

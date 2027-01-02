@@ -107,3 +107,27 @@ direction, against single scattering, `jerlov.forward_scatter`'s quantity:
 48 cases in a few seconds, written to
 `examples/data/forward_scatter/monte_carlo.csv`, which
 `tests/test_forward_scatter.py` reads. DATA.md section 49.
+
+## Comparing the optional native extension
+
+Install the checkout and its native extension together. Run
+`python tools/benchmark_native.py --out timings` with a new output
+directory. Each backend runs in a separate process with one BLAS thread.
+The script compares the numeric outputs at fixed inputs and writes NPZ
+arrays and JSON timings. A mismatch raises an exception. For the large
+distribution add `--large` (one measurement per backend for that case).
+
+For multicore timings, run
+`python tools/benchmark_native.py --parallel --out parallel-results`.
+Use `--cases large spheroid photons4` to select any subset. The native
+backend runs each case three times for 1, 2 and 4 workers with fixed
+inputs. The Monte Carlo case uses four batches of 100,000 photons each.
+Elapsed time includes pool startup and shutdown. Each numeric field is
+checked against the first single-worker output. JSON records the
+maximum absolute differences and whether all field bytes match.
+
+Run `PYTHONPATH=. python tools/benchmark_spectral.py junge --out /tmp/ref`
+for scalar calls. Repeat with a different output directory and
+`--sweep --reference /tmp/ref`. Cases are junge, log, large and spheroid.
+Use fresh processes. Peak RSS excludes spawned children. To compare
+optional band concurrency, also pass `--parallel-bands` with `--sweep`.

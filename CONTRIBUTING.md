@@ -102,7 +102,8 @@ looked like the last time.
 
 Runtime dependencies are **NumPy only**. `openpyxl`, `colour-science` and
 `scipy` are build-time dependencies of `tools/` and must not leak into the
-package. A related project has been broken since 2019 because a dependency
+package. The C++ extension in `native/` is a separate, optional package, and
+nothing may come to need it (DECISIONS.md section 246). A related project has been broken since 2019 because a dependency
 moved a module, and nobody noticed for seven years.
 
 The declared lower bound is tested. `pyproject.toml` says `numpy>=1.24.0`,

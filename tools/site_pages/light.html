@@ -141,6 +141,7 @@ table.did td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; w
   <nav class="nav"><a href="index.html">jerlov documentation</a> · <a href="dive.html">Daylight on the way down</a> · <a href="shallow.html">When the bottom shows through</a> · <a href="waters.html">The waters side by side</a> · <a href="disagree.html">Where the sources disagree</a></nav>
   <div class="eyebrow">Clear ocean water · 0–100 m</div>
   <h1>Sun, wind and a hidden layer</h1>
+  <p><a id="settings-link">Link to these settings</a> · Copy the link to share this view.</p>
   <p class="lede">The light in the sea depends on the water, and also on the sun and the surface. Change one thing at a time and see what moves: the light on the way down, and what comes back up to be seen from above.</p>
 
   <div class="panel first">
@@ -197,6 +198,7 @@ table.did td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; w
 /*CORE*/
 </script>
 <script>
+/*SHARE*/
 const DATA = /*DATA*/;
 const D = DATA, L = Light.make(D);
 const $ = (id) => document.getElementById(id);
@@ -205,6 +207,12 @@ const LABEL = { sun: { 30: "30°", 60: "60°", 80: "80°", overcast: "overcast" 
 const CHOICES = { sun: D.suns, wind: D.winds, peak: D.peaks };
 const START = { sun: "30", wind: "flat", peak: "none" };
 let now = { ...START, peak: "50" }, old = { ...START }, light = "par";
+const options = Object.fromEntries(Object.entries(CHOICES).map(([k, v]) => [k, v.map(String)]));
+restore(now, options);
+restore(old, options, "old_");
+const band = { light };
+restore(band, { light: ["par", ...D.wl.map(String)] });
+light = band.light;
 const { key, up, usable } = L;
 const down = (c) => L.down(c, light);
 const same = (a, b) => key(a) === key(b);
@@ -301,6 +309,8 @@ $("light").addEventListener("change", (e) => { light = e.target.value; update();
 $("keep").addEventListener("click", () => { old = { ...now }; update(); });
 $("ver").textContent = D.jerlov_version;
 function update() {
+  $("light").value = light;
+  linkSettings({ ...now, old_sun: old.sun, old_wind: old.wind, old_peak: old.peak, light });
   document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(now[b.parentNode.dataset.k] === b.dataset.v)));
   $("kept").textContent = say(old);
   $("keep").disabled = same(now, old);

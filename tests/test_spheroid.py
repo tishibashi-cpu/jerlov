@@ -178,12 +178,12 @@ source_tree = pytest.mark.skipif(not (ROOT / "DECISIONS.md").exists(),
 
 
 def _rows(name):
-    with open(DATA / name, newline="") as f:
+    with open(DATA / name, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
 def _section():
-    text = (ROOT / "DECISIONS.md").read_text()
+    text = (ROOT / "DECISIONS.md").read_text(encoding="utf-8")
     return " ".join(text.split("## 189. ")[1].split("\n## ")[0].split())
 
 
@@ -248,7 +248,7 @@ def test_the_size_limit_by_index(m, limit):
 
 
 def _section_192():
-    text = (ROOT / "DECISIONS.md").read_text()
+    text = (ROOT / "DECISIONS.md").read_text(encoding="utf-8")
     return " ".join(text.split("## 192. ")[1].split("\n## ")[0].split())
 
 
@@ -330,7 +330,7 @@ def test_the_sizes_said_to_converge():
     for r in drawn:
         assert float(r["x"]) <= next(x for top, x in REACH
                                      if float(r["n"]) <= top)
-    page = (ROOT / "docs" / "topics" / "depth_and_light.rst").read_text()
+    page = (ROOT / "docs" / "topics" / "depth_and_light.rst").read_text(encoding="utf-8")
     doc = " ".join(jerlov.size_parameter_max.__doc__.split())
     for top, x in REACH:
         radius = x * 0.55 / (2 * math.pi * 1.34)
@@ -341,7 +341,7 @@ def test_the_sizes_said_to_converge():
 
 @source_tree
 def test_the_particles_near_the_edge():
-    s = " ".join((ROOT / "DECISIONS.md").read_text().split("## 221. ")[1]
+    s = " ".join((ROOT / "DECISIONS.md").read_text(encoding="utf-8").split("## 221. ")[1]
                  .split("\n## ")[0].split())
     reach = _rows("reach.csv")
     assert (f"Of {len(reach)} particles "

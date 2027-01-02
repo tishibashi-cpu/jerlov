@@ -192,7 +192,10 @@ from .water import (
     water_type_at_depth,
 )
 
+from .spectral import ScatteringSweep
+
 __all__ = [
+    "ScatteringSweep",
     "SOURCES",
     "Scene",
     "Observation",
@@ -370,4 +373,4 @@ __all__ = [
 # number is meant (DECISIONS.md section 126).
 _data.check_public(globals(), __all__)
 
-__version__ = "1.47.2"
+__version__ = "1.48.0"

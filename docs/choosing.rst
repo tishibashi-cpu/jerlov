@@ -406,3 +406,11 @@ Measurements to check against
        :func:`~jerlov.gernez2009_cv_by_sun_zenith` is the name before
        0.24.0, kept until 2.0
      - Darecki et al. (2011), Gernez & Antoine (2009)
+
+Scattering spectra
+------------------
+
+Use :class:`jerlov.ScatteringSweep` for repeated sphere or spheroid
+calculations with shared size parameters. Its cache is per instance.
+Call ``clear()`` when changing studies. Set ``max_entries=0`` and use
+``iter_results`` to consume large spectra one result at a time.

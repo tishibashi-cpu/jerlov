@@ -34,6 +34,7 @@ import math
 import numpy as np
 
 from . import _data
+from . import _parallel
 from . import _tmatrix
 from .mie import (MieScattering, _ANGLES_DEG, _LOGNORMAL_WIDTH, _common,
                   _positive, _relative_index)
@@ -186,6 +187,15 @@ def _not_converged(eps, x, r_um, m, err) -> str:
             "221)")
 
 
+def _solve_particle(job):
+    """Top-level worker so a spawned process can import it."""
+    eps, i, x, radius, m = job
+    try:
+        return (eps, i), _particle(eps, x, m)
+    except RuntimeError as err:
+        raise RuntimeError(_not_converged(eps, x, radius, m, err)) from err
+
+
 def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, shapes, inputs,
          nodes_per_e=None):
     """Gauss-Legendre in ln r over [ln_lo, ln_hi]; ``number_density(r)``
@@ -208,20 +218,17 @@ def _sum(ln_lo, ln_hi, number_density, lam_nm, m, n_med, shapes, inputs,
             "192)")
     per_e = nodes_per_e or _NODES_PER_E
     n = max(int(math.ceil((ln_hi - ln_lo) * per_e)), _MIN_NODES)
-    t, w = np.polynomial.legendre.leggauss(n)
+    t, w = _data._leggauss(n)
     r = np.exp((ln_hi - ln_lo) / 2 * t + (ln_hi + ln_lo) / 2)
     dn = number_density(r) * r * w * (ln_hi - ln_lo) / 2      # n(r) dr
     # the largest first: a law that cannot be finished stops at once
-    done = {}
-    for i in reversed(range(n)):
-        for eps, _ in shapes:
-            if (eps, i) in done:
-                continue
-            try:
-                done[eps, i] = _particle(eps, k * r[i], m)
-            except RuntimeError as err:
-                raise RuntimeError(_not_converged(eps, k * r[i], r[i], m,
-                                                  err)) from err
+    unique = dict.fromkeys(eps for eps, _ in shapes)
+    jobs = [(eps, i, k * r[i], r[i], m)
+            for i in reversed(range(n)) for eps in unique]
+    # Check the largest particle before starting any child processes.
+    key, value = _solve_particle(jobs[0])
+    done = {key: value}
+    done.update(_parallel.ordered(_solve_particle, jobs[1:], processes=True))
     weighted = [(dni if frac == 1.0 else frac * dni, done[eps, i])
                 for eps, frac in shapes for i, dni in enumerate(dn)]
     ntot = max(p[3] for _, p in weighted)

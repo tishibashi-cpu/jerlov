@@ -13,6 +13,7 @@ import functools
 import inspect
 import os
 import sys
+import threading
 import warnings
 from functools import lru_cache
 from importlib import resources
@@ -148,6 +149,21 @@ def compared_by_value(cls: _T) -> _T:
     """
     names = [f.name for f in dataclasses.fields(cls)]  # type: ignore[arg-type]
 
+    init = vars(cls)["__init__"]
+
+    @functools.wraps(init)
+    def immutable_init(self: Any, *args: Any, **kwargs: Any) -> None:
+        init(self, *args, **kwargs)
+        for name in names:
+            value = getattr(self, name)
+            if isinstance(value, np.ndarray):
+                # Bytes own the storage. Unlike setflags alone, this also
+                # prevents re-enabling writes through an alias.
+                if value.dtype.hasobject:
+                    raise TypeError("result arrays must not contain objects")
+                data = np.frombuffer(value.tobytes(), dtype=value.dtype)
+                object.__setattr__(self, name, data.reshape(value.shape))
+
     def same(a: Any, b: Any) -> bool:
         if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
             a, b = np.asarray(a), np.asarray(b)
@@ -175,15 +191,20 @@ def compared_by_value(cls: _T) -> _T:
         parts: list[Any] = []
         for n in names:
             value = getattr(self, n)
+            if isinstance(value, np.ndarray) and value.ndim == 0:
+                value = value.item()
             if isinstance(value, np.ndarray):
-                parts.append((value.shape, np.asarray(
-                    value, dtype=float).tobytes()))
-            elif isinstance(value, float) and value != value:
+                data = np.array(value, dtype=float, order="C", copy=True)
+                data[data == 0] = 0.0
+                data[np.isnan(data)] = np.nan
+                parts.append((data.shape, data.tobytes()))
+            elif isinstance(value, (float, np.floating)) and np.isnan(value):
                 parts.append("nan")
             else:
                 parts.append(value)
         return hash((self.__class__.__name__, tuple(parts)))
 
+    setattr(cls, "__init__", immutable_init)
     cls.__eq__ = __eq__             # type: ignore[assignment]
     cls.__hash__ = __hash__         # type: ignore[assignment]
     return cls
@@ -475,3 +496,17 @@ def check_public(namespace: dict, names: list[str]) -> None:
             module = sys.modules.get(obj.__module__)
             if module is not None and getattr(module, name, None) is obj:
                 setattr(module, name, wrapped)
+
+
+_quadrature_lock = threading.Lock()
+
+
+@lru_cache(maxsize=8)
+def _rule(n):
+    t, w = np.polynomial.legendre.leggauss(n)
+    return _frozen(t), _frozen(w)
+
+
+def _leggauss(n):
+    with _quadrature_lock:
+        return _rule(n)

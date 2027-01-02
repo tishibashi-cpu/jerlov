@@ -56,7 +56,10 @@ html_theme_options = {
 }
 
 GITHUB = "https://github.com/tishibashi-cpu/jerlov/blob/main/"
+VERSION_URL = GITHUB.removesuffix("main/") + f"v{release}/"
 rst_epilog = f"""
+.. _Release notes: {VERSION_URL}CHANGELOG.md
+.. _Citation metadata: {VERSION_URL}CITATION.cff
 .. _DECISIONS.md: {GITHUB}DECISIONS.md
 .. _DATA.md: {GITHUB}DATA.md
 .. _OPEN_QUESTIONS.md: {GITHUB}OPEN_QUESTIONS.md

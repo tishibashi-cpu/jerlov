@@ -534,6 +534,7 @@ def shallow_figures() -> dict:
 def _fill(template: str, data: dict, figures: dict, core: str = "") -> str:
     page = template.replace("/*DATA*/", json.dumps(data, separators=(",", ":")))
     page = page.replace("/*CORE*/", core)
+    page = page.replace("/*SHARE*/", (TEMPLATES / "share.js").read_text())
     for name, value in figures.items():
         page = page.replace("{{" + name + "}}", value)
     left = [part.split("}}")[0] for part in page.split("{{")[1:]]

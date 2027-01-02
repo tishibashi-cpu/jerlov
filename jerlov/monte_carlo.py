@@ -68,7 +68,10 @@ from typing import Any
 
 import numpy as np
 
+from . import _backend
+
 from . import _data
+from . import _parallel
 from .fournier_forand import FournierForand
 from .mie import MieScattering
 from .petzold import ScatteringFunction
@@ -186,6 +189,14 @@ def _log_table(values):
     return np.log(np.maximum(values, 1e-300))
 
 
+def _lookup(query, grid, values):
+    """Use the original grid and RNG, accelerating large 1-D lookups."""
+    if (_backend.native is not None and np.ndim(query) == 1
+            and len(query) >= 512 and len(grid) > 1 and grid[-1] > grid[0]):
+        return _backend.native.interp(query, grid, values)
+    return np.interp(query, grid, values)
+
+
 def _per_sr(table, angle):
     """A phase function per steradian at ``angle`` (radians), from its
     table, log-linear between the table's angles; 0 below the table."""
@@ -193,7 +204,7 @@ def _per_sr(table, angle):
     logs = table.get("log_per_sr")
     if logs is None:            # a table built elsewhere (the tools')
         logs = _log_table(table["per_sr"])
-    out = np.interp(angle, angles, logs)
+    out = _lookup(angle, angles, logs)
     return np.where(angle < angles[0], 0.0, np.exp(out))
 
 
@@ -916,14 +927,14 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
                 lu_qu[1, k] += float(np.sum(att * ur[below]))
         by_water = rng.random(hit.size) < bw / b
         cos_t = np.empty(hit.size)
-        cos_t[by_water] = np.interp(rng.random(by_water.sum()),
+        cos_t[by_water] = _lookup(rng.random(by_water.sum()),
                                     water["cdf"], water["cos"])
         n_part = int((~by_water).sum())
         if layers is None:
             straight = rng.random(n_part) < particles["straight"]
             cos_t[~by_water] = np.where(
                 straight, 1.0,
-                np.interp(rng.random(n_part), particles["cdf"],
+                _lookup(rng.random(n_part), particles["cdf"],
                           particles["cos"]))
         else:
             part_kind = kind[~by_water]
@@ -932,7 +943,7 @@ def _simulate(a, b, bw, particles, water, sun_zenith, seed, *, photons,
             drawn = np.empty(n_part)
             for k, (table, _) in enumerate(kinds):
                 sel = part_kind == k
-                drawn[sel] = np.interp(draw[sel], table["cdf"], table["cos"])
+                drawn[sel] = _lookup(draw[sel], table["cdf"], table["cos"])
             cos_t[~by_water] = np.where(straight, 1.0, drawn)
         if vector:
             d_old = np.array([ux[hit], uy[hit], uz[hit]])
@@ -1480,14 +1491,17 @@ def monte_carlo_light_field(a, b, wavelength_nm, /, *,
     particles = _particle_phase(phase_function, cut_deg,
                                 station_salinity_psu)
     water = _water_phase(wavelength_nm, salinity_psu)
-    runs = [_simulate(a, b, pure_water_b, particles, water, sun_zenith_deg,
-                      seed + k, photons=photons, depths=depths,
-                      half_slab=slab_m / 2, n_water=refractive_index,
-                      d_zenith=steps[0], d_azimuth=steps[1], depth=depth_m,
-                      albedo=bottom_albedo, slope_variance=slope_variance,
-                      surface_facets=surface_facets or "one",
-                      matrix=polarisation)
-            for k in range(batches)]
+
+    def simulate_batch(k):
+        return _simulate(a, b, pure_water_b, particles, water, sun_zenith_deg,
+                seed + k, photons=photons, depths=depths,
+                half_slab=slab_m / 2, n_water=refractive_index,
+                d_zenith=steps[0], d_azimuth=steps[1], depth=depth_m,
+                albedo=bottom_albedo, slope_variance=slope_variance,
+                surface_facets=surface_facets or "one",
+                matrix=polarisation)
+
+    runs = list(_parallel.ordered(simulate_batch, range(batches)))
 
     name = _phase_name(phase_function)
     inputs = dict(a=a, b=b, wavelength_nm=wavelength_nm,
@@ -1709,15 +1723,21 @@ seed, wind, surface_facets:
                   surface_facets=surface_facets or "one", matrix=matrix)
     if len(layers) == 1:
         particles = kinds[0][0]
-        runs = [_simulate(first.a, first.b, first.pure_water_b, particles,
-                          water, sun_zenith_deg, seed + k, **common)
-                for k in range(batches)]
+
+        def simulate_batch(k):
+            return _simulate(first.a, first.b, first.pure_water_b, particles,
+                    water, sun_zenith_deg, seed + k, **common)
+
+        runs = list(_parallel.ordered(simulate_batch, range(batches)))
     else:
         stack = _layered(tops, [x.a for x in layers], [x.b for x in layers],
                          [x.pure_water_b for x in layers], kind, kinds)
-        runs = [_simulate(None, None, None, None, water, sun_zenith_deg,
-                          seed + k, layers=stack, **common)
-                for k in range(batches)]
+
+        def simulate_batch(k):
+            return _simulate(None, None, None, None, water, sun_zenith_deg,
+                    seed + k, layers=stack, **common)
+
+        runs = list(_parallel.ordered(simulate_batch, range(batches)))
 
     inputs = dict(
         layers=_layers_inputs(layers, kind, kinds),
@@ -2202,18 +2222,21 @@ def monte_carlo_raman_light_field(
     water = _water_phase(wavelength_nm, salinity_psu)
     excitation_water = _water_phase(excitation_nm, salinity_psu)
     gamma = (1 - raman_depolarisation) / (1 + 3 * raman_depolarisation)
-    runs = [_raman_batch(
-        seed + k, a=a, b=b, bw=pure_water_b, particles=particles,
-        water=water, excitation_a=absorbed, excitation_b=excitation_b,
-        excitation_bw=excitation_pure_water_b,
-        excitation_water=excitation_water, ratio=excitation_ratio,
-        emit_b=emit_b, gamma=gamma, sun_zenith=sun_zenith_deg,
-        photons=photons, depths=depths, half_slab=slab_m / 2,
-        n_water=refractive_index, d_zenith=steps[0], d_azimuth=steps[1],
-        depth=depth_m, albedo=bottom_albedo, slope_variance=slope_variance,
-        surface_facets=surface_facets or "one", matrix=polarisation,
-        delta=2 * raman_depolarisation / (1 + raman_depolarisation))
-        for k in range(batches)]
+
+    def simulate_batch(k):
+        return _raman_batch(
+            seed + k, a=a, b=b, bw=pure_water_b, particles=particles,
+            water=water, excitation_a=absorbed, excitation_b=excitation_b,
+            excitation_bw=excitation_pure_water_b,
+            excitation_water=excitation_water, ratio=excitation_ratio,
+            emit_b=emit_b, gamma=gamma, sun_zenith=sun_zenith_deg,
+            photons=photons, depths=depths, half_slab=slab_m / 2,
+            n_water=refractive_index, d_zenith=steps[0], d_azimuth=steps[1],
+            depth=depth_m, albedo=bottom_albedo, slope_variance=slope_variance,
+            surface_facets=surface_facets or "one", matrix=polarisation,
+            delta=2 * raman_depolarisation / (1 + raman_depolarisation))
+
+    runs = list(_parallel.ordered(simulate_batch, range(batches)))
 
     name = _phase_name(phase_function)
     shared = dict(phase_function=name,
@@ -2484,18 +2507,21 @@ photons, batches, seed, wind, surface_facets:
     water = _water_phase(wavelength_nm, salinity_psu)
     excitation_water = _water_phase(excitation_nm, salinity_psu)
     gamma = (1 - raman_depolarisation) / (1 + 3 * raman_depolarisation)
-    runs = [_raman_batch(
-        seed + k, a=None, b=None, bw=None, particles=None, water=water,
-        excitation_a=None, excitation_b=None, excitation_bw=None,
-        excitation_water=excitation_water, ratio=excitation_ratio,
-        emit_b=emit_b, gamma=gamma, sun_zenith=sun_zenith_deg,
-        photons=photons, depths=depths, half_slab=slab_m / 2,
-        n_water=refractive_index, d_zenith=steps[0], d_azimuth=steps[1],
-        depth=depth_m, albedo=bottom_albedo, slope_variance=slope_variance,
-        surface_facets=surface_facets or "one", matrix=matrix,
-        delta=2 * raman_depolarisation / (1 + raman_depolarisation),
-        stacks=(emitted, exciting))
-        for k in range(batches)]
+
+    def simulate_batch(k):
+        return _raman_batch(
+            seed + k, a=None, b=None, bw=None, particles=None, water=water,
+            excitation_a=None, excitation_b=None, excitation_bw=None,
+            excitation_water=excitation_water, ratio=excitation_ratio,
+            emit_b=emit_b, gamma=gamma, sun_zenith=sun_zenith_deg,
+            photons=photons, depths=depths, half_slab=slab_m / 2,
+            n_water=refractive_index, d_zenith=steps[0], d_azimuth=steps[1],
+            depth=depth_m, albedo=bottom_albedo, slope_variance=slope_variance,
+            surface_facets=surface_facets or "one", matrix=matrix,
+            delta=2 * raman_depolarisation / (1 + raman_depolarisation),
+            stacks=(emitted, exciting))
+
+    runs = list(_parallel.ordered(simulate_batch, range(batches)))
 
     ex_inputs = _layers_inputs(excitation_layers, kind, kinds)
     for row, used in zip(ex_inputs, absorbed):

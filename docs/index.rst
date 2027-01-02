@@ -6,6 +6,8 @@
 jerlov
 ======
 
+Version |release| · `Release notes`_ · `Citation metadata`_
+
 The inherent optical properties of the Jerlov optical water types, with
 provenance.
 
@@ -32,10 +34,11 @@ Every coefficient carries the source it came from. Values that a published
 table got wrong are flagged rather than quietly repaired, and quantities
 that the data do not determine are refused rather than guessed.
 
-**What is claimed.** That the published coefficients are implemented
-correctly, and that every shipped table can be regenerated from its primary
-source. The tests demonstrate both, by reproducing each paper's tables from
-that paper's own equations.
+**How the data are checked.** Each table has a build script. Where
+published equations determine the values, tests check the calculations.
+For observations we check transcriptions and selection criteria. Values
+read from plots are identified as such. Reproducing published numbers
+does not independently validate the underlying measurements.
 
 **What is not claimed.** That this predicts what a camera will record
 under water. That would need measurements which, as far as we can tell,
@@ -49,7 +52,31 @@ Installing
 
    pip install jerlov
 
-It needs Python 3.11 or later and NumPy, nothing else.
+It needs Python 3.11 or later and NumPy 1.24 or later.
+
+Optional acceleration
+~~~~~~~~~~~~~~~~~~~~~
+
+From the matching source checkout, run
+``python -m pip install . ./native`` with a C++17 compiler and Python
+development headers. The extension computes Mie coefficients (up to
+16 radii per angular product), the two-way recurrence for spheroid
+orientation averaging, and large Monte Carlo phase-table lookups.
+
+Set ``JERLOV_BACKEND`` before importing jerlov. The default ``auto`` uses
+the extension if installed. Choose ``python`` to force the original
+implementation, or ``cpp`` to require the extension. The public calls
+and units are the same. Floating-point results may differ in the last
+digits. Record the backend when comparing runs.
+
+To use more cores, set ``JERLOV_WORKERS`` before importing the package
+(default 1, range 1 to 32). Start with 2 or 4 and one BLAS thread.
+The native path distributes large Mie angular products and Monte Carlo
+batches across threads. Spheroids use spawned processes, so run those
+calculations inside ``if __name__ == "__main__":`` in an importable
+script. In a notebook, use one worker for spheroids. Keep the seed and
+batch count fixed when comparing Monte Carlo results. The Python backend
+stays serial.
 
 A first calculation
 -------------------
@@ -62,6 +89,16 @@ A first calculation
 ...       f"b {w.b(550):.4f}, c {w.c(550):.4f}")
 at 550 nm, per metre: a 0.0878, b 0.2870, c 0.3748
 
+The 550 nm values come from the published model. The nearest retained
+measurements for type III are at 532 and 555 nm. Use
+``jerlov.measured_points("III", "a")`` for the absorption observations.
+
+The default source covers IB, II, III, 1C, 3C and 5C. For I, IA, 7C or 9C,
+choose another source. For example, ``jerlov.water("I", source="jerlov1976").kd(550)``
+gives 0.063 m⁻¹. Beam attenuation ``c = a + b`` describes losses from a
+narrow beam. For the decrease of downwelling daylight use the diffuse
+attenuation coefficient ``Kd``, which also depends on the light field.
+
 The source is part of the answer. The same type has different coefficients
 in different papers, so :func:`jerlov.water` takes ``source=``, and the
 :class:`jerlov.Water` it returns says where its numbers came from and what
@@ -69,6 +106,9 @@ is doubtful about them.
 
 Pages to look at
 ----------------
+
+Use **Link to these settings** on each interactive page to share the
+selected conditions. The link updates as the controls change.
 
 - `Daylight on the way down <dive.html>`_: the colour and amount of
   sunlight left at each depth in the ten types, from 0 to 100 m, with the
