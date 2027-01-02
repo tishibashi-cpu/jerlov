@@ -162,13 +162,13 @@ def test_against_the_shallow_water_tool():
     The figures are quoted in DECISIONS.md section 138."""
     path = ROOT / "examples" / "data" / "monte_carlo" / \
         "against_shallow_tool.csv"
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     assert len(rows) == 243
     z = np.abs([float(r["z"]) for r in rows])
     within = {k: float(np.mean(z <= k)) for k in (1, 2, 3)}
     ratio = [float(r["package"]) / float(r["tool"]) for r in rows]
-    decisions = " ".join((ROOT / "DECISIONS.md").read_text().split())
+    decisions = " ".join((ROOT / "DECISIONS.md").read_text(encoding="utf-8").split())
     section = decisions.split("## 138. ")[1]
     assert (f"{100 * within[1]:.1f} percent within 1 combined standard "
             f"error, {100 * within[2]:.1f} percent within 2 and "
@@ -184,7 +184,7 @@ def test_against_the_shallow_water_tool():
     assert (f"{min(same_ratio):.3f} to {max(same_ratio):.3f} of the "
             f"tool's, median {float(np.median(same_ratio)):.3f}") in section
     assert same[3] > 0.95 and abs(np.median(same_ratio) - 1) < 0.01
-    changelog = " ".join((ROOT / "CHANGELOG.md").read_text().split())
+    changelog = " ".join((ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split())
     log = changelog.split("## 1.33.0")[1].split("## 1.32.4")[0]
     assert f"{float(np.median(ratio)):.3f} of the tool's" in log
     assert f"convention in the same engine, {float(np.median(same_ratio)):.3f}" in log
@@ -205,7 +205,7 @@ def test_a_stored_check_run_is_reproduced():
         sys.path.pop(0)
     path = ROOT / "examples" / "data" / "monte_carlo" / \
         "against_shallow_tool.csv"
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         row = next(csv.DictReader(handle))
     station = jerlov.petzold_scattering("NUC 2240")
     value, error = check.run(row, station)
@@ -406,7 +406,7 @@ def test_question_5_with_waves_is_quoted_as_computed():
                                     "shallow_water_closure.py"), run_name="q")
         w = module["main"]()["waves"]
     assert (w["group"], w["within_flat"], w["within_wind"]) == (13, 0, 1)
-    flat = lambda name: " ".join((ROOT / name).read_text().split())  # noqa
+    flat = lambda name: " ".join((ROOT / name).read_text(encoding="utf-8").split())  # noqa
     ratio = f"{w['ratio'][0]:.3f} to {w['ratio'][1]:.3f} times"
     for name in ("OPEN_QUESTIONS.md", "DATA.md"):
         assert ratio in flat(name), name
@@ -430,7 +430,7 @@ def test_a_stored_waves_run_is_reproduced():
         sys.path.pop(0)
     path = ROOT / "examples" / "data" / "monte_carlo" / \
         "waves_black_bottom.csv"
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     assert len(rows) == 13
     row = rows[0]
@@ -464,7 +464,7 @@ def test_table_2_s_misprint_and_its_replacement():
     used = tool.table2()["values"][k]
     assert used == pytest.approx(1.9973e2, rel=1e-4)
     assert printed[k] / used == pytest.approx(1.0957, rel=1e-3)
-    data = " ".join((ROOT / "DATA.md").read_text().split())
+    data = " ".join((ROOT / "DATA.md").read_text(encoding="utf-8").split())
     section = data.split("## 53. ")[1]
     assert "2.18839+2" in section and "1.9973+2" in section
     # every other value stands in one ratio to the Web Book's (section 136's
@@ -499,7 +499,7 @@ def test_the_phase_functions_of_the_problems_are_normalised():
 def test_the_canonical_problems_are_quoted_as_run():
     tool = _benchmark_tool()
     path = ROOT / "examples" / "data" / "mobley1993" / "runs.csv"
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     assert len(rows) == 51
     good = []
@@ -523,7 +523,7 @@ def test_the_canonical_problems_are_quoted_as_run():
              if r["problem"] == "5" and r["quantity"] == "Ed"]
     assert (f"With `\"one\"`, Ed is {ratio[0]:.3f}, {ratio[1]:.3f} and "
             f"{ratio[2]:.3f}") in section
-    data = " ".join((ROOT / "DATA.md").read_text().split())
+    data = " ".join((ROOT / "DATA.md").read_text(encoding="utf-8").split())
     assert (f"with one facet per crossing, {ratio[0]:.3f}, {ratio[1]:.3f} "
             f"and {ratio[2]:.3f}") in data
     assert "agrees in 49 of 51 entries with one facet and in all 51 with " \
@@ -613,7 +613,7 @@ def _share_by_quadrature(mu, slope_variance, points):
 
 def _rows(name):
     path = ROOT / "examples" / "data" / "mobley1993" / name
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
 
 
@@ -649,7 +649,7 @@ def test_problem_5_with_every_facet_is_quoted_as_run():
             f"{a['Eou'][0]:.3f}, {a['Eou'][1]:.3f} and {a['Eou'][2]:.3f}") \
         in section
     ed = a["Ed"]
-    data = " ".join((ROOT / "DATA.md").read_text().split())
+    data = " ".join((ROOT / "DATA.md").read_text(encoding="utf-8").split())
     assert (f"Ed is {ed[0]:.3f}, {ed[1]:.3f} and {ed[2]:.3f} of the mean") \
         in data
 
@@ -678,7 +678,7 @@ def test_the_second_facet_shares_are_quoted_as_computed():
 def test_question_5_with_every_facet_is_quoted_as_computed():
     path = ROOT / "examples" / "data" / "monte_carlo" / \
         "waves_black_bottom.csv"
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     model = np.array([float(r["model"]) for r in rows])
     one = np.array([float(r["wind"]) for r in rows])
@@ -690,7 +690,7 @@ def test_question_5_with_every_facet_is_quoted_as_computed():
     assert within == int(np.sum(np.abs(model / one - 1) <= 0.1)) == 1
     section = _section_143()
     assert f"within 10 percent in {within} of the 13" in section
-    log = " ".join((ROOT / "CHANGELOG.md").read_text().split())
+    log = " ".join((ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split())
     assert f"still {within} of the 13 within 10 percent" in log
     ratio = every / one
     assert (f"is {ratio.min():.3f} to {ratio.max():.3f}, each within "
@@ -708,7 +708,7 @@ def test_a_stored_every_facet_waves_run_is_reproduced():
         sys.path.pop(0)
     path = ROOT / "examples" / "data" / "monte_carlo" / \
         "waves_black_bottom.csv"
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         row = next(csv.DictReader(handle))
     station = jerlov.petzold_scattering("NUC 2240")
     value, error = check.run(row | {"albedo": "0.0"}, station,
@@ -720,7 +720,7 @@ def test_a_stored_every_facet_waves_run_is_reproduced():
 # -- the facets' shadowing by its closed form (DECISIONS.md section 143) -----
 
 def _section_143():
-    decisions = " ".join((ROOT / "DECISIONS.md").read_text().split())
+    decisions = " ".join((ROOT / "DECISIONS.md").read_text(encoding="utf-8").split())
     return decisions.split("## 143. ")[1]
 
 
@@ -781,7 +781,7 @@ def test_section_143_s_energy_figures_are_quoted_as_computed():
                 total[w, s, f] = 100 * (r.transmitted_at_surface
                                         + r.reflected_at_surface - 1)
     assert max(map(abs, total.values())) < 0.1
-    log = " ".join((ROOT / "CHANGELOG.md").read_text().split())
+    log = " ".join((ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split())
     log = log.split("## 1.35.2 ")[1].split("## 1.35.1 ")[0]
     assert max(map(abs, total.values())) < 0.04
     assert "what falls on it within 0.04 percent at 30 to 80 degrees" in log
@@ -826,7 +826,7 @@ def test_the_radiance_looking_down_draws_no_random_number():
 
 
 def _section_144():
-    decisions = " ".join((ROOT / "DECISIONS.md").read_text().split())
+    decisions = " ".join((ROOT / "DECISIONS.md").read_text(encoding="utf-8").split())
     return decisions.split("## 144. ")[1]
 
 
@@ -895,10 +895,10 @@ def test_every_lu_of_section_144_is_quoted_as_run():
     smaller = sum(float(r["jerlov_se"]) / float(r["jerlov"])
                   < float(r["lu_cap_se"]) / float(r["lu_cap"]) for r in rows)
     assert f"smaller in {smaller} of the {len(rows)} Lu" in section
-    log = " ".join((ROOT / "CHANGELOG.md").read_text().split())
+    log = " ".join((ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split())
     log = log.split("## 1.36.0 ")[1].split("## 1.35.2 ")[0]
     assert "all 51 values" in log and "(49 with `\"one\"`)" in log
-    data = " ".join((ROOT / "DATA.md").read_text().split())
+    data = " ".join((ROOT / "DATA.md").read_text(encoding="utf-8").split())
     assert (f"it is {math.floor(min(float(x[1]) for x in r))} to "
             f"{math.ceil(max(float(x[1]) for x in r))} percent, and both "
             "agree") in data
@@ -937,26 +937,26 @@ def test_raman_problem_7_is_quoted_as_run():
         e, ese = float(r["engine"]), float(r["engine_se"])
         assert abs(x - e) <= 3 * math.hypot(se, ese)
     section = " ".join(
-        (ROOT / "DECISIONS.md").read_text().split("## 153. ")[1].split())
+        (ROOT / "DECISIONS.md").read_text(encoding="utf-8").split("## 153. ")[1].split())
     ratios = ", ".join(f"{float(r['jerlov']) / float(r['table6_mean']):.3f}"
                        for r in raman)
     assert f"x over the four codes' mean: {ratios}" in section
-    data = " ".join((ROOT / "DATA.md").read_text().split())
+    data = " ".join((ROOT / "DATA.md").read_text(encoding="utf-8").split())
     assert "Problem 7 (Raman scattering, 1.38.2" in data
     worst = max(abs(float(r["jerlov"]) / float(r["table6_mean"]) - 1)
                 for r in raman)
-    log = " ".join((ROOT / "CHANGELOG.md").read_text().split())
+    log = " ".join((ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split())
     assert f"within {100 * worst:.1f} percent of their mean" in log
 
 
 def _q7_rows():
     path = ROOT / "examples" / "data" / "raman_question7" / "runs.csv"
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
 
 
 def _flat_text(name):
-    return " ".join((ROOT / name).read_text().split())
+    return " ".join((ROOT / name).read_text(encoding="utf-8").split())
 
 
 @source_tree
@@ -1036,7 +1036,7 @@ def test_raman_two_streams_taken_apart():
     Marshall & Smith's two streams, its measures and quoted figures."""
     import statistics
     path = ROOT / "examples" / "data" / "raman_question7" / "chain.csv"
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     assert len(rows) == 18
     mc_rows = {(r["source"], r["emitted_nm"], r["depth_m"]): r
@@ -1080,7 +1080,7 @@ def test_raman_chain_steps_recomputed():
     ex = tool._example()
     caught: set = set()
     path = ROOT / "examples" / "data" / "raman_question7" / "chain.csv"
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     for r in rows[:2]:
         z = float(r["depth_m"])

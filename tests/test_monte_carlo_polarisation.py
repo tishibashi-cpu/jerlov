@@ -193,7 +193,7 @@ def _section_151():
     path = root / "DECISIONS.md"
     if not path.exists():
         pytest.skip("not running from a source tree")
-    return " ".join(path.read_text().split()).split("## 151. ")[1]
+    return " ".join(path.read_text(encoding="utf-8").split()).split("## 151. ")[1]
 
 
 def test_voss_and_fry_s_table_as_shipped():
