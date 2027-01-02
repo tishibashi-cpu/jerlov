@@ -17158,3 +17158,27 @@ jerlov 1.48.1 has the extra `native`. With no compiler to be had, on Linux x86-6
 machines were tested where they were built, and not again from PyPI.
 
 Nothing in jerlov comes to need the extension. A release that changes what the two modules say to each other has to raise the version of the extension and the range in the extra together.
+
+## 249. What the particles' phase function does to the light field, in the package: the plan (1.49.0)
+
+`sensitivity` and `uncertainty` of `discrete_ordinates_light_field` answer by a, by b, by the bottom and by the sky, the shape of the phase function held. Section 233 found that shape the larger unknown for rrs,
+and section 237 left its derivative in tools, because the one angle of single scattering needs a form of its own. The user chose it next on 2027-01-02.
+
+**It needs no kernel.** The derivatives are linear in the function that is added. So a function cut to a range of angles is given to them as any other is, and the one angle falls in the range that holds it.
+
+**What is made.**
+
+1. `field.phase_sensitivity(quantity, edges_deg)`, a new result `PhaseFunctionSensitivity`. For each layer and each range between consecutive edges: `by_vsf`, the change of the quantity for a change of the logarithm of the particles' volume scattering function in that range,
+   a held and b following; `by_shape`, the same with b held, the whole function scaled back to it; `share`, the part of the particles' b scattered into the range; and `by_vsf_error`, the change from half the directions. The ranges are the caller's, with no default. An edge is 0 or not below
+   `cut_deg`, since nothing is told apart below the cut.
+2. `by_particle_backscatter_ratio` in what `sensitivity` returns, and `("particle_backscatter_ratio", k)` among the inputs of `uncertainty`. The ratio is changed by scaling the function beyond 90 degrees by one number and the rest by another, a and b held. **That is a choice, the one that adds no
+   family of functions**: waters whose ratio differs differ in shape within each half too, and the documents say so. What it is worth is measured below.
+
+**The checks, set now.** Quantities: rrs, Kd over the upper 10 m, and Eu / Ed at 10 m; and the radiance over Ed of a slanted view.
+
+1. The ranges from 0 to 180 add up to the particles' b times the derivative by it, within 1e-9 of it; `by_shape` adds up to 0, within 1e-9 of the largest.
+2. Against differences: the function scaled by 1 + 1e-3 and 1 - 1e-3 in one range, solved at the same directions, within 1e-5 of the quantity per unit of the logarithm. With a flat surface, waves, two layers, a sky and a bottom.
+3. Against the tool: section 225's stored parts to 10, to 90 and to 180 degrees with the single angle in its range, 72 waters, within 1e-3 of ln rrs.
+4. How it converges: 60 waters drawn over what the arguments take, eighteen ranges of 10 degrees, 32 directions against 64. Every range within 1 percent of the quantity in at least 95 percent of the values, and the stated error not below the actual in at least 95 percent of those off by more than 1e-4.
+5. **What the ratio is worth**: Fournier-Forand functions whose ratio is 10 percent up and down, by `mobley2002_fournier_forand`, and Petzold's stations in place of one another: the change of ln rrs, ln Kd told from the ratio against the change solved. Reported, no measure set; the documents give the numbers.
+6. What is missing or cannot be is refused.
