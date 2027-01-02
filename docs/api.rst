@@ -224,6 +224,9 @@ Light field without noise
 .. autoclass:: LightFieldUncertainty
    :members:
 
+.. autoclass:: PhaseFunctionSensitivity
+   :members:
+
 Scattering matrices
 -------------------
 

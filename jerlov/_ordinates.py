@@ -110,6 +110,24 @@ class Shape:
         return np.interp(angle, self.angles, self.per_sr, left=0.0)
 
 
+def between(shape, low, high):
+    """``shape`` from ``low`` up to ``high`` (radians) and 0 elsewhere, a
+    :class:`Shape` of the same number of moments. At ``low`` it is the
+    function and at ``high`` 0, but for the last angle, so that parts that
+    meet add up to the whole."""
+    first, last = shape.angles[0], shape.angles[-1]
+    lmax = shape.moments.size - 1
+    low = max(low, first)
+    if high <= low:
+        return Shape(shape.angles[:1].repeat(2), np.zeros(2), lmax)
+    inside = (shape.angles > low) & (shape.angles < high)
+    angles = np.r_[low, low, shape.angles[inside], high]
+    values = np.r_[0.0, shape.at(low), shape.per_sr[inside], shape.at(high)]
+    if high < last:
+        angles, values = np.r_[angles, high, last], np.r_[values, 0.0, 0.0]
+    return Shape(angles, values, lmax)
+
+
 class Scattering:
     """A volume scattering function: a sum of b times a :class:`Shape`."""
 

@@ -17182,3 +17182,28 @@ and section 237 left its derivative in tools, because the one angle of single sc
 4. How it converges: 60 waters drawn over what the arguments take, eighteen ranges of 10 degrees, 32 directions against 64. Every range within 1 percent of the quantity in at least 95 percent of the values, and the stated error not below the actual in at least 95 percent of those off by more than 1e-4.
 5. **What the ratio is worth**: Fournier-Forand functions whose ratio is 10 percent up and down, by `mobley2002_fournier_forand`, and Petzold's stations in place of one another: the change of ln rrs, ln Kd told from the ratio against the change solved. Reported, no measure set; the documents give the numbers.
 6. What is missing or cannot be is refused.
+
+## 250. What the particles' phase function does to the light field, in the package: the results (1.49.0)
+
+`tools/ordinates_phase.py`, about 80 seconds on four cores; the numbers are in `examples/data/adjoint/ordinates_angles_*.csv` and tested by `tests/test_discrete_ordinates.py`. The public names are 173.
+
+1. **The sums: met.** The ranges add up to the particles' b times its derivative within 1e-13 of it; `by_shape` to 0.
+2. **Differences: met**, 2.4e-8 of the quantity at most in 192 (1e-5 asked), with waves, a sky, a bottom and under an overcast, in both of two layers.
+3. **The tool: met**, 1e-6 of ln rrs at most in the 72 waters (1e-3 asked). The first run gave 2.0e-3: it had 32 directions where the stored numbers were made with 16. The two counts differ by that much, in the forward range and over shallow black bottoms.
+4. **Convergence: half met.** All 3240 values are within 1 percent of the quantity, the worst 0.22 percent. **The stated error is not a bound**: of the 62 values, all of rrs, that are off by more than 1e-4, it covers 51 (95 percent asked, 82 found), and twice the error 53. In the worst the value is 9.6 times as far off as
+   the error says, and still 0.11 percent of rrs. `by_vsf_error` is to be read as the size of the error and not as its limit.
+5. **What the ratio is worth**: 72 changes of one function for another, each for rrs and Kd. The change of the logarithm told, over that solved:
+
+   | | rrs | Kd |
+   |---|---|---|
+   | Fournier-Forand, the ratio 10 percent up or down | 0.68 to 0.98 | 0.28 to 0.54 |
+   | one of Petzold's stations for another | -0.67 to 2.2, the sign wrong in 12 of 36 | -2.2 to 4.6, the sign wrong in 8 of 36 |
+   | the same by `by_shape` in ranges of 10 degrees: furthest off, Fournier-Forand | 0.002 | 0.001 |
+   | and Petzold's | 0.067 of up to 0.57 | 0.027 of up to 0.16 |
+
+   **One number does not stand for the shape**, as section 225 found for bb/b. Kd answers mostly to how much is scattered by small angles, which the ratio moves as one with the rest of the forward half. The ratio is kept as an input because it is what is measured, with these numbers beside it where it is described. The ranges are the answer where the function is known.
+6. **Refusals: met.**
+
+Found on the way: in type III water at 500 nm, the sun at 30 degrees, the 0.2 percent of the particles' scattering that goes to 150 to 170 degrees carries 43 percent of rrs, since light scattered once from the beam straight up has turned by 158.
+
+Not in it: uncertainties given by range as inputs of `uncertainty` (the two lines of algebra are the caller's), and the sensitivity to pure water's function, which is known.

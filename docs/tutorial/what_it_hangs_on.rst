@@ -131,10 +131,10 @@ nearly right. If one is too high where the other is too low, it is the other
 way round. An uncertainty given for a and b without their correlation leaves
 this open.
 
-What this does not tell
------------------------
+The shape of the phase function
+-------------------------------
 
-The derivatives are by a and b, with the shape of the phase function held.
+The derivatives so far are by a and b, with the shape of the phase function held.
 That shape is an input too, and seldom measured. Take a backscattered share
 of 0.030 in place of 0.018, both of them plausible:
 
@@ -145,6 +145,31 @@ Kd +0.09   rrs +0.52
 For Kd that is like the errors above. For rrs it is twice as much as the
 worst of them. No care spent on a and b makes up for it. The first question
 about an uncertainty is which inputs it counts.
+
+``phase_sensitivity`` says which scattering angles do this. Give it the edges
+of the ranges you want to tell apart:
+
+>>> p = f.phase_sensitivity("rrs", [0, 90, 150, 170, 180])
+>>> for k in range(4):
+...     print(f"{p.edges_deg[k]:3.0f} to {p.edges_deg[k + 1]:3.0f}   "
+...           f"{100 * p.share[0, k]:5.2f} percent of b   "
+...           f"{100 * p.by_vsf[0, k] / p.value:3.0f} percent of rrs")
+  0 to  90   98.20 percent of b    12 percent of rrs
+ 90 to 150    1.57 percent of b    21 percent of rrs
+150 to 170    0.20 percent of b    43 percent of rrs
+170 to 180    0.03 percent of b     2 percent of rrs
+
+The last column is what rrs gains, as a percent for a percent, when the
+particles scatter more into that range. A five-hundredth of the scattering
+carries two fifths of the answer. This light has been scattered once. The
+sun's beam goes down at 22 degrees under the water, and to come straight up it must turn by
+158. Move the sun and another angle takes over. The four numbers add up to 78, the
+particles' b of the table above.
+
+The backscattered share can also stand among the uncertain inputs, as
+``("particle_backscatter_ratio", 0)``. It moves everything beyond 90 degrees by
+one factor, and real functions do not differ so simply. Between the two above
+that makes the change of rrs too small, and that of Kd by more than half.
 
 ``examples/which_error_matters.py`` goes on from here, over wavelengths and
 over depth: which of a and b to measure better, and from how deep rrs comes.

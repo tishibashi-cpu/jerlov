@@ -224,6 +224,19 @@ a tenth, taken in their logarithms:
 >>> print(f"Kd {u.deviation[0]:.3f}, rrs {u.deviation[1]:.3f}")
 Kd 0.095, rrs 0.100
 
+The shape of the particles' phase function is held in these. Since 1.49.0
+:meth:`~jerlov.DiscreteOrdinatesLightField.phase_sensitivity` gives what each range
+of scattering angles does, and the particles' backscattered share is an input of
+``uncertainty`` too, ``("particle_backscatter_ratio", k)``. The share scales the function beyond
+90 degrees as one, a and b held, and is a rough guide: for a Fournier-Forand function with 10
+percent more or less of it, it told 0.68 to 0.98 of the change of ln rrs, but 0.28 to 0.54
+of that of ln Kd. Between Petzold's stations it told neither, and could have the wrong sign.
+The ranges, in tens of degrees, told both to within 0.07 (DECISIONS.md section 250):
+
+>>> p = field.phase_sensitivity("rrs", [0.0, 90.0, 150.0, 170.0, 180.0])
+>>> print((p.by_vsf[0] / p.value).round(2))
+[0.1  0.19 0.45 0.02]
+
 Since 1.47.0 the result gives the radiance in other directions too
 (DECISIONS.md sections 240 and 241). A direction is that of the light, as in the
 Monte Carlo: a zenith angle above 90 goes up, and azimuth 0 is away from the sun.

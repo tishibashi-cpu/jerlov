@@ -346,6 +346,139 @@ def test_the_uncertainty_is_refused(field):
                          correlation=[[1]], logarithms=False)
 
 
+# -- the phase function (sections 249 and 250) ---------------------------------
+
+def two(**change):
+    return solve([layer(), layer(4.0, b=0.6, bw=0.01, salinity=35.0,
+                                 p=jerlov.petzold_scattering("NUC 2240"))],
+                 **{**dict(cut_deg=1.0), **change})
+
+
+@pytest.mark.parametrize("change", [
+    {}, dict(wind=7.0, surface_facets="all"),
+    dict(sun_zenith_deg=None, sky_share=1.0),
+    dict(sun_zenith_deg=0.0, sky_share=0.0)])
+@pytest.mark.parametrize("quantity", [
+    "rrs", ("kd", 0), ("radiance_over_ed", 1, 140.0, 90.0)])
+def test_the_ranges_add_up(change, quantity):
+    f = two(**change)
+    p = f.phase_sensitivity(quantity, np.arange(0.0, 181.0, 20.0))
+    s = f.sensitivity(quantity)
+    whole = s.by_particle_b * [x.b - x.pure_water_b for x in f.layers]
+    assert p.value == s.value
+    assert p.by_vsf.shape == p.by_shape.shape == p.share.shape == (2, 9)
+    assert p.by_vsf.sum(axis=1) == pytest.approx(whole, rel=1e-9)
+    assert p.share.sum(axis=1) == pytest.approx([1, 1], rel=1e-12)
+    assert np.abs(p.by_shape.sum(axis=1)).max() < 1e-9 * np.abs(
+        p.by_shape).max()
+    # fewer ranges are the sums of more
+    q = f.phase_sensitivity(quantity, [20.0, 60.0, 180.0])
+    assert q.by_vsf == pytest.approx(np.c_[
+        p.by_vsf[:, 1:3].sum(axis=1), p.by_vsf[:, 3:].sum(axis=1)], rel=1e-9)
+
+
+def test_a_range_against_differences():
+    f = two()
+    n = f.inputs["directions"]
+    water, particles = ordinates._shapes(f.layers, f.inputs, n)
+    low, high = 130.0, 170.0
+    told = f.phase_sensitivity("rrs", [low, high]).by_vsf[1, 0]
+    part = _ordinates.between(particles[1], *np.radians([low, high]))
+    found = []
+    for step in (1e-3, -1e-3):
+        changed = _ordinates.Shape(particles[1].angles, particles[1].per_sr,
+                                   2 * n)
+        changed.moments = changed.moments + step * part.moments
+        changed.at = lambda x, s=step: (particles[1].at(x) + s * part.at(x))
+        ((value, _),) = f._gradients(["rrs"], n, ordinates._SLOPES, water,
+                                     [particles[0], changed])
+        found.append(value)
+    assert told == pytest.approx((found[0] - found[1]) / 2e-3, rel=1e-5)
+
+
+def test_the_backscatter_ratio():
+    f = two()
+    p = f.phase_sensitivity("rrs", [0.0, 90.0, 180.0])
+    s = f.sensitivity("rrs").by_particle_backscatter_ratio
+    want = p.by_vsf[:, 1] / p.share[:, 1] - p.by_vsf[:, 0] / p.share[:, 0]
+    assert s == pytest.approx(want, rel=1e-9)
+    # with b held, d ln(ratio) scales the back half and lowers the other
+    assert s * p.share[:, 1] == pytest.approx(
+        p.by_shape[:, 1] / p.share[:, 0], rel=1e-9)
+    assert p.share[0, 1] == pytest.approx(FF.backscatter_ratio, rel=1e-3)
+    u = f.uncertainty("rrs", deviations={("particle_backscatter_ratio", 1):
+                                         0.1}, correlation=[[1.0]],
+                      logarithms=True)
+    assert u.deviation[0] == pytest.approx(
+        0.1 * abs(s[1]) * p.share[1, 1] / p.value, rel=1e-9)
+
+
+def test_the_phase_sensitivity_is_a_value(field):
+    p, q = (field.phase_sensitivity("rrs", [0.0, 90.0, 180.0])
+            for _ in range(2))
+    assert p == q and hash(p) == hash(q)
+    assert pickle.loads(pickle.dumps(p)) == p
+    json.dumps(p.as_dict())
+    with pytest.raises(ValueError):
+        p.by_vsf[0, 0] = 1.0
+
+
+def test_the_edges_are_refused(field):
+    for edges, match in (
+            ([0.0], "two or more"), ([90.0, 90.0], "increase"),
+            ([90.0, 0.0], "increase"), ([0.0, 181.0], "0 to 180"),
+            ([-1.0, 90.0], "0 to 180"), ([[0.0, 90.0]], "two or more"),
+            ([0.0, math.nan], "finite"), ([0.05, 90.0], "cut_deg")):
+        with pytest.raises(ValueError, match=match):
+            field.phase_sensitivity("rrs", edges)
+    with pytest.raises(jerlov.MissingQuantityError, match="edges_deg"):
+        field.phase_sensitivity("rrs", None)
+    with pytest.raises(ValueError, match="edges_deg"):
+        field.phase_sensitivity("rrs", "all")
+    with pytest.raises(ValueError, match="quantity"):
+        field.phase_sensitivity("kd", [0.0, 180.0])
+    assert field.phase_sensitivity("rrs", [0.1, 180.0]).by_vsf.shape == (1, 1)
+
+
+@source_tree
+def test_the_stored_checks_of_the_phase_function():
+    rows = _rows("angles_differences")
+    off = np.abs(_column(rows, "told") - _column(rows, "solved")) / np.abs(
+        _column(rows, "value"))
+    assert len(rows) == 192 and off.max() < 2.4e-8
+    rows = _rows("angles_tool")
+    assert len(rows) == 72
+    for part in (10, 90, 180):
+        assert np.abs(_column(rows, f"package_{part}")
+                      - _column(rows, f"tool_{part}")).max() < 1.5e-6
+    rows = _rows("angles_converge")
+    sums = [int(_column(rows, k).sum()) for k in (
+        "ranges", "within_1_percent", "off_by_more_than_1e-4", "covered",
+        "covered_by_twice")]
+    assert sums == [3240, 3240, 62, 51, 53]
+    assert {r["quantity"] for r in rows if r["most_over_error"]} == {"rrs"}
+    assert _column(rows, "largest_off").max() == pytest.approx(0.00218,
+                                                               abs=5e-6)
+    assert max(float(r["most_over_error"] or 0) for r in rows) == 9.62
+
+
+@source_tree
+@pytest.mark.parametrize("kind, quantity, low, high, wrong, ranges", [
+    ("Fournier-Forand", "rrs", 0.68, 0.98, 0, 0.002),
+    ("Fournier-Forand", "('kd', 0)", 0.28, 0.54, 0, 0.001),
+    ("Petzold", "rrs", -0.67, 2.22, 12, 0.067),
+    ("Petzold", "('kd', 0)", -2.23, 4.59, 8, 0.027)])
+def test_what_the_ratio_is_worth(kind, quantity, low, high, wrong, ranges):
+    rows = [r for r in _rows("angles_worth")
+            if (r["kind"], r["quantity"]) == (kind, quantity)]
+    solved = _column(rows, "solved")
+    told = _column(rows, "by_ratio") / solved
+    assert len(rows) == 36 and np.sum(told < 0) == wrong
+    assert [told.min(), told.max()] == pytest.approx([low, high], abs=0.006)
+    assert np.abs(_column(rows, "by_ranges") - solved).max() == pytest.approx(
+        ranges, abs=5e-4)
+
+
 # -- the documents -------------------------------------------------------------------
 
 def test_the_docstrings_example():
