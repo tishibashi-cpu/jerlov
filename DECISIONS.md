@@ -17135,3 +17135,16 @@ the spheroid and Monte Carlo cases are equal to the last bit, and the Mie case d
 - A test still wrote into a result's array.
 - The pages had been generated on a Mac, and the last digit of a colour matrix differed. They were generated again on Linux, and carry the data of 1.47.2.
 - On Windows 25 tests stopped reading the documents, which are UTF-8, as cp1252. The tests now say which encoding.
+
+## 247. jerlov-native on PyPI: the plan
+
+Section 246 left the extension to be built from the source. It is to be on PyPI too, so that it can be had without a compiler.
+
+- **It stays a package of its own**, with its own version, beginning at 0.1.0. `pip install jerlov` stays pure Python on every platform, and a fault in a wheel cannot reach it. Putting the extension into jerlov's own wheels was the alternative; it would make
+  the package's releases wait on five machines and end the promise of section 246.
+- **Wheels** for CPython 3.11 to 3.14 on Linux (x86-64 and ARM), Windows (x86-64) and macOS (Apple silicon and Intel). Elsewhere pip builds from the sdist. Not the GPU path, which no CI machine can test.
+- **Each wheel is tested before it is kept**: the tests that compare it with the Python equations run on it, against the jerlov of the same commit.
+- **Published by hand from main**, by `publish-native.yml`, with no GitHub Release, since Zenodo archives every Release as a version of jerlov.
+- **The order**: 1.48.0 of jerlov, then jerlov-native 0.1.0, then a jerlov whose extra `native` asks for `jerlov-native>=0.1,<0.2`. The extra comes last, so that no release asks for a package that is not there.
+
+It is done when the wheels pass their tests on all five machines and, on a machine without a compiler, `pip install "jerlov[native]"` gives `cpp` as the active backend.
