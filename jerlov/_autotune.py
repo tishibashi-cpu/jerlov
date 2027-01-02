@@ -16,8 +16,8 @@ import numpy as np
 
 from . import _parallel
 
-# Grid and count tuples are part of the cache key. Keep the original
-# quick and full settings to reuse Phase 13 and Phase 12 profiles.
+# Grid and count tuples are part of the cache key: changing them
+# makes every saved profile of that mode be measured again.
 _PRESETS = {
     "sprint": ((200, 500), (128, 256)),
     "quick": ((200, 300, 550, 1100), (256, 512)),

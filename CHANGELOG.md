@@ -4,44 +4,37 @@ Every release is archived on Zenodo under the concept DOI
 [10.5281/zenodo.22321312](https://doi.org/10.5281/zenodo.22321312), which
 always resolves to the latest version.
 
-## Unreleased
+## 1.48.0 — 2027-01-02
 
-- Interpolate sprint timing ratios between probes without extra calibration runs.
+Faster scattering and Monte Carlo for those who build an optional C++ extension, scattering at several wavelengths in
+one call, and corrections from a review (DECISIONS.md section 246). `pip install jerlov` is pure Python as before, on
+one core and without a GPU. No shipped value changed; `integrate_response` gives other numbers where a spectrum and a
+response overlap only in part, below.
 
-- Default adaptive Mie tuning to sprint. Keep quick and full profiles selectable.
-  The default Mie device remains CPU.
+**Fixed.** `integrate_response` integrates over the wavelengths the spectrum and the response have in common, interpolating both at the
+ends of that interval. It used to add a triangle beyond each end: a spectrum of 1 at 400 to 403 nm under a response of
+1 at 401 and 402 nm gave 2 where the interval is 1 nm wide. The warning of partial coverage counts parts of a step,
+and said 0 percent where 50 was right. A response or its wavelengths of the wrong shape raises a `ValueError` that says so.
 
-- Shorten first-use adaptive Mie calibration and keep full calibration available.
+**Changed.** The arrays of results that are compared by value are read-only, so that a result used as a dictionary key cannot change
+under it; `result.bb.copy()` gives one to edit. Results that are equal now hash alike where they differ only in the sign of a zero or
+the bits of a NaN.
 
-- Add optional local calibration and cached CPU/Metal selection for Mie distributions.
+**New.** `ScatteringSweep` runs the Mie and spheroid functions over several wavelengths, in order, and keeps the last results (32
+unless told otherwise) for exact repeats.
 
-- Tune automatic Mie device selection for intermediate and large Apple M3 workloads.
+**New, optional.** `jerlov-native`, in `native/`, is a C++17 extension built from the source tree and not on PyPI. With it the Mie
+coefficients, the recurrence behind the spheroids' orientation average and the Monte Carlo's table lookups run in
+C++; the Python equations stay the reference, and `JERLOV_BACKEND` chooses between them. `JERLOV_WORKERS`, 1 unless set,
+spreads that work over cores and adds the parts up in the same order.
 
-- Add opt-in automatic CPU/Metal selection per spherical Mie distribution with CPU retry.
+**Experimental.** On Apple silicon the extension can be built to do the Mie angular products on the GPU in single precision
+(`JERLOV_MIE_DEVICE`, `cpu` unless set), chosen always, by fixed thresholds or by timing the machine. No CI machine tests it on a GPU.
 
-- Add opt-in mixed precision Metal angular products for spherical Mie distributions on macOS.
+**Docs.** The README and the site say which numbers are measured and which come from a model, and how each table is checked. The five
+interactive pages have a link to their current settings, and a cancelled drag on the daylight chart ends there.
 
-- Add ScatteringSweep, bounded result and quadrature caches, optional
-  parallel bands and exact angular allocation for native Mie blocks.
-  Build candidate wheels on demand in GitHub Actions.
-
-- Set JERLOV_WORKERS to enable multicore execution with the optional
-  extension. The default stays at one. Mie blocks, spheroid particles
-  and Monte Carlo batches are combined in the original order.
-
-- Add optional C++17 kernels for Mie coefficients, spheroid orientation
-  averaging and Monte Carlo interpolation. Mie angular products use
-  batches of up to 16 radii with the extension. Set JERLOV_BACKEND to
-  python to keep the original calculation path.
-
-- Integrate spectral responses only over the common wavelength interval,
-  interpolating at both limits. Partial coverage warnings now include
-  fractional bins. Invalid response grids raise ValueError.
-- Arrays in value-compared results are read-only to keep dictionary keys
-  stable. Use `result.bb.copy()` for an editable array. Equal signed zeros
-  and NaNs now hash alike.
-- Share settings on the five interactive pages. Cancelling a drag on the
-  daylight chart now ends the selection.
+**Tests.** A workflow builds the extension on Linux, macOS and Windows and compares it with the Python equations.
 
 ## 1.47.2 — 2027-01-01
 

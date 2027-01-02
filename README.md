@@ -373,7 +373,7 @@ Explicit `metal` still requires working hardware and does not retry on CPU.
 
 With the optional native Metal build, set `JERLOV_MIE_DEVICE=adaptive`
 before import. The default remains `cpu`. Use `auto` for the fixed
-Phase 11 heuristic without calibration. Adaptive mode uses CPU below
+thresholds above without calibration. Adaptive mode uses CPU below
 200 nodes or maximum size parameter 200. At the first eligible call
 it compares synthetic spherical Mie workloads on CPU and Metal,
 checks numerical agreement, then saves the CPU/Metal timing ratios.
@@ -381,7 +381,7 @@ This can take several seconds. For best results run on an idle machine.
 No network or user particle data is involved.
 
 Set `JERLOV_TUNE_MODE` before import to choose the calibration budget.
-The default **within adaptive mode** is now `sprint`.
+The default **within adaptive mode** is `sprint`.
 
 | Mode | Synthetic node counts | Maximum size parameters | Timed CPU/Metal pairs per case |
 |---|---|---|---|
@@ -392,9 +392,8 @@ The default **within adaptive mode** is now `sprint`.
 Each case starts with an extra warmup pair. Every pair is checked
 for numerical agreement. The first two timed pairs run in opposite
 orders. Quick skips its third pair only if both CPU/Metal timing ratios
-are at least 1.25 or both are at most 0.95. Each mode caches separately.
-Choose quick or full to keep using Phase 13 or Phase 12 profiles,
-respectively. A new sprint profile is measured on its first eligible call.
+are at least 1.25 or both are at most 0.95. Each mode caches separately,
+and measures its own profile on its first eligible call.
 Calibration time varies with hardware and system load.
 
 The smaller and larger synthetic node counts represent the two ranges

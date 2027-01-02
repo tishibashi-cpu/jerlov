@@ -17102,3 +17102,36 @@ drops out.** What they add:
 | 352.3 | 0.7 | 1.0 | 0.9 |
 
 It worsens somewhat and stays the best of the three; and in the most turbid water no heading matters much. So the heading stands, as what follows from a known principle; section 244's wording stays.
+
+## 246. An optional C++ extension, sweeps and the corrections of a review (1.48.0)
+
+Written after the work and not before it: the code came as one patch, made on a Mac from 1.47.2, and was checked here before it
+was taken in. What was decided, and what was found in the checking.
+
+**The package stays pure Python and needs NumPy only.** The extension is a second package, `jerlov-native`, built from `native/`, and is
+not on PyPI. Without it nothing is missing but speed. The Python equations are the reference; a kernel is judged by them. So the
+default of each new setting is what 1.47.2 did: one worker, the CPU, and no GPU unless asked for. `JERLOV_BACKEND` is `auto`, so a
+machine that has the extension uses it; results then differ in the last digits, and `python` gives the old path back.
+
+**More cores must not change the experiment.** A Monte Carlo batch keeps its seed, `seed` plus its number, and the number of batches is the
+caller's; only who computes them changes. All sums are taken in the order of the serial code.
+
+**The GPU is single precision**, for the angular products only. It is for speed where 1e-6 in the phase function does not matter, so it
+is never chosen unless asked for. The thresholds of `auto` come from one machine, an Apple M3. It was not run on a GPU after it was taken in here.
+
+**`integrate_response` takes the common interval only.** Setting the response to zero at the samples outside its range and then
+integrating by trapezoids added a triangle beyond each end. That is an error of the method and not a choice, so it was corrected, in a minor release.
+
+**Results compared by value have read-only arrays.** They can be dictionary keys, and a key that can be changed is lost. CONTRIBUTING.md
+promises reading a result's attributes, not writing into them.
+
+**Checks.** The full suite passes with each backend, Python 3.13 and NumPy 2.6.0 on Linux. Between the two, in `tools/benchmark_native.py`,
+the spheroid and Monte Carlo cases are equal to the last bit, and the Mie case differs by at most 5.7e-14, in the phase function.
+
+**Found in the checking, and corrected.**
+
+- On the daylight page the settings a visitor had left behind replaced those of a link they were sent, since they were read after it. The
+  link is now read last, and a test holds the order.
+- A test still wrote into a result's array.
+- The pages had been generated on a Mac, and the last digit of a colour matrix differed. They were generated again on Linux, and carry the data of 1.47.2.
+- On Windows 25 tests stopped reading the documents, which are UTF-8, as cp1252. The tests now say which encoding.
