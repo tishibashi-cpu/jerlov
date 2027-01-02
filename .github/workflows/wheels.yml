@@ -1,5 +1,10 @@
 name: Build candidate wheels
-on: workflow_dispatch
+# The wheels of jerlov-native, each tested against the jerlov of the same
+# commit. Run by hand it only keeps them for inspection;
+# publish-native.yml calls it and then uploads what it made.
+on:
+  workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -7,33 +12,46 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
-          python-version: '3.12'
+          python-version: "3.12"
       - run: python -m pip install "cibuildwheel>=3,<4"
       - run: python -m cibuildwheel native --output-dir wheelhouse
         env:
           CIBW_ARCHS: auto64
           CIBW_BUILD: "cp311-* cp312-* cp313-* cp314-*"
-          CIBW_SKIP: "*-musllinux*"
-          CIBW_TEST_COMMAND: 'python -c "import _jerlov_native_v1"'
-      - uses: actions/upload-artifact@v4
+          CIBW_SKIP: "*-musllinux* cp314t-*"
+          CIBW_TEST_REQUIRES: pytest
+          CIBW_BEFORE_TEST: python -m pip install {project}
+          CIBW_TEST_ENVIRONMENT: JERLOV_BACKEND=cpp JERLOV_WORKERS=2 OPENBLAS_NUM_THREADS=1
+          CIBW_TEST_COMMAND: >-
+            python -m pytest -q -p no:cacheprovider {project}/tests/test_native.py
+            {project}/tests/test_parallel.py {project}/tests/test_mie.py
+      - uses: actions/upload-artifact@v6
         with:
           name: native-${{ matrix.os }}
           path: wheelhouse/*.whl
           if-no-files-found: error
-  pure:
+  sdist:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: python -m pip wheel --no-deps . -w wheelhouse
-      - run: python -m pip install wheelhouse/*.whl
-      - run: cd /tmp && python -c "from jerlov import ScatteringSweep"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
-          name: pure
-          path: wheelhouse/*.whl
+          python-version: "3.12"
+      - run: python -m pip install build twine
+      - run: python -m build --sdist --outdir wheelhouse native
+      - run: python -m twine check --strict wheelhouse/*
+      - name: The sdist must build and load without the repository
+        run: |
+          python -m pip install wheelhouse/*.tar.gz
+          cd "$RUNNER_TEMP" && python -c "import _jerlov_native_v1"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: native-sdist
+          path: wheelhouse/*.tar.gz
+          if-no-files-found: error

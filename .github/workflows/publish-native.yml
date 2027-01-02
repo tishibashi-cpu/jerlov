@@ -1,0 +1,46 @@
+name: publish jerlov-native
+# The optional C++ extension is a package of its own with its own version,
+# in native/pyproject.toml (DECISIONS.md section 247). It is published by
+# hand, from main, and makes no GitHub Release: Zenodo would archive that
+# as a version of jerlov. Uses Trusted Publishing, so no API token is
+# stored anywhere.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-native
+  cancel-in-progress: false
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Only main, and only a version PyPI does not have
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::run it on main, not $GITHUB_REF"; exit 1
+          fi
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('native/pyproject.toml', 'rb'))['project']['version'])")
+          code=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/jerlov-native/$version/json")
+          echo "jerlov-native $version: PyPI answers $code"
+          if [ "$code" != 404 ]; then
+            echo "::error::expected 404 for a version not yet published"; exit 1
+          fi
+  build:
+    needs: decide
+    uses: ./.github/workflows/wheels.yml
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write        # required for Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: dist/
+      - run: ls -l dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

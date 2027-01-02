@@ -6,5 +6,21 @@ build-backend = "setuptools.build_meta"
 name = "jerlov-native"
 version = "0.1.0"
 requires-python = ">=3.11"
-description = "Optional native kernels for Jerlov (interface 1)"
+description = "Optional C++ kernels for jerlov, the inherent optical properties of Jerlov water types"
+readme = "README.md"
+dependencies = ["numpy>=1.24.0"]
 license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{name = "T. Ishibashi"}]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: C++",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+
+[project.urls]
+Documentation = "https://tishibashi-cpu.github.io/jerlov/"
+Source = "https://github.com/tishibashi-cpu/jerlov/tree/main/native"
+Issues = "https://github.com/tishibashi-cpu/jerlov/issues"
